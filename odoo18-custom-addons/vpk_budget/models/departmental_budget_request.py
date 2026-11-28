@@ -2230,6 +2230,60 @@ class DepartmentalBudgetRequest(models.Model):
                     "submission_date": fields.Datetime.now(),
                 }
             )
+        self._notify_budget_unit_submitted()
+
+    def _budget_unit_recipients(self):
+        group = self.env.ref(
+            "vpk_budget.group_budget_request_budget_unit", raise_if_not_found=False
+        )
+        if not group:
+            return self.env["res.users"]
+        return group.sudo().users.filtered(
+            lambda user: user.active and not user.share and user != self.env.user
+        )
+
+    def _notify_budget_unit_submitted(self):
+        users = self._budget_unit_recipients()
+        if not users:
+            return
+        todo = self.env.ref("mail.mail_activity_data_todo", raise_if_not_found=False)
+        for rec in self:
+            sender = self.env.user.name
+            department = rec.analytic_account_id.display_name or ""
+            message = _("%(sender)s ส่งคำของบ %(name)s จาก %(dept)s ยอด %(amount)s บาท") % {
+                "sender": sender,
+                "name": rec.name,
+                "dept": department,
+                "amount": "{:,.2f}".format(rec.total_amount or 0.0),
+            }
+            for user in users:
+                if todo:
+                    rec.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
+                        "mail.mail_activity_data_todo",
+                        summary=_("รับคำของบ %s") % rec.name,
+                        note=message,
+                        user_id=user.id,
+                    )
+                user.sudo()._bus_send(
+                    "vpk_budget_request_notify",
+                    {
+                        "title": _("มีคำของบส่งเข้ามาใหม่"),
+                        "message": message,
+                        "res_id": rec.id,
+                        "res_model": rec._name,
+                    },
+                )
+
+    def _close_budget_unit_activities(self):
+        todo = self.env.ref("mail.mail_activity_data_todo", raise_if_not_found=False)
+        if not todo:
+            return
+        activities = self.sudo().activity_ids.filtered(
+            lambda act: act.activity_type_id == todo
+            and (act.summary or "").startswith(_("รับคำของบ"))
+        )
+        if activities:
+            activities.action_feedback(feedback=_("รับเรื่องโดย %s") % self.env.user.name)
 
     def _validate_material_details_for_submission(self):
         self.ensure_one()
@@ -2255,6 +2309,7 @@ class DepartmentalBudgetRequest(models.Model):
 
     def action_receive(self):
         self.write({"state": "received"})
+        self._close_budget_unit_activities()
 
     def action_start_review(self):
         self.write({"state": "review"})
