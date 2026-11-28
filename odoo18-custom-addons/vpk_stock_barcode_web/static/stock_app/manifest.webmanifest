@@ -1,0 +1,17 @@
+{
+  "name": "Barcode สต็อก",
+  "short_name": "Barcode",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e1412",
+  "theme_color": "#0e1412",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
