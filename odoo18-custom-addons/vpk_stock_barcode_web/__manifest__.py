@@ -3,7 +3,7 @@
 
 {
     "name": "VPK Stock Barcode Web App",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.0.1",
     "category": "Inventory",
     "summary": "เปิดแอปบาร์โค้ดสต็อกบนเว็บที่ /stock-app/ ใช้บน iPhone ผ่าน Safari ได้",
     "author": "VPK",

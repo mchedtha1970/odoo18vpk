@@ -22,6 +22,8 @@
       }
       body {
         overflow: hidden;
+        position: fixed;
+        inset: 0;
       }
       #root {
         display: flex;
@@ -35,6 +37,18 @@
   <body>
     <noscript>กรุณาเปิดใช้งาน JavaScript เพื่อใช้งานระบบ</noscript>
     <div id="root"></div>
-  <script src="/stock-app/_expo/static/js/web/index-fd973118df5dc77bd692c49341af0138.js" defer></script>
+    <script>
+      // iOS Safari scrolls the document up for the keyboard and leaves it there.
+      (function () {
+        var reset = function () {
+          setTimeout(function () {
+            if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
+          }, 60);
+        };
+        window.addEventListener('focusout', reset);
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', reset);
+      })();
+    </script>
+  <script src="/stock-app/_expo/static/js/web/index-58df31cc1ca7bc9354e7f51b55e0844b.js" defer></script>
 </body>
 </html>
