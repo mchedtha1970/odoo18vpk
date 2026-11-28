@@ -348,7 +348,31 @@ class PurchaseRequest(models.Model):
             return False
         return True
 
+    def _is_unlimited_calloff(self):
+        self.ensure_one()
+        return self.contract_id.quantity_policy == "unlimited" and not self.price_agreement_only
+
+    def _get_active_budget_request_lines(self):
+        lines = super()._get_active_budget_request_lines()
+        if self._is_unlimited_calloff():
+            lines = lines.filtered(lambda line: line.product_qty > 0)
+        return lines
+
+    def _unlimited_calloff_without_qty_message(self):
+        return _(
+            "ยังไม่มีรายการที่ใส่จำนวน ใบขอซื้อตามสัญญา %s "
+            "ตรวจสอบงบเฉพาะรายการที่จำนวนมากกว่า 0 กรุณาใส่จำนวนที่ต้องการซื้อก่อน"
+        ) % (self.contract_id.display_name or "")
+
+    def _prepare_budget_check(self):
+        if self._is_unlimited_calloff() and not self._get_active_budget_request_lines():
+            return False, self._unlimited_calloff_without_qty_message(), 0.0, {}, []
+        return super()._prepare_budget_check()
+
     def action_check_budget_status(self):
+        for request in self:
+            if request._is_unlimited_calloff() and not request._get_active_budget_request_lines():
+                raise UserError(request._unlimited_calloff_without_qty_message())
         price_only = self.filtered("price_agreement_only")
         if price_only:
             if price_only == self and len(self) == 1:
