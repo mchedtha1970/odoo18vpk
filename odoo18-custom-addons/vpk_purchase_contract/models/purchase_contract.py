@@ -574,7 +574,9 @@ class PurchaseContract(models.Model):
 
     def _release_source_bidding_budget(self):
         contracts = self.filtered(lambda contract: contract.quantity_policy == "unlimited")
-        contracts._source_bidding_requests()._mark_price_agreement_only()
+        contracts._source_bidding_requests().sudo().filtered(
+            lambda request: not request.budget_force_reserve
+        )._mark_price_agreement_only()
 
     @api.constrains("amount_total")
     def _check_amount_total(self):

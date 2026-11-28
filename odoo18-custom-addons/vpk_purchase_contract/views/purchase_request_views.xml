@@ -36,8 +36,10 @@
                 <field name="is_unlimited_contract" invisible="1"/>
                 <field name="price_agreement_only" invisible="1"/>
                 <div class="alert alert-info" role="alert" invisible="not price_agreement_only" colspan="2">
-                    ใบนี้เป็นประกวดราคาเพื่อหาผู้ชนะสัญญาจะซื้อจะขายไม่จำกัดจำนวน จึงไม่จองงบประมาณ
-                    เมื่อต้องการสินค้าให้เปิดใบขอซื้อใหม่ เลือกสัญญา แล้วใส่จำนวนจริง
+                    ใบขอซื้อนี้ตั้งเป็น <b>ไม่จองงบประมาณ</b>
+                    (เช่น ใบประกวดราคาหาผู้ชนะสัญญาจะซื้อจะขายไม่จำกัดจำนวน
+                    เมื่อต้องการสินค้าให้เปิดใบขอซื้อใหม่ เลือกสัญญา แล้วใส่จำนวนจริง)
+                    เปลี่ยนเป็นจองงบได้ที่แท็บตรวจสอบงบประมาณ
                 </div>
                 <field
                     name="contract_id"
@@ -98,6 +100,29 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='budget_unit_price']" position="attributes">
                 <attribute name="readonly">contract_line_id</attribute>
+            </xpath>
+            <xpath expr="//page[@name='budget_check']/group[1]" position="before">
+                <field name="price_agreement_only" invisible="1"/>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3" name="vpk_budget_reservation_toggle">
+                    <span class="fw-bold">การจองงบประมาณ:</span>
+                    <span class="badge text-bg-success"
+                          invisible="price_agreement_only or not budget_reservation_active">จองงบแล้ว</span>
+                    <span class="badge text-bg-warning"
+                          invisible="price_agreement_only or budget_reservation_active">จองงบเมื่อเช็คงบผ่าน</span>
+                    <span class="badge text-bg-secondary" invisible="not price_agreement_only">ไม่จองงบ</span>
+                    <button name="action_budget_reservation_off" type="object"
+                            string="เปลี่ยนเป็นไม่จองงบ" icon="fa-toggle-on"
+                            class="btn-secondary btn-sm"
+                            groups="purchase.group_purchase_user,purchase_request.group_purchase_request_manager"
+                            invisible="price_agreement_only or state in ('done', 'rejected')"
+                            confirm="เปลี่ยนใบขอซื้อนี้เป็นไม่จองงบ? ระบบจะคืนงบที่กันไว้"/>
+                    <button name="action_budget_reservation_on" type="object"
+                            string="เปลี่ยนเป็นจองงบ" icon="fa-toggle-off"
+                            class="btn-secondary btn-sm"
+                            groups="purchase.group_purchase_user,purchase_request.group_purchase_request_manager"
+                            invisible="not price_agreement_only or state in ('done', 'rejected')"
+                            confirm="เปลี่ยนใบขอซื้อนี้เป็นจองงบ? ระบบจะเช็คงบและกันงบทันที"/>
+                </div>
             </xpath>
         </field>
     </record>

@@ -60,6 +60,12 @@ class PurchaseRequest(models.Model):
         help="ใบประกวดราคาที่นำไปสู่สัญญาจะซื้อจะขายไม่จำกัดจำนวน "
         "ไม่จองงบของปริมาณอ้างอิง งบจองเมื่อเปิดใบขอซื้อเพื่อสั่งของจริง",
     )
+    budget_force_reserve = fields.Boolean(
+        string="เลือกจองงบเอง",
+        copy=False,
+        tracking=True,
+        help="ผู้ใช้กดเลือกให้ใบนี้จองงบ ระบบจะไม่เปลี่ยนเป็นไม่จองงบเองเมื่อสร้างสัญญาไม่จำกัดจำนวน",
+    )
 
     @api.depends("contract_id.quantity_policy")
     def _compute_is_unlimited_contract(self):
@@ -190,9 +196,9 @@ class PurchaseRequest(models.Model):
             if request.contract_id and request.state == "draft":
                 request.hide_reviews = False
 
-    def _mark_price_agreement_only(self):
+    def _mark_price_agreement_only(self, message=None):
         """ใบ e-bidding ของสัญญาไม่จำกัดจำนวนคืนงบที่กันไว้ และไม่จองซ้ำ."""
-        message = _(
+        message = message or _(
             "ใบประกวดราคานี้เป็นสัญญาจะซื้อจะขายไม่จำกัดจำนวน "
             "จึงไม่จองงบของปริมาณอ้างอิง "
             "งบจะถูกจองเมื่อเปิดใบขอซื้อเพื่อสั่งของตามจำนวนจริง"
@@ -216,6 +222,50 @@ class PurchaseRequest(models.Model):
                 )
             request.with_context(skip_budget_check_reset=True).write(vals)
             request.message_post(body=message)
+
+    def _check_can_toggle_budget_reservation(self):
+        self.ensure_one()
+        if self.state in ("done", "rejected"):
+            raise UserError(_("ใบขอซื้อที่เสร็จสิ้นหรือถูกปฏิเสธแล้ว เปลี่ยนการจองงบไม่ได้"))
+
+    def action_budget_reservation_off(self):
+        """ปุ่มไม่จองงบ: คืนงบที่กันไว้ และไม่จองซ้ำตอนเช็คงบ."""
+        self.ensure_one()
+        self._check_can_toggle_budget_reservation()
+        self.with_context(skip_budget_check_reset=True).write({"budget_force_reserve": False})
+        self._mark_price_agreement_only(
+            message=_("%s เลือกไม่จองงบสำหรับใบขอซื้อนี้ คืนงบที่กันไว้แล้ว")
+            % self.env.user.display_name
+        )
+        return self._vpk_reload_form_action()
+
+    def action_budget_reservation_on(self):
+        """ปุ่มจองงบ: ยกเลิกโหมดไม่จองงบ แล้วเช็คและกันงบทันที."""
+        self.ensure_one()
+        self._check_can_toggle_budget_reservation()
+        self.with_context(skip_budget_check_reset=True).write(
+            {
+                "price_agreement_only": False,
+                "budget_force_reserve": True,
+                "budget_check_state": "unchecked",
+                "budget_check_message": False,
+            }
+        )
+        self.message_post(
+            body=_("%s เลือกให้ใบขอซื้อนี้จองงบประมาณ") % self.env.user.display_name
+        )
+        return self.action_check_budget_status()
+
+    def _vpk_reload_form_action(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "res_model": self._name,
+            "res_id": self.id,
+            "view_mode": "form",
+            "views": [(False, "form")],
+            "target": "current",
+        }
 
     def _price_agreement_reserved_to_ignore(self, budget_post=None, product=None):
         """ยอดที่ใบประกวดราคาไม่จำกัดจำนวนยังกันไว้ ไม่ให้นับตอนเช็คงบใบสั่งของจริง."""
@@ -273,29 +323,20 @@ class PurchaseRequest(models.Model):
             PurchaseRequest, self.filtered(lambda request: not request.price_agreement_only)
         )._restore_budget_reservation_after_po_change()
 
-    def action_check_budget_status(self):
+    def _price_agreement_check_action(self):
         self.ensure_one()
-        if self.price_agreement_only:
-            self._mark_price_agreement_only()
-            return {
-                "type": "ir.actions.client",
-                "tag": "display_notification",
-                "params": {
-                    "title": _("ไม่จองงบจากใบประกวดราคานี้"),
-                    "message": self.budget_check_message,
-                    "type": "success",
-                    "sticky": False,
-                    "next": {
-                        "type": "ir.actions.act_window",
-                        "res_model": self._name,
-                        "res_id": self.id,
-                        "view_mode": "form",
-                        "views": [(False, "form")],
-                        "target": "current",
-                    },
-                },
-            }
-        return super().action_check_budget_status()
+        self._mark_price_agreement_only()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("ใบขอซื้อนี้ตั้งเป็นไม่จองงบ"),
+                "message": self.budget_check_message,
+                "type": "success",
+                "sticky": False,
+                "next": self._vpk_reload_form_action(),
+            },
+        }
 
     def _has_contract_bypass_budget(self):
         """PR ที่เบิกงวดจากสัญญาจะตรวจวงเงินสัญญาแทนงบประมาณ.
@@ -308,6 +349,14 @@ class PurchaseRequest(models.Model):
         return True
 
     def action_check_budget_status(self):
+        price_only = self.filtered("price_agreement_only")
+        if price_only:
+            if price_only == self and len(self) == 1:
+                return self._price_agreement_check_action()
+            price_only._mark_price_agreement_only()
+            self -= price_only
+            if not self:
+                return True
         contract_prs = self.filtered(lambda pr: pr._has_contract_bypass_budget())
         normal_prs = self - contract_prs
         contract_prs._check_contract_balance()
