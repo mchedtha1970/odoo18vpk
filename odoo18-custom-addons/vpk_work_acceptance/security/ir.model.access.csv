@@ -6,3 +6,9 @@ access_vpk_stock_qc_check_wa_purchase,vpk.stock.qc.check wa purchase,vpk_stock_q
 access_vpk_stock_qc_wa_pr_user,vpk.stock.qc wa purchase request,vpk_stock_qc.model_vpk_stock_qc,purchase_request.group_purchase_request_user,1,0,0,0
 access_vpk_stock_qc_line_wa_pr_user,vpk.stock.qc.line wa purchase request,vpk_stock_qc.model_vpk_stock_qc_line,purchase_request.group_purchase_request_user,1,0,0,0
 access_vpk_stock_qc_check_wa_pr_user,vpk.stock.qc.check wa purchase request,vpk_stock_qc.model_vpk_stock_qc_check,purchase_request.group_purchase_request_user,1,0,0,0
+access_wa_account_invoice_read,work.acceptance account read,purchase_work_acceptance.model_work_acceptance,account.group_account_invoice,1,0,0,0
+access_wa_line_account_invoice_read,work.acceptance.line account read,purchase_work_acceptance.model_work_acceptance_line,account.group_account_invoice,1,0,0,0
+access_wa_committee_account_invoice_read,work.acceptance.committee account read,model_work_acceptance_committee,account.group_account_invoice,1,0,0,0
+access_vpk_stock_qc_wa_account_read,vpk.stock.qc wa account read,vpk_stock_qc.model_vpk_stock_qc,account.group_account_invoice,1,0,0,0
+access_vpk_stock_qc_line_wa_account_read,vpk.stock.qc.line wa account read,vpk_stock_qc.model_vpk_stock_qc_line,account.group_account_invoice,1,0,0,0
+access_vpk_stock_qc_check_wa_account_read,vpk.stock.qc.check wa account read,vpk_stock_qc.model_vpk_stock_qc_check,account.group_account_invoice,1,0,0,0
