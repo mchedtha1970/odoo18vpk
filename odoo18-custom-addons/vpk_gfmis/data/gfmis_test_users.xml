@@ -20,4 +20,5 @@
         </record>
     </data>
     <function model="res.users" name="_vpk_setup_gfmis_test_user"/>
+    <function model="res.users" name="_vpk_setup_finance_team_test_users"/>
 </odoo>
