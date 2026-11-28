@@ -288,6 +288,22 @@
                             invisible="egp_consideration_type not in ('line', 'unit')"
                         />
                         <button
+                            name="action_export_egp_bid_excel"
+                            type="object"
+                            string="Export Excel ใส่ราคา"
+                            class="btn-secondary"
+                            icon="fa-file-excel-o"
+                            invisible="egp_consideration_type not in ('line', 'unit') or not egp_bid_line_ids"
+                        />
+                        <button
+                            name="action_open_egp_bid_excel_import"
+                            type="object"
+                            string="Upload ราคาจาก Excel"
+                            class="btn-secondary"
+                            icon="fa-upload"
+                            invisible="egp_consideration_type not in ('line', 'unit') or not egp_bid_line_ids"
+                        />
+                        <button
                             name="action_print_contract_essence"
                             type="object"
                             string="พิมพ์สาระสำคัญในสัญญา"
