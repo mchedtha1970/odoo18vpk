@@ -134,7 +134,35 @@ class ProcurementCommittee(models.Model):
                 confirm_note=False,
                 confirm_activity_id=False,
             )
-        return super().write(vals)
+        old_states = {rec.id: rec.confirm_state for rec in self} if "confirm_state" in vals else {}
+        result = super().write(vals)
+        if old_states:
+            changed = self.filtered(lambda rec: rec.request_id and rec.confirm_state != old_states.get(rec.id))
+            changed._send_confirm_state_changed()
+        return result
+
+    def _send_confirm_state_changed(self):
+        labels = dict(self._fields["confirm_state"]._description_selection(self.env))
+        bus = self.env["bus.bus"].sudo()
+        for request in self.mapped("request_id"):
+            lines = self.filtered(lambda rec: rec.request_id == request)
+            bus._sendone(
+                (request, "committee_confirm"),
+                "vpk_committee_confirm_state",
+                {
+                    "request_id": request.id,
+                    "by": self.env.user.name,
+                    "uid": self.env.uid,
+                    "changes": [
+                        {
+                            "member": line.employee_id.name or "",
+                            "state": line.confirm_state,
+                            "state_label": labels.get(line.confirm_state, line.confirm_state),
+                        }
+                        for line in lines
+                    ],
+                },
+            )
 
     def _committee_type_label(self):
         self.ensure_one()
