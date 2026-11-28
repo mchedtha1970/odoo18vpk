@@ -3,7 +3,7 @@
 
 {
     "name": "VPK Document Studio - ลงนามเอกสาร",
-    "version": "18.0.1.1.0",
+    "version": "18.0.1.2.0",
     "category": "Productivity",
     "summary": "ส่งเอกสาร Document Studio เข้ากล่องอนุมัติ ลงนามบน PDF และขอเลขสารบรรณ",
     "author": "VPK",
@@ -21,6 +21,7 @@
         "views/studio_document_views.xml",
         "views/studio_template_views.xml",
         "views/saraban_document_views.xml",
+        "wizard/sign_wizard_views.xml",
     ],
     "assets": {
         "web.assets_backend": [

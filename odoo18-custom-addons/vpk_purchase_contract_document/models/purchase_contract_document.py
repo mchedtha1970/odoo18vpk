@@ -140,6 +140,7 @@ class PurchaseContractDocument(models.Model):
         compute="_compute_signature_state",
         store=True,
     )
+    sign_method = fields.Selection(related="studio_document_id.sign_method", string="วิธีลงนาม")
     signer_line_ids = fields.One2many(
         comodel_name="purchase.contract.document.signer",
         inverse_name="document_id",
@@ -415,8 +416,11 @@ class PurchaseContractDocument(models.Model):
             return self.action_open_approver_modal()
         if not self.document_file and not self.studio_document_id.pdf_file:
             raise UserError(_("กรุณาแนบไฟล์ PDF ก่อนส่งเข้ากล่องผู้อนุมัติ"))
-        self._ensure_studio_document().action_send_for_signature()
-        return {"type": "ir.actions.act_window_close"}
+        return self._ensure_studio_document().action_open_send_wizard()
+
+    def action_open_paper_signed_wizard(self):
+        self.ensure_one()
+        return self.studio_document_id.action_open_paper_signed_wizard()
 
     @api.model
     def _get_view(self, view_id=None, view_type="form", **options):

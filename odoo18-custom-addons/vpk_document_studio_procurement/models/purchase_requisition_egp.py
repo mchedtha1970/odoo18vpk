@@ -136,6 +136,7 @@ class PurchaseRequisitionEgpDocument(models.Model):
         compute="_compute_signature_state",
         store=True,
     )
+    sign_method = fields.Selection(related="studio_document_id.sign_method", string="วิธีลงนาม")
     signer_line_ids = fields.One2many(
         comodel_name="purchase.requisition.egp.document.signer",
         inverse_name="egp_document_id",
@@ -347,9 +348,11 @@ class PurchaseRequisitionEgpDocument(models.Model):
             return self.action_open_approver_modal()
         if not self.document_file and not self.studio_document_id.pdf_file:
             raise UserError(_("กรุณาแนบไฟล์ PDF ก่อนส่งเข้ากล่องผู้อนุมัติ"))
-        document = self._ensure_attached_egp_studio_document()
-        document.action_send_for_signature()
-        return {"type": "ir.actions.act_window_close"}
+        return self._ensure_attached_egp_studio_document().action_open_send_wizard()
+
+    def action_open_paper_signed_wizard(self):
+        self.ensure_one()
+        return self.studio_document_id.action_open_paper_signed_wizard()
 
     # ------------------------------------------------------------------
     # Award approval report

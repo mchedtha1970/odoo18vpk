@@ -112,7 +112,13 @@
                         string="ส่งเพื่อลงนาม" icon="fa-paper-plane" class="btn-link"
                         groups="purchase.group_purchase_user"
                         invisible="signature_state in ('waiting', 'signed') or not document_file"
-                        title="ส่งเข้ากล่องงานรออนุมัติ ตามลำดับผู้อนุมัติที่กำหนด"/>
+                        title="ส่งลงนามในระบบ หรือส่งลงนามบนเอกสารกระดาษ"/>
+                <field name="sign_method" column_invisible="1"/>
+                <button name="action_open_paper_signed_wizard" type="object"
+                        string="บันทึกว่าลงนามแล้ว" icon="fa-check" class="btn-link"
+                        groups="purchase.group_purchase_user"
+                        invisible="signature_state != 'waiting' or sign_method != 'paper'"
+                        title="แนบไฟล์สแกนเอกสารที่ลงนามบนกระดาษแล้ว"/>
             </xpath>
         </field>
     </record>

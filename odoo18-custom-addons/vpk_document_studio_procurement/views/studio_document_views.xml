@@ -44,10 +44,15 @@
                        decoration-success="state in ('generated', 'approved')"
                        decoration-warning="state == 'to_approve'"
                        decoration-muted="state == 'cancelled'"/>
-                <button name="action_send_for_signature" type="object"
+                <field name="sign_method" column_invisible="1"/>
+                <button name="action_open_send_wizard" type="object"
                         string="ส่งลงนาม" icon="fa-paper-plane"
                         title="ส่งลงนาม"
                         invisible="not vpk_signing_enabled or signature_state != 'not_sent' or state == 'cancelled'"/>
+                <button name="action_open_paper_signed_wizard" type="object"
+                        string="บันทึกว่าลงนามแล้ว" icon="fa-check"
+                        title="บันทึกว่าลงนามบนเอกสารกระดาษแล้ว"
+                        invisible="state != 'to_approve' or sign_method != 'paper'"/>
                 <button name="action_open_form" type="object" string="เปิด" icon="fa-external-link"/>
                 <button name="action_delete_from_source" type="object" string="ลบ"
                         icon="fa-trash-o" class="text-danger"

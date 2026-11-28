@@ -1,6 +1,8 @@
 import base64
 import logging
 
+from markupsafe import Markup, escape
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
@@ -43,6 +45,17 @@ class DocumentStudioDocument(models.Model):
         store=True,
     )
     signed_on = fields.Datetime(string="ลงนามครบเมื่อ", copy=False, readonly=True)
+    sign_method = fields.Selection(
+        selection=[
+            ("system", "ลงนามในระบบ"),
+            ("paper", "ลงนามบนเอกสารกระดาษ"),
+        ],
+        string="วิธีลงนาม",
+        default="system",
+        required=True,
+        copy=False,
+        tracking=True,
+    )
     vpk_secretary_screen_state = fields.Selection(
         selection=[("checked", "ตรวจสอบแล้ว")],
         string="สถานะการตรวจสอบ",
@@ -186,6 +199,7 @@ class DocumentStudioDocument(models.Model):
                     "saraban_book_no",
                     "saraban_document_id",
                     "vpk_secretary_screen_state",
+                    "sign_method",
                 ]
             )
         )
@@ -201,6 +215,7 @@ class DocumentStudioDocument(models.Model):
                     "signed_on",
                     "signature_state",
                     "vpk_secretary_screen_state",
+                    "sign_method",
                 ]
             )
         )
@@ -224,14 +239,33 @@ class DocumentStudioDocument(models.Model):
             limit=1,
         )
 
+    def _vpk_check_can_send(self):
+        self.ensure_one()
+        if not self._vpk_signing_enabled():
+            raise UserError(_("เอกสารนี้ส่งลงนามผ่านหนังสือราชการ"))
+        if self.state == "cancelled":
+            raise UserError(_("ไม่สามารถส่งเอกสารที่ยกเลิกแล้ว"))
+        if self.state == "approved":
+            raise UserError(_("เอกสารนี้ลงนามแล้ว"))
+
+    def action_open_send_wizard(self):
+        """Let the user choose between signing in the system and signing on paper."""
+        self.ensure_one()
+        self._vpk_check_can_send()
+        if self.state == "to_approve":
+            raise UserError(_("เอกสารถูกส่งลงนามแล้ว กำลังรอลงนาม"))
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("ส่งเพื่อลงนาม — %s") % self.display_name,
+            "res_model": "vpk.document.studio.send.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_document_id": self.id},
+        }
+
     def action_send_for_signature(self):
         for rec in self:
-            if not rec._vpk_signing_enabled():
-                raise UserError(_("เอกสารนี้ส่งลงนามผ่านหนังสือราชการ"))
-            if rec.state == "cancelled":
-                raise UserError(_("ไม่สามารถส่งเอกสารที่ยกเลิกแล้ว"))
-            if rec.state == "approved":
-                raise UserError(_("เอกสารนี้ลงนามแล้ว"))
+            rec._vpk_check_can_send()
             if rec.state == "to_approve":
                 continue
             rec._vpk_check_approver_table()
@@ -241,11 +275,79 @@ class DocumentStudioDocument(models.Model):
                 lambda review: review.status not in ("pending", "waiting")
             ).sudo().unlink()
             rec.with_context(skip_validation_check=True).write(
-                {"state": "to_approve", "vpk_secretary_screen_state": False}
+                {"state": "to_approve", "sign_method": "system", "vpk_secretary_screen_state": False}
             )
             rec.request_validation()
             rec.message_post(body=_("ส่งเอกสารเพื่อลงนามตามลำดับผู้อนุมัติ"))
         return True
+
+    def action_send_for_paper_signature(self):
+        """Wait for a signature on the printed document; nothing goes to the approvers' inbox."""
+        for rec in self:
+            rec._vpk_check_can_send()
+            if rec.state == "to_approve":
+                continue
+            if not rec.pdf_file:
+                rec.action_generate_pdf()
+            rec.review_ids.sudo().unlink()
+            rec.with_context(skip_validation_check=True).write(
+                {"state": "to_approve", "sign_method": "paper", "vpk_secretary_screen_state": False}
+            )
+            rec.message_post(
+                body=_(
+                    "ส่งลงนามบนเอกสารกระดาษ (ไม่ส่งเข้ากล่องผู้อนุมัติ) "
+                    "เมื่อได้เอกสารที่ลงนามแล้ว ให้แนบไฟล์สแกนและกด \"บันทึกว่าลงนามแล้ว\""
+                )
+            )
+        return True
+
+    def _vpk_check_waiting_paper(self):
+        self.ensure_one()
+        if self.state != "to_approve" or self.sign_method != "paper":
+            raise UserError(_("เอกสาร %s ไม่ได้รอลงนามบนเอกสารกระดาษ") % self.display_name)
+
+    def action_open_paper_signed_wizard(self):
+        self.ensure_one()
+        self._vpk_check_waiting_paper()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("บันทึกว่าลงนามแล้ว — %s") % self.display_name,
+            "res_model": "vpk.document.studio.paper.sign.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_document_id": self.id},
+        }
+
+    def action_mark_paper_signed(self, signed_file, filename=False, note=False):
+        """Store the scanned signed PDF and finish the document as if all approvers signed."""
+        self.ensure_one()
+        self._vpk_check_waiting_paper()
+        content = base64.b64decode(signed_file or b"")
+        if not content.startswith(b"%PDF"):
+            raise UserError(_("กรุณาแนบไฟล์สแกนเอกสารที่ลงนามแล้วเป็นไฟล์ PDF"))
+        filename = filename or self.pdf_filename or "%s.pdf" % self.name
+        if not filename.lower().endswith(".pdf"):
+            filename = "%s.pdf" % filename
+        if "-signed" not in filename.lower():
+            filename = "%s-signed.pdf" % filename[:-4]
+        self.with_context(skip_validation_check=True).write(
+            {"pdf_file": base64.b64encode(content), "pdf_filename": filename}
+        )
+        self.with_context(skip_validation_check=True, vpk_paper_signed=True).write(
+            {"state": "approved", "signed_on": fields.Datetime.now()}
+        )
+        body = escape(_("บันทึกว่าลงนามบนเอกสารกระดาษครบแล้ว โดย %s") % self.env.user.display_name)
+        if note:
+            body = Markup("%s<br/>%s") % (body, _("หมายเหตุ: %s") % note)
+        self.message_post(body=body)
+        # Downstream modules finish their flow in _validate_tier once the document is approved.
+        self._validate_tier()
+        return True
+
+    def _tier_validation_check_state_on_write(self, vals):
+        if self.env.context.get("vpk_paper_signed"):
+            return
+        return super()._tier_validation_check_state_on_write(vals)
 
     def action_draft(self):
         for rec in self:
@@ -253,7 +355,7 @@ class DocumentStudioDocument(models.Model):
                 raise UserError(_("เอกสารลงนามครบแล้ว ไม่สามารถกลับเป็นร่างได้"))
         self.mapped("review_ids").sudo().unlink()
         self.with_context(skip_validation_check=True).write(
-            {"state": "draft", "vpk_secretary_screen_state": False}
+            {"state": "draft", "sign_method": "system", "vpk_secretary_screen_state": False}
         )
         return True
 

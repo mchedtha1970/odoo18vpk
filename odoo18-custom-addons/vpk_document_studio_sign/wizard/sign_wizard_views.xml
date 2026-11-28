@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_document_studio_send_wizard_form" model="ir.ui.view">
+        <field name="name">vpk.document.studio.send.wizard.form</field>
+        <field name="model">vpk.document.studio.send.wizard</field>
+        <field name="arch" type="xml">
+            <form string="ส่งเพื่อลงนาม">
+                <group>
+                    <field name="document_id"/>
+                    <field name="sign_method" widget="radio"/>
+                </group>
+                <div class="alert alert-info" role="status" invisible="sign_method != 'system'">
+                    ส่งเข้ากล่องงานรออนุมัติของผู้อนุมัติตามลำดับ ผู้อนุมัติลงนามบน PDF ในระบบ
+                </div>
+                <div class="alert alert-warning" role="status" invisible="sign_method != 'paper'">
+                    ไม่ส่งเข้ากล่องของผู้อนุมัติ ให้พิมพ์เอกสารไปลงนามบนกระดาษ
+                    เมื่อได้เอกสารกลับมาแล้ว ให้แนบไฟล์สแกนแล้วกด <b>บันทึกว่าลงนามแล้ว</b>
+                </div>
+                <footer>
+                    <button name="action_confirm" type="object" string="ส่งเพื่อลงนาม" class="btn-primary"/>
+                    <button string="ยกเลิก" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_document_studio_paper_sign_wizard_form" model="ir.ui.view">
+        <field name="name">vpk.document.studio.paper.sign.wizard.form</field>
+        <field name="model">vpk.document.studio.paper.sign.wizard</field>
+        <field name="arch" type="xml">
+            <form string="บันทึกว่าลงนามแล้ว">
+                <div class="text-muted mb-2">
+                    แนบไฟล์สแกนเอกสารที่ลงนามบนกระดาษครบแล้ว ระบบจะใช้ไฟล์นี้แทนไฟล์เดิม
+                    และถือว่าเอกสารลงนามครบทุกลำดับ
+                </div>
+                <group>
+                    <field name="document_id"/>
+                    <field name="signed_file" filename="signed_filename"/>
+                    <field name="signed_filename" invisible="1"/>
+                    <field name="note"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="บันทึกว่าลงนามแล้ว" class="btn-primary"/>
+                    <button string="ยกเลิก" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

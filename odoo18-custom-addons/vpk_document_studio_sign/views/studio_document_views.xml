@@ -19,9 +19,14 @@
             </xpath>
             <xpath expr="//page[@name='values']/field[@name='pdf_file']" position="before">
                 <div class="alert alert-warning py-2 mb-2" role="status"
-                     invisible="state != 'to_approve'">
+                     invisible="state != 'to_approve' or sign_method == 'paper'">
                     เอกสารอยู่ระหว่างลงนาม หากต้องการแก้ ให้กด
                     <b>กลับเป็นร่าง</b> แล้วพิมพ์ PDF และส่งลงนามใหม่
+                </div>
+                <div class="alert alert-warning py-2 mb-2" role="status"
+                     invisible="state != 'to_approve' or sign_method != 'paper'">
+                    รอลงนามบนเอกสารกระดาษ (ไม่ได้ส่งเข้ากล่องผู้อนุมัติ)
+                    เมื่อได้เอกสารที่ลงนามแล้ว ให้กด <b>บันทึกว่าลงนามแล้ว</b> และแนบไฟล์สแกน
                 </div>
                 <div class="alert alert-info py-2 mb-2" role="status"
                      invisible="state != 'approved'">
@@ -40,11 +45,17 @@
                         class="btn-secondary"
                         icon="fa-hashtag"
                         invisible="saraban_book_no or state == 'cancelled'"/>
-                <button name="action_send_for_signature" type="object"
+                <field name="sign_method" invisible="1"/>
+                <button name="action_open_send_wizard" type="object"
                         string="ส่งเพื่อลงนาม"
                         class="btn-primary"
                         icon="fa-paper-plane"
                         invisible="not vpk_signing_enabled or state not in ('draft', 'generated')"/>
+                <button name="action_open_paper_signed_wizard" type="object"
+                        string="บันทึกว่าลงนามแล้ว"
+                        class="btn-primary"
+                        icon="fa-check"
+                        invisible="state != 'to_approve' or sign_method != 'paper'"/>
                 <button name="action_open_sign_viewer" type="object"
                         string="เปิด PDF เพื่อลงนาม"
                         class="btn-success"
@@ -67,6 +78,8 @@
                 </div>
                 <field name="saraban_document_id" invisible="1"/>
                 <field name="signature_state" readonly="1"
+                       invisible="signature_state == 'not_sent'"/>
+                <field name="sign_method" readonly="1"
                        invisible="signature_state == 'not_sent'"/>
                 <field name="signed_on" invisible="not signed_on"/>
             </xpath>
@@ -124,6 +137,7 @@
                 <field name="signature_state" optional="show" widget="badge"
                        decoration-warning="signature_state == 'waiting'"
                        decoration-success="signature_state == 'signed'"/>
+                <field name="sign_method" optional="hide"/>
             </xpath>
         </field>
     </record>
