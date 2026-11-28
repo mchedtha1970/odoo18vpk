@@ -1,6 +1,6 @@
 {
     "name": "VPK Vendor History - ประวัติซื้อขายและสินค้ามีปัญหา",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.0.1",
     "category": "Purchase",
     "summary": "เก็บประวัติการซื้อขาย และรายละเอียดสินค้าที่มีปัญหาของเจ้าหนี้แต่ละราย",
     "depends": ["purchase", "account", "stock", "vpk_purchase_agreement_egp"],
