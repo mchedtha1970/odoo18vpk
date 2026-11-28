@@ -482,7 +482,38 @@ class PurchaseRequest(models.Model):
             return source_pr.work_acceptance_committee_ids
         return self.env["procurement.committee"]
 
+    def _contract_committee_accepted_by_employee(self):
+        """กรรมการตรวจรับที่ยินยอมแล้วในโครงการต้นทางของสัญญา แยกตามพนักงาน."""
+        self.ensure_one()
+        contract = self.contract_id
+        requisition = contract.requisition_id if contract else False
+        if not requisition:
+            return {}
+        sources = requisition.work_acceptance_committee_ids
+        if requisition.purchase_request_id:
+            sources |= requisition.purchase_request_id.work_acceptance_committee_ids
+        accepted = {}
+        for member in sources.sudo():
+            if (
+                "confirm_state" in member._fields
+                and member.confirm_state == "accepted"
+                and member.employee_id
+            ):
+                accepted.setdefault(member.employee_id.id, member)
+        return accepted
+
+    @staticmethod
+    def _committee_consent_vals(source):
+        return {
+            "confirm_state": "accepted",
+            "confirm_request_date": source.confirm_request_date,
+            "confirm_reply_date": source.confirm_reply_date,
+            "confirm_requested_by": source.confirm_requested_by.id,
+            "confirm_note": False,
+        }
+
     def _committee_commands_from_members(self, members, committee_type):
+        accepted = self._contract_committee_accepted_by_employee() if self.contract_id else {}
         seen = set()
         commands = []
         for member in members:
@@ -490,18 +521,37 @@ class PurchaseRequest(models.Model):
             if not employee or employee.id in seen:
                 continue
             seen.add(employee.id)
-            commands.append(
-                Command.create(
-                    {
-                        "employee_id": employee.id,
-                        "name": member.name or employee.display_name,
-                        "approve_role": member.approve_role or "committee",
-                        "committee_type": committee_type,
-                        "note": member.note,
-                    }
-                )
-            )
+            vals = {
+                "employee_id": employee.id,
+                "name": member.name or employee.display_name,
+                "approve_role": member.approve_role or "committee",
+                "committee_type": committee_type,
+                "note": member.note,
+            }
+            if employee.id in accepted:
+                vals.update(self._committee_consent_vals(accepted[employee.id]))
+            commands.append(Command.create(vals))
         return commands
+
+    def _sync_contract_committee_consent(self):
+        """กรรมการที่ยินยอมแล้วในโครงการต้นทาง ไม่ต้องตอบคำขอยินยอมซ้ำในใบขอซื้อตามสัญญา."""
+        for request in self:
+            if (
+                not request.contract_id
+                or request.contract_id.quantity_policy != "unlimited"
+                or "work_acceptance_committee_ids" not in request._fields
+            ):
+                continue
+            accepted = request._contract_committee_accepted_by_employee()
+            members = request.work_acceptance_committee_ids.filtered(
+                lambda m: m.employee_id.id in accepted and m.confirm_state != "accepted"
+            )
+            for member in members:
+                member.sudo().write(
+                    request._committee_consent_vals(accepted[member.employee_id.id])
+                )
+            if members:
+                members._close_confirm_activity()
 
     def _pull_work_acceptance_committee_from_contract(self):
         """ดึงคณะกรรมการตรวจรับจากสัญญา (e-GP/PR ต้นทาง) ถ้า PR ยังไม่มี."""
@@ -510,8 +560,10 @@ class PurchaseRequest(models.Model):
                 not request.contract_id
                 or request.contract_id.quantity_policy != "unlimited"
                 or "work_acceptance_committee_ids" not in request._fields
-                or request.work_acceptance_committee_ids
             ):
+                continue
+            if request.work_acceptance_committee_ids:
+                request._sync_contract_committee_consent()
                 continue
             members = request._get_contract_work_acceptance_committee_source()
             commands = request._committee_commands_from_members(
@@ -641,12 +693,20 @@ class PurchaseRequest(models.Model):
             }
         }
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        requests = super().create(vals_list)
+        requests.filtered("work_acceptance_committee_ids")._sync_contract_committee_consent()
+        return requests
+
     def write(self, vals):
         res = super().write(vals)
         if vals.get("contract_id"):
             self.filtered(
                 lambda request: request.contract_id.quantity_policy == "unlimited"
             )._pull_work_acceptance_committee_from_contract()
+        elif "work_acceptance_committee_ids" in vals:
+            self._sync_contract_committee_consent()
         return res
 
     @api.onchange("contract_id")
