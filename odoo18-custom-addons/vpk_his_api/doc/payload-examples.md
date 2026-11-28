@@ -508,6 +508,51 @@ Idempotency เหมือนรายได้: `source_system` + `external_id
 เมื่อ Post สำเร็จ ERP สร้าง Internal Transfer (`HISINT`) จากคลังต้นทางไปคลังปลายทาง  
 Idempotency และ reversal เหมือน API อื่น — ใช้ endpoint เดียวกันพร้อม `original_external_id`
 
+## Master sync (ERP → HIS) — POST payload (ร่างฝั่ง ERP)
+
+รหัสสินค้า (item master) และรหัสคลังถูกสร้างใน ERP เท่านั้น **ERP เป็นผู้ส่ง (POST)** ไปยัง URL ที่ตกลงกับ HIS  
+**สถานะปัจจุบัน:** โครงสร้าง body ยึดจากข้อมูลใน ERP แล้ว (`schema_version: 1.0-draft`) — **ยังไม่ได้คุย URL/รูปแบบรับกับทีม HIS**  
+เมื่อยังไม่ตั้ง URL ฝั่ง HIS ระบบตอบ `delivery: draft` และบันทึกใน API Logs
+
+ช่องทางหลัก (ERP เรียกด้วย API Key เดียวกับ inbound):
+
+- `POST /vpk/api/v1/his/masters/products/push` — body JSON (ว่าง `{}` ได้)
+- `POST /vpk/api/v1/his/masters/warehouses/push`
+
+ตัวเลือกใน body:
+
+| ฟิลด์ | ความหมาย |
+|---|---|
+| `updated_since` | ISO datetime — ส่งเฉพาะรายการที่แก้หลังเวลานี้ |
+| `codes` | รหัสที่ต้องการ (สตริงคั่นจุลภาค หรือ array) |
+| `limit` / `offset` | แบ่งหน้า |
+| `deliver` | `true` = POST ต่อไป URL ใน Settings (ต้องตั้ง URL ก่อน) |
+
+ตัวอย่าง body:
+
+```json
+{
+  "updated_since": "2026-11-01T00:00:00Z",
+  "limit": 200,
+  "offset": 0
+}
+```
+
+เส้นคั่นท้าย response (นอก `products` / `warehouses`):
+
+- `event`: `master.products.push` หรือ `master.warehouses.push`
+- `schema_version`: `1.0-draft`
+- `direction`: `erp_to_his`
+- `delivery`: `draft` (ยังไม่ส่ง) หรือ `sent` / `error` เมื่อมี URL
+- `integration_status`: `erp_payload_defined_pending_his`
+
+`GET /vpk/api/v1/his/masters/products` และ `…/warehouses` ยังใช้ **ดู payload เดียวกัน** ก่อนส่งจริง
+
+เก็บ `server_time` ของรอบที่ส่งสำเร็จ แล้วใส่เป็น `updated_since` รอบถัดไป  
+รายการ `active: false` หมายถึง ERP ปิดใช้งานแล้ว HIS ต้องปิดตาม
+
+สินค้าที่ส่งคือสินค้าคงคลังที่มี `default_code` เท่านั้น รหัสในฟิลด์ `code` คือรหัสที่ HIS ต้องใช้ตอนตัดจ่ายและเบิกเติม
+
 ## Lookups
 
 - `GET /vpk/api/v1/his/lookups/entitlements`

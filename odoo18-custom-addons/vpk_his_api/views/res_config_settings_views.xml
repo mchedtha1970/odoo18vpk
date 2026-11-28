@@ -24,7 +24,54 @@
                             POST /vpk/api/v1/his/deposits ·
                             POST /vpk/api/v1/his/stock-issues ·
                             GET /vpk/api/v1/his/lookups/products ·
+                            POST /vpk/api/v1/his/masters/products/push ·
+                            POST /vpk/api/v1/his/masters/warehouses/push ·
+                            GET /vpk/api/v1/his/masters/products (ดู payload เดียวกัน) ·
                             GET /vpk/api/v1/his/batches/&lt;external_id&gt;
+                        </div>
+                    </setting>
+                    <setting
+                        string="วิธียืนยันรายการ"
+                        help="ค่าเดิมให้คนกด Post ที่ Queue หรือ POS เอง หรือให้ระบบทำให้ตามเวลา"
+                        invisible="not vpk_his_api_enabled"
+                    >
+                        <field name="vpk_his_post_mode"/>
+                    </setting>
+                    <setting
+                        string="ตารางเวลายืนยันอัตโนมัติ"
+                        help="เวลาประเทศไทย ทำวันละครั้ง เฉพาะรายการสถานะ Ready"
+                        invisible="not vpk_his_api_enabled or vpk_his_post_mode != 'scheduled'"
+                    >
+                        <div class="mt8">
+                            <field name="vpk_his_auto_post_pos"/>
+                            <label for="vpk_his_auto_post_pos"/>
+                        </div>
+                        <div>
+                            <field name="vpk_his_auto_post_queue"/>
+                            <label for="vpk_his_auto_post_queue"/>
+                        </div>
+                        <div class="mt8">
+                            <span>เวลา </span>
+                            <field name="vpk_his_auto_post_hour" class="oe_inline"/>
+                            <span> :</span>
+                            <field name="vpk_his_auto_post_minute" class="oe_inline"/>
+                            <span class="text-muted"> นาฬิกา (เวลาประเทศไทย)</span>
+                        </div>
+                        <div class="text-muted">
+                            รายการ Error ไม่ถูกยืนยันอัตโนมัติ ·
+                            เบิกเติมจะได้ใบโอน แต่คลังยังต้องหยิบและส่งของให้เสร็จ
+                        </div>
+                    </setting>
+                    <setting
+                        string="ส่ง Master ไป HIS (POST)"
+                        help="ERP สร้าง payload จากข้อมูลในระบบ แล้ว POST ไป URL ฝั่ง HIS เมื่อตกลงแล้ว · ว่าง = สร้างอย่างเดียว"
+                        invisible="not vpk_his_api_enabled"
+                    >
+                        <field name="vpk_his_master_push_url_products" placeholder="https://his.example/api/master/products"/>
+                        <field name="vpk_his_master_push_url_warehouses" placeholder="https://his.example/api/master/warehouses"/>
+                        <div class="text-muted">
+                            เรียก POST /vpk/api/v1/his/masters/products/push หรือ …/warehouses/push
+                            (ใส่ deliver: true ใน body เมื่อมี URL แล้ว)
                         </div>
                     </setting>
                 </block>

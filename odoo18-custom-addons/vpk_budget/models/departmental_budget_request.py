@@ -115,9 +115,25 @@ class DepartmentalBudgetRequest(models.Model):
         default="draft",
         tracking=True,
     )
+    priority_level = fields.Selection(
+        selection=[
+            ("1", "จำเป็นเร่งด่วน"),
+            ("2", "จำเป็น"),
+            ("3", "ควรมี"),
+        ],
+        string="ลำดับความจำเป็น",
+        default="2",
+        tracking=True,
+    )
+    strategy_id = fields.Many2one(
+        comodel_name="vpk.budget.strategy",
+        string="ตอบยุทธศาสตร์",
+        tracking=True,
+    )
     can_edit_request_content = fields.Boolean(compute="_compute_edit_flags")
     can_edit_allocation = fields.Boolean(compute="_compute_edit_flags")
     submission_date = fields.Datetime(readonly=True, tracking=True)
+    approved_date = fields.Datetime(string="วันที่อนุมัติ", readonly=True, copy=False, tracking=True)
     request_justification = fields.Text(
         string="เหตุผลประกอบคำขอตั้ง",
         tracking=True,
@@ -2039,7 +2055,13 @@ class DepartmentalBudgetRequest(models.Model):
         if not content_vals:
             return
         is_budget_unit = self._user_is_budget_unit()
-        workflow_fields = {"state", "submission_date", "budget_record_id", "review_note"}
+        workflow_fields = {
+            "state",
+            "submission_date",
+            "approved_date",
+            "budget_record_id",
+            "review_note",
+        }
         line_command_fields = {
             "line_ids",
             "asset_line_ids",
@@ -2061,7 +2083,7 @@ class DepartmentalBudgetRequest(models.Model):
                         _("คำของบที่อนุมัติหรือตีกลับแล้ว ไม่สามารถแก้ไขรายการได้")
                     )
                 continue
-            allowed = workflow_fields | line_command_fields
+            allowed = workflow_fields | line_command_fields | {"priority_level", "strategy_id"}
             extra = set(content_vals) - allowed
             if extra:
                 raise ValidationError(
@@ -2281,7 +2303,13 @@ class DepartmentalBudgetRequest(models.Model):
                 )
             rec._ensure_material_detail_allocations_on_approve()
             rec._sync_budget_lines_to_annual_plan()
-            rec.write({"state": "approved", "budget_record_id": budget.id})
+            rec.write(
+                {
+                    "state": "approved",
+                    "budget_record_id": budget.id,
+                    "approved_date": fields.Datetime.now(),
+                }
+            )
 
     def action_reject(self):
         self.write({"state": "rejected"})
@@ -2292,7 +2320,7 @@ class DepartmentalBudgetRequest(models.Model):
         )
         if budget_lines:
             budget_lines.unlink()
-        self.write({"state": "draft", "budget_record_id": False})
+        self.write({"state": "draft", "budget_record_id": False, "approved_date": False})
 
     @api.model
     def _budget_type_from_code(self, code):

@@ -26,6 +26,7 @@ ICONS = [
     "building-2", "chevron-down", "chevron-right", "chevrons-left",
     "chevrons-right", "clock", "code-xml", "lightbulb", "lock", "lock-open",
     "palette", "panel-left", "search", "square-pen", "sticky-note",
+    "zoom-in", "zoom-out", "maximize-2", "rotate-ccw",
 ]
 
 OUT = (

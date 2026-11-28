@@ -1,0 +1,30 @@
+# ไฟล์ทึบ — เปิดแล้วดึง token ทั้งก้อน ทั้งที่ไม่ใช่โค้ดที่แก้
+# ต้องการให้ Agent อ่านรูปคู่มือชั่วคราว ให้คอมเมนต์บรรทัด **/*.png
+**/*.pdf
+**/*.docx
+**/*.doc
+**/*.xlsx
+**/*.xls
+**/*.pptx
+**/*.ppt
+**/*.png
+**/*.jpg
+**/*.jpeg
+**/*.JPG
+**/*.mp4
+**/*.m4a
+**/*.zip
+**/*.ttf
+
+# แอปคนละชุด (JS/Kotlin) ไม่เกี่ยวกับ Odoo
+VPK_MA/
+
+# โค้ดบุคคลที่สามที่ git ยังติดตาม — ชุดที่อยู่ใน .gitignore ถูกกันอยู่แล้ว
+odoo18-custom-addons/account-financial-tools-18.0/
+odoo18-custom-addons/account_accountant/
+odoo18-custom-addons/account_reports/
+odoo18-custom-addons/account_reports_cash_basis/
+odoo18-custom-addons/accountant/
+odoo18-custom-addons/base_accounting_kit-18.0.5.0.9/
+odoo18-custom-addons/l10n-thailand-18.0/
+odoo18-custom-addons/purchase-workflow-18.0/

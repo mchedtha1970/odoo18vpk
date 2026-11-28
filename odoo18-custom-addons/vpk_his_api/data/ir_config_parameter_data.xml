@@ -8,4 +8,32 @@
         <field name="key">vpk_his_api.api_key</field>
         <field name="value">CHANGE-ME-HIS-API-KEY</field>
     </record>
+    <record id="ir_config_vpk_his_post_mode" model="ir.config_parameter">
+        <field name="key">vpk_his_api.post_mode</field>
+        <field name="value">manual</field>
+    </record>
+    <record id="ir_config_vpk_his_auto_post_pos" model="ir.config_parameter">
+        <field name="key">vpk_his_api.auto_post_pos</field>
+        <field name="value">False</field>
+    </record>
+    <record id="ir_config_vpk_his_auto_post_queue" model="ir.config_parameter">
+        <field name="key">vpk_his_api.auto_post_queue</field>
+        <field name="value">False</field>
+    </record>
+    <record id="ir_config_vpk_his_auto_post_hour" model="ir.config_parameter">
+        <field name="key">vpk_his_api.auto_post_hour</field>
+        <field name="value">23</field>
+    </record>
+    <record id="ir_config_vpk_his_auto_post_minute" model="ir.config_parameter">
+        <field name="key">vpk_his_api.auto_post_minute</field>
+        <field name="value">0</field>
+    </record>
+    <record id="ir_config_vpk_his_master_push_url_products" model="ir.config_parameter">
+        <field name="key">vpk_his_api.master_push_url_products</field>
+        <field name="value"></field>
+    </record>
+    <record id="ir_config_vpk_his_master_push_url_warehouses" model="ir.config_parameter">
+        <field name="key">vpk_his_api.master_push_url_warehouses</field>
+        <field name="value"></field>
+    </record>
 </odoo>

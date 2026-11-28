@@ -98,9 +98,12 @@
                             <field name="has_material_details" invisible="1"/>
                             <field name="material_detail_total" invisible="1"/>
                             <field name="fund_source_id" string="แหล่งเงิน" readonly="not can_edit_request_content"/>
+                            <field name="priority_level" readonly="state in ('approved', 'rejected')"/>
+                            <field name="strategy_id" options="{'no_create': True}" readonly="state in ('approved', 'rejected')"/>
                         </group>
                         <group>
                             <field name="budget_record_id" readonly="1"/>
+                            <field name="approved_date" invisible="not approved_date"/>
                             <field name="total_amount" string="งบประมาณที่ขอ" readonly="1" force_save="1"/>
                             <field name="total_received_budget_amount" string="งบประมาณที่ได้รับ" readonly="1" force_save="1"/>
                         </group>

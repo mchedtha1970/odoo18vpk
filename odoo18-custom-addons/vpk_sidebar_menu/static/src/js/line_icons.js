@@ -24,6 +24,7 @@ export const APP_LINE_ICONS = {
     "utm.menu_link_tracker_root": "link",
     "base.menu_management": "layout-grid",
     "base.menu_administration": "settings",
+    "vpk_access_role.menu_vpk_access_role_root": "users",
     "vpk_data_cleaner.menu_vpk_data_cleaner_root": "eraser",
     "base.menu_tests": "flask-conical",
 };

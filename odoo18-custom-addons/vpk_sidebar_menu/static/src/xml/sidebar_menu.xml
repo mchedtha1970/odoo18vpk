@@ -104,6 +104,31 @@
                                     <span class="vpk-li vpk-li-panel-left" aria-label="Sidebar Size"/>
                                 </a>
                             </div>
+                            <div class="o_vpk_systray_item o_vpk_ui_zoom_out">
+                                <button type="button"
+                                    t-att-title="uiZoomOutTitle()"
+                                    t-att-class="{ o_vpk_disabled: !uiZoomCanDecrease() }"
+                                    t-att-disabled="!uiZoomCanDecrease()"
+                                    t-on-click="onUiZoomOut">
+                                    <span class="vpk-li vpk-li-zoom-out" aria-hidden="true"/>
+                                </button>
+                            </div>
+                            <div class="o_vpk_systray_item o_vpk_ui_zoom_reset">
+                                <button type="button"
+                                    t-att-title="uiZoomResetTitle()"
+                                    t-on-click="onUiZoomReset">
+                                    <span class="vpk-li vpk-li-rotate-ccw" aria-hidden="true"/>
+                                </button>
+                            </div>
+                            <div class="o_vpk_systray_item o_vpk_ui_zoom_in">
+                                <button type="button"
+                                    t-att-title="uiZoomInTitle()"
+                                    t-att-class="{ o_vpk_disabled: !uiZoomCanIncrease() }"
+                                    t-att-disabled="!uiZoomCanIncrease()"
+                                    t-on-click="onUiZoomIn">
+                                    <span class="vpk-li vpk-li-zoom-in" aria-hidden="true"/>
+                                </button>
+                            </div>
                             <div class="o_vpk_systray_item vertical_sidemenu_behaviour">
                                 <a class="pin_sidebar" href="#" title="Pin Sidebar" role="button"
                                     t-att-class="{ 'pinned': !sidebarState.collapsed }"

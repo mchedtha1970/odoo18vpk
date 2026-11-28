@@ -2,7 +2,7 @@
 body.o_web_client.o_vpk_sidebar_menu .o_vpk_sidebar_systray {
     --vpk-systray-icon-size: 18px;
     --vpk-systray-item-size: 30px;
-    --vpk-systray-columns: 7;
+    --vpk-systray-columns: 5;
     --vpk-systray-gap: 2px;
 
     display: grid !important;
@@ -91,6 +91,12 @@ body.o_web_client.o_vpk_sidebar_menu .o_vpk_sidebar_systray {
                 background: var(--vpk-hover-bg) !important;
                 color: var(--vpk-text) !important;
                 box-shadow: none !important;
+            }
+
+            &.o_vpk_disabled {
+                opacity: 0.35;
+                pointer-events: none;
+                cursor: default;
             }
 
             .ri,

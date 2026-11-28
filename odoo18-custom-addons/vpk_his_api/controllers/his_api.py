@@ -317,3 +317,126 @@ class HisApiController(http.Controller):
                 codes=code_list, tracking=tracking, limit=limit
             )
         )
+
+    def _master_query(self, kwargs):
+        args = request.httprequest.args
+        raw_codes = (
+            args.get("codes")
+            or args.get("code")
+            or kwargs.get("codes")
+            or kwargs.get("code")
+        )
+        return {
+            "updated_since": args.get("updated_since") or kwargs.get("updated_since"),
+            "codes": [
+                part.strip()
+                for part in str(raw_codes or "").split(",")
+                if part.strip()
+            ],
+            "limit": args.get("limit") or kwargs.get("limit"),
+            "offset": args.get("offset") or kwargs.get("offset"),
+        }
+
+    def _master_response(self, method_name, kwargs):
+        auth_error = self._authenticate()
+        if auth_error:
+            return auth_error
+        try:
+            result = getattr(self._service(), method_name)(**self._master_query(kwargs))
+            return self._json_response(result)
+        except (UserError, ValidationError) as err:
+            return self._json_response({"ok": False, "error": str(err)}, status=400)
+
+    @http.route(
+        "/vpk/api/v1/his/masters/products",
+        type="http",
+        auth="public",
+        methods=["GET"],
+        csrf=False,
+        save_session=False,
+        website=False,
+    )
+    def his_master_products(self, **kwargs):
+        return self._master_response("list_product_master", kwargs)
+
+    @http.route(
+        "/vpk/api/v1/his/masters/warehouses",
+        type="http",
+        auth="public",
+        methods=["GET"],
+        csrf=False,
+        save_session=False,
+        website=False,
+    )
+    def his_master_warehouses(self, **kwargs):
+        return self._master_response("list_warehouse_master", kwargs)
+
+    def _master_push_body(self):
+        raw = request.httprequest.get_data(as_text=True) or ""
+        if not raw.strip():
+            return {}
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError as err:
+            raise UserError("Invalid JSON body") from err
+        if not isinstance(payload, dict):
+            raise UserError("JSON body must be an object")
+        return payload
+
+    def _master_push_query(self, body):
+        raw_codes = body.get("codes") or body.get("code")
+        if isinstance(raw_codes, str):
+            codes = [part.strip() for part in raw_codes.split(",") if part.strip()]
+        elif isinstance(raw_codes, (list, tuple)):
+            codes = [str(part).strip() for part in raw_codes if str(part).strip()]
+        else:
+            codes = []
+        deliver = body.get("deliver") in (True, "1", 1, "true", "True")
+        return {
+            "updated_since": body.get("updated_since"),
+            "codes": codes,
+            "limit": body.get("limit"),
+            "offset": body.get("offset"),
+            "deliver": deliver,
+        }
+
+    def _master_push_response(self, method_name, body):
+        auth_error = self._authenticate()
+        if auth_error:
+            return auth_error
+        try:
+            query = self._master_push_query(body)
+            deliver = query.pop("deliver", False)
+            result = getattr(self._service(), method_name)(**query, deliver=deliver)
+            status = 202 if result.get("delivery") == "draft" else 200
+            if result.get("delivery") == "error":
+                status = 502
+            return self._json_response(result, status=status)
+        except (UserError, ValidationError) as err:
+            return self._json_response({"ok": False, "error": str(err)}, status=400)
+
+    @http.route(
+        "/vpk/api/v1/his/masters/products/push",
+        type="http",
+        auth="public",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+        website=False,
+    )
+    def his_master_products_push(self, **kwargs):
+        body = self._master_push_body()
+        return self._master_push_response("push_product_masters", body)
+
+    @http.route(
+        "/vpk/api/v1/his/masters/warehouses/push",
+        type="http",
+        auth="public",
+        methods=["POST"],
+        csrf=False,
+        save_session=False,
+        website=False,
+    )
+    def his_master_warehouses_push(self, **kwargs):
+        body = self._master_push_body()
+        return self._master_push_response("push_warehouse_masters", body)

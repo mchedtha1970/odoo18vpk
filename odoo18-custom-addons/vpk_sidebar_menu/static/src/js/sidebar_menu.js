@@ -18,7 +18,19 @@ import { CheckBox } from "@web/core/checkbox/checkbox";
 import { ThemeConfigPanel } from "./theme_config_panel";
 import { applyThemeConfig, DEFAULT_THEME_CONFIG } from "./theme_utils";
 import { getAppLineIcon } from "./line_icons";
-import { bindVpkViewportLayout, syncVpkViewportLayout, bindVpkWizardResize } from "./layout_utils";
+import {
+    UI_ZOOM_STEP,
+    bindVpkViewportLayout,
+    bindVpkWizardResize,
+    canZoomIn,
+    canZoomOut,
+    changeUiZoom,
+    formatUiZoomPercent,
+    initUiZoom,
+    readStoredUiZoom,
+    resetUiZoom,
+    syncVpkViewportLayout,
+} from "./layout_utils";
 import "@vpk_sidebar_menu/js/text_field_patch";
 import "@vpk_sidebar_menu/js/form_layout_patch";
 import "@vpk_sidebar_menu/js/form_dropdown_patch";
@@ -69,6 +81,11 @@ patch(WebClient.prototype, {
             document.body.classList.add(BODY_CLASS);
             bindVpkViewportLayout();
             bindVpkWizardResize();
+            try {
+                initUiZoom();
+            } catch (e) {
+                console.error("VPK UI zoom: failed to apply on startup", e);
+            }
             applyThemeConfig(DEFAULT_THEME_CONFIG);
             try {
                 const config = await rpc("/vpk/theme/config", {});
@@ -100,6 +117,7 @@ patch(NavBar.prototype, {
             expandedMenus: {},
             themePanelOpen: false,
             themePanelTab: "general",
+            uiZoom: readStoredUiZoom(),
         });
         this.canEditTheme = user.isSystem;
         this.commandService = useService("command");
@@ -361,6 +379,51 @@ patch(NavBar.prototype, {
     onQuickNotes(ev) {
         ev.preventDefault();
         this.actionService.doAction("mail.action_discuss");
+    },
+
+    uiZoomLabel() {
+        return formatUiZoomPercent(this.sidebarState.uiZoom);
+    },
+
+    uiZoomCanIncrease() {
+        return canZoomIn(this.sidebarState.uiZoom);
+    },
+
+    uiZoomCanDecrease() {
+        return canZoomOut(this.sidebarState.uiZoom);
+    },
+
+    uiZoomOutTitle() {
+        return `${_t("Zoom out")} (${this.uiZoomLabel()})`;
+    },
+
+    uiZoomInTitle() {
+        return `${_t("Zoom in")} (${this.uiZoomLabel()})`;
+    },
+
+    uiZoomResetTitle() {
+        return `${_t("Reset zoom to 100%")} (${this.uiZoomLabel()})`;
+    },
+
+    onUiZoomIn(ev) {
+        ev.preventDefault();
+        if (!this.uiZoomCanIncrease()) {
+            return;
+        }
+        this.sidebarState.uiZoom = changeUiZoom(UI_ZOOM_STEP, this.sidebarState.uiZoom);
+    },
+
+    onUiZoomOut(ev) {
+        ev.preventDefault();
+        if (!this.uiZoomCanDecrease()) {
+            return;
+        }
+        this.sidebarState.uiZoom = changeUiZoom(-UI_ZOOM_STEP, this.sidebarState.uiZoom);
+    },
+
+    onUiZoomReset(ev) {
+        ev.preventDefault();
+        this.sidebarState.uiZoom = resetUiZoom();
     },
 
 });

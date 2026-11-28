@@ -56,10 +56,12 @@ export function syncVpkViewportLayout() {
         lastMainWidth = mainWidth;
         browser.dispatchEvent(new Event("resize"));
     }
+    applyZoomToDom(readStoredUiZoom());
 }
 
 let resizeBound = false;
 let wizardResizeBound = false;
+let zoomObserverBound = false;
 let rafId = 0;
 
 const WIZARD_MODAL_SELECTOR = ".o_dialog > .modal.o_technical_modal:not(.o_modal_full)";
@@ -200,4 +202,117 @@ export function bindVpkViewportLayout() {
         });
         observer.observe(body, { attributes: true, attributeFilter: ["class"] });
     }
+
+    if (!zoomObserverBound && typeof MutationObserver !== "undefined") {
+        zoomObserverBound = true;
+        let zoomRaf = 0;
+        const scheduleZoom = () => {
+            if (zoomRaf) {
+                return;
+            }
+            zoomRaf = browser.requestAnimationFrame(() => {
+                zoomRaf = 0;
+                applyZoomToDom(readStoredUiZoom());
+            });
+        };
+        const zoomMo = new MutationObserver((records) => {
+            for (const record of records) {
+                for (const node of record.addedNodes) {
+                    if (node.nodeType !== 1) {
+                        continue;
+                    }
+                    if (
+                        node.classList?.contains("o_action_manager") ||
+                        node.classList?.contains("o_action") ||
+                        node.querySelector?.(".o_action_manager, .o_action")
+                    ) {
+                        scheduleZoom();
+                        return;
+                    }
+                }
+            }
+        });
+        zoomMo.observe(document.body, { childList: true, subtree: true });
+    }
+}
+
+// --- UI zoom (พื้นที่ทำงานหลัก) ---------------------------------------------
+export const UI_ZOOM_STORAGE_KEY = "vpk_ui_zoom";
+export const UI_ZOOM_STEP = 0.05;
+export const UI_ZOOM_MIN = 0.75;
+export const UI_ZOOM_MAX = 1.5;
+export const UI_ZOOM_DEFAULT = 1;
+
+export function readStoredUiZoom() {
+    const raw = browser.localStorage.getItem(UI_ZOOM_STORAGE_KEY);
+    const value = raw ? parseFloat(raw) : UI_ZOOM_DEFAULT;
+    if (!Number.isFinite(value)) {
+        return UI_ZOOM_DEFAULT;
+    }
+    return Math.min(UI_ZOOM_MAX, Math.max(UI_ZOOM_MIN, value));
+}
+
+export function formatUiZoomPercent(level) {
+    return `${Math.round(level * 100)}%`;
+}
+
+const UI_ZOOM_TARGETS = ".o_vpk_sidebar_primary, .o_action_manager";
+
+function applyZoomToDom(level) {
+    const body = document.body;
+    if (!body?.classList.contains(BODY_CLASS) || body.classList.contains("o_fullscreen")) {
+        return;
+    }
+    const reset = Math.abs(level - UI_ZOOM_DEFAULT) < 0.001;
+    for (const el of document.querySelectorAll(UI_ZOOM_TARGETS)) {
+        if (reset) {
+            el.style.removeProperty("zoom");
+        } else {
+            el.style.setProperty("zoom", String(level));
+        }
+    }
+}
+
+export function applyUiZoom(level) {
+    const clamped = Math.min(
+        UI_ZOOM_MAX,
+        Math.max(UI_ZOOM_MIN, Math.round(level * 100) / 100)
+    );
+    document.documentElement.style.setProperty("--vpk-ui-zoom", String(clamped));
+    document.body.classList.toggle(
+        "o_vpk_ui_zoom_active",
+        Math.abs(clamped - UI_ZOOM_DEFAULT) > 0.001
+    );
+    browser.localStorage.setItem(UI_ZOOM_STORAGE_KEY, String(clamped));
+    applyZoomToDom(clamped);
+    syncVpkViewportLayout();
+    return clamped;
+}
+
+export function initUiZoom() {
+    return applyUiZoom(readStoredUiZoom());
+}
+
+export function changeUiZoom(delta, currentLevel) {
+    const base =
+        typeof currentLevel === "number" && Number.isFinite(currentLevel)
+            ? currentLevel
+            : readStoredUiZoom();
+    const next = applyUiZoom(base + delta);
+    browser.dispatchEvent(new Event("resize"));
+    return next;
+}
+
+export function resetUiZoom() {
+    const next = applyUiZoom(UI_ZOOM_DEFAULT);
+    browser.dispatchEvent(new Event("resize"));
+    return next;
+}
+
+export function canZoomIn(level = readStoredUiZoom()) {
+    return level + UI_ZOOM_STEP <= UI_ZOOM_MAX + 0.001;
+}
+
+export function canZoomOut(level = readStoredUiZoom()) {
+    return level - UI_ZOOM_STEP >= UI_ZOOM_MIN - 0.001;
 }

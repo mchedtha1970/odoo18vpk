@@ -1,0 +1,741 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="vpk_budget.BudgetMonitorItemsTable">
+        <div class="o_vpk_bmon_table_wrap">
+            <table class="o_vpk_bmon_table">
+                <thead>
+                    <tr>
+                        <th>รายการ</th>
+                        <th>หน่วยงาน</th>
+                        <th>ประเภท / หมวด</th>
+                        <th>สถานะ</th>
+                        <th class="text-end">ขอตั้ง</th>
+                        <th class="text-end">อนุมัติ</th>
+                        <th class="text-end">ผูกพัน</th>
+                        <th class="text-end">เบิกจ่าย</th>
+                        <th class="text-end">คงเหลือ</th>
+                        <th>เอกสาร</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="rows" t-as="item" t-key="item.key">
+                        <td>
+                            <a href="#" class="o_vpk_bmon_link" t-on-click.prevent="() => this.openRequest(item)">
+                                <t t-esc="item.name"/>
+                            </a>
+                            <div class="o_vpk_bmon_sub">
+                                <t t-esc="item.request_name"/>
+                                <t t-if="item.priority_label"> · <t t-esc="item.priority_label"/></t>
+                                <t t-if="item.strategy"> · <t t-esc="item.strategy"/></t>
+                            </div>
+                        </td>
+                        <td><t t-esc="item.department"/></td>
+                        <td>
+                            <t t-esc="item.section_label"/>
+                            <div class="o_vpk_bmon_sub"><t t-esc="item.category"/></div>
+                        </td>
+                        <td>
+                            <span t-attf-class="o_vpk_bmon_pill o_vpk_bmon_pill_{{ this.stageTone(item.stage) }}">
+                                <t t-esc="item.stage_label"/>
+                            </span>
+                            <span t-if="item.decision === 'reduced'" class="o_vpk_bmon_pill o_vpk_bmon_pill_warn ms-1">ปรับลด</span>
+                        </td>
+                        <td class="text-end"><t t-esc="this.fmt(item.requested)"/></td>
+                        <td class="text-end"><t t-esc="this.fmt(item.approved)"/></td>
+                        <td class="text-end"><t t-esc="this.fmt(item.committed)"/></td>
+                        <td class="text-end"><t t-esc="this.fmt(item.actual)"/></td>
+                        <td class="text-end"><t t-esc="this.fmt(item.remaining)"/></td>
+                        <td class="o_vpk_bmon_docs">
+                            <t t-foreach="this.docTypes" t-as="docType" t-key="docType.model">
+                                <button
+                                    t-if="this.docCount(item, docType.model)"
+                                    class="o_vpk_bmon_doc"
+                                    t-att-title="docType.label"
+                                    t-on-click="() => this.openDocs(item, docType)"
+                                >
+                                    <t t-esc="docType.label"/>
+                                    <b t-if="this.docCount(item, docType.model) > 1" t-esc="this.docCount(item, docType.model)"/>
+                                </button>
+                            </t>
+                        </td>
+                    </tr>
+                    <tr t-if="!rows.length">
+                        <td colspan="10" class="o_vpk_bmon_empty">ไม่มีรายการตามตัวกรอง</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </t>
+
+    <t t-name="vpk_budget.BudgetMonitorIcon">
+        <svg class="o_vpk_bmon_icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <t t-if="name === 'requested'"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></t>
+            <t t-elif="name === 'approved'"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></t>
+            <t t-elif="name === 'committed'"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></t>
+            <t t-elif="name === 'actual'"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></t>
+            <t t-elif="name === 'remaining'"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></t>
+            <t t-elif="name === 'target'"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></t>
+            <t t-elif="name === 'refresh'"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></t>
+            <t t-elif="name === 'sheet'"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></t>
+            <t t-elif="name === 'print'"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></t>
+        </svg>
+    </t>
+
+    <t t-name="vpk_budget.BudgetMonitorDashboard">
+        <div class="o_action o_vpk_bmon">
+            <div t-if="!state.ready" class="o_vpk_bmon_loading">กำลังโหลดข้อมูล...</div>
+            <t t-else="">
+                <t t-set="d" t-value="state.data"/>
+                <header class="o_vpk_bmon_hero">
+                    <div class="o_vpk_bmon_hero_main">
+                        <div class="o_vpk_bmon_kicker">Dashboard งบประมาณ</div>
+                        <h1>ติดตามงบประมาณประจำปี <t t-esc="d.fiscal_year"/></h1>
+                        <div class="o_vpk_bmon_asof">
+                            <span class="o_vpk_bmon_chip"><t t-esc="d.as_of_label"/></span>
+                            <span t-if="!d.can_see_all" class="o_vpk_bmon_chip">แสดงเฉพาะหน่วยงานที่ท่านดูแล</span>
+                            <span t-if="hasActiveFilter" class="o_vpk_bmon_chip o_vpk_bmon_chip_strong">มีตัวกรอง</span>
+                        </div>
+                    </div>
+                    <div class="o_vpk_bmon_hero_side">
+                        <div class="o_vpk_bmon_actions">
+                            <button class="o_vpk_bmon_btn" t-on-click="() => this.load()" t-att-disabled="state.loading">
+                                <t t-call="vpk_budget.BudgetMonitorIcon"><t t-set="name" t-value="'refresh'"/></t> รีเฟรช
+                            </button>
+                            <button class="o_vpk_bmon_btn" t-on-click="() => this.exportExcel()">
+                                <t t-call="vpk_budget.BudgetMonitorIcon"><t t-set="name" t-value="'sheet'"/></t> Excel
+                            </button>
+                            <button class="o_vpk_bmon_btn o_vpk_bmon_btn_solid" t-on-click="() => this.printReport()">
+                                <t t-call="vpk_budget.BudgetMonitorIcon"><t t-set="name" t-value="'print'"/></t> พิมพ์ / PDF
+                            </button>
+                        </div>
+                        <div class="o_vpk_bmon_progress">
+                            <div class="o_vpk_bmon_progress_head">
+                                <span>เบิกจ่ายสะสมเทียบวงเงินอนุมัติ</span>
+                                <b><t t-esc="this.pct(kpi.actual_pct)"/> <small>/ เป้า <t t-esc="this.pct(kpi.target_pct, 0)"/></small></b>
+                            </div>
+                            <div class="o_vpk_bmon_progress_track">
+                                <i class="o_vpk_bmon_progress_fill" t-att-style="this.barPct(kpi.actual_pct)"/>
+                                <i class="o_vpk_bmon_progress_mark" t-att-style="this.markLeft(kpi.target_pct)"/>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="o_vpk_bmon_toolbar">
+                <section class="o_vpk_bmon_filters">
+                    <label>
+                        <span>ปีงบประมาณ</span>
+                        <select t-on-change="(ev) => this.onSelect('fiscal_year', ev)">
+                            <option t-foreach="d.year_options" t-as="year" t-key="year" t-att-value="year" t-att-selected="year === d.fiscal_year">
+                                <t t-esc="year"/>
+                            </option>
+                        </select>
+                    </label>
+                    <label>
+                        <span>ไตรมาส</span>
+                        <select t-on-change="(ev) => this.onSelect('quarter', ev, true)">
+                            <option value="0" t-att-selected="!state.filters.quarter">ทั้งปี (ถึงปัจจุบัน)</option>
+                            <option t-foreach="[1, 2, 3, 4]" t-as="q" t-key="q" t-att-value="q" t-att-selected="state.filters.quarter === q">
+                                ไตรมาส <t t-esc="q"/>
+                            </option>
+                        </select>
+                    </label>
+                    <label class="o_vpk_bmon_filter_wide">
+                        <span>หน่วยงาน</span>
+                        <select t-on-change="(ev) => this.onSelect('department_id', ev, true)">
+                            <option t-foreach="d.options.departments" t-as="opt" t-key="opt.id" t-att-value="opt.id" t-att-selected="opt.id === state.filters.department_id">
+                                <t t-esc="this.indent(opt)"/>
+                            </option>
+                        </select>
+                    </label>
+                    <label>
+                        <span>ประเภทงบ</span>
+                        <select t-on-change="(ev) => this.onSelect('section', ev)">
+                            <option value="" t-att-selected="!state.filters.section">ทุกประเภท</option>
+                            <option t-foreach="d.options.sections" t-as="opt" t-key="opt.key" t-att-value="opt.key" t-att-selected="opt.key === state.filters.section">
+                                <t t-esc="opt.name"/>
+                            </option>
+                        </select>
+                    </label>
+                    <label>
+                        <span>แหล่งเงิน</span>
+                        <select t-on-change="(ev) => this.onSelect('fund_source_id', ev, true)">
+                            <option t-foreach="d.options.funds" t-as="opt" t-key="opt.id" t-att-value="opt.id" t-att-selected="opt.id === state.filters.fund_source_id">
+                                <t t-esc="opt.name"/>
+                            </option>
+                        </select>
+                    </label>
+                    <label>
+                        <span>สถานะ</span>
+                        <select t-on-change="(ev) => this.onSelect('stage', ev)">
+                            <option value="" t-att-selected="!state.filters.stage">ทุกสถานะ</option>
+                            <option t-foreach="d.options.stages" t-as="opt" t-key="opt.key" t-att-value="opt.key" t-att-selected="opt.key === state.filters.stage">
+                                <t t-esc="opt.name"/>
+                            </option>
+                        </select>
+                    </label>
+                    <button t-if="hasActiveFilter" class="btn btn-link o_vpk_bmon_reset" t-on-click="() => this.resetFilters()">
+                        <i class="fa fa-times"/> ล้างตัวกรอง
+                    </button>
+                </section>
+
+                <nav class="o_vpk_bmon_tabs">
+                    <button t-att-class="{'active': state.tab === 'overview'}" t-on-click="() => this.setTab('overview')">ภาพรวมโรงพยาบาล</button>
+                    <button t-att-class="{'active': state.tab === 'departments'}" t-on-click="() => this.setTab('departments')">รายหน่วยงาน</button>
+                    <button t-att-class="{'active': state.tab === 'types'}" t-on-click="() => this.setTab('types')">รายประเภทงบ</button>
+                    <button t-att-class="{'active': state.tab === 'items'}" t-on-click="() => this.setTab('items')">
+                        รายการคำขอ <span class="o_vpk_bmon_count" t-esc="d.items.length"/>
+                    </button>
+                </nav>
+                </div>
+
+                <div t-att-class="{'o_vpk_bmon_body': true, 'o_vpk_bmon_busy': state.loading}">
+
+                    <!-- ============================== OVERVIEW ============================== -->
+                    <t t-if="state.tab === 'overview'">
+                        <section class="o_vpk_bmon_kpis">
+                            <div class="o_vpk_bmon_kpi o_vpk_bmon_kpi_requested">
+                                <div class="o_vpk_bmon_kpi_top">
+                                    <span>วงเงินขอตั้งรวม</span>
+                                    <i class="o_vpk_bmon_kpi_icon"><t t-call="vpk_budget.BudgetMonitorIcon"><t t-set="name" t-value="'requested'"/></t></i>
+                                </div>
+                                <strong><t t-esc="this.fmtM(kpi.requested)"/><small>ล้านบาท</small></strong>
+                                <em><t t-esc="kpi.request_count"/> คำขอ · <t t-esc="kpi.count"/> รายการ</em>
+                                <div class="o_vpk_bmon_kpi_bar"><i style="width:100%"/></div>
+                            </div>
+                            <div class="o_vpk_bmon_kpi o_vpk_bmon_kpi_approved">
+                                <div class="o_vpk_bmon_kpi_top">
+                                    <span>วงเงินอนุมัติรวม</span>
+                                    <i class="o_vpk_bmon_kpi_icon"><t t-call="vpk_budget.BudgetMonitorIcon"><t t-set="name" t-value="'approved'"/></t></i>
+                                </div>
+                                <strong><t t-esc="this.fmtM(kpi.approved)"/><small>ล้านบาท</small></strong>
+                                <em>อนุมัติ <b t-esc="this.pct(kpi.approve_pct)"/> ของยอดขอ</em>
+                                <div class="o_vpk_bmon_kpi_bar"><i t-att-style="this.barPct(kpi.approve_pct)"/></div>
+                            </div>
+                            <div class="o_vpk_bmon_kpi o_vpk_bmon_kpi_committed">
+                                <div class="o_vpk_bmon_kpi_top">
+                                    <span>ก่อหนี้ผูกพัน (PO / สัญญา)</span>
+                                    <i class="o_vpk_bmon_kpi_icon"><t t-call="vpk_budget.BudgetMonitorIcon"><t t-set="name" t-value="'committed'"/></t></i>
+                                </div>
+                                <strong><t t-esc="this.fmtM(kpi.committed)"/><small>ล้านบาท</small></strong>
+                                <em>จองใบขอซื้ออีก <t t-esc="this.fmtM(kpi.reserved)"/> ลบ.</em>
+                                <div class="o_vpk_bmon_kpi_bar"><i t-att-style="this.ratioBar(kpi.committed, kpi.approved)"/></div>
+                            </div>
+                            <div class="o_vpk_bmon_kpi o_vpk_bmon_kpi_actual">
+                                <div class="o_vpk_bmon_kpi_top">
+                                    <span>เบิกจ่ายแล้ว</span>
+                                    <i class="o_vpk_bmon_kpi_icon"><t t-call="vpk_budget.BudgetMonitorIcon"><t t-set="name" t-value="'actual'"/></t></i>
+                                </div>
+                                <strong><t t-esc="this.fmtM(kpi.actual)"/><small>ล้านบาท</small></strong>
+                                <em><t t-esc="this.pct(kpi.actual_pct)"/> ของวงเงินอนุมัติ</em>
+                                <div class="o_vpk_bmon_kpi_bar"><i t-att-style="this.barPct(kpi.actual_pct)"/></div>
+                            </div>
+                            <div class="o_vpk_bmon_kpi o_vpk_bmon_kpi_remaining">
+                                <div class="o_vpk_bmon_kpi_top">
+                                    <span>คงเหลือ</span>
+                                    <i class="o_vpk_bmon_kpi_icon"><t t-call="vpk_budget.BudgetMonitorIcon"><t t-set="name" t-value="'remaining'"/></t></i>
+                                </div>
+                                <strong><t t-esc="this.fmtM(kpi.remaining)"/><small>ล้านบาท</small></strong>
+                                <em>หลังหักจอง PR <t t-esc="this.fmtM(kpi.remaining_after_reserve)"/> ลบ.</em>
+                                <div class="o_vpk_bmon_kpi_bar"><i t-att-style="this.ratioBar(kpi.remaining, kpi.approved)"/></div>
+                            </div>
+                            <div t-attf-class="o_vpk_bmon_kpi o_vpk_bmon_kpi_target o_vpk_bmon_tone_{{ kpi.tone }}">
+                                <div class="o_vpk_bmon_kpi_top">
+                                    <span>% เบิกจ่ายเทียบเป้า</span>
+                                    <i class="o_vpk_bmon_kpi_icon"><t t-call="vpk_budget.BudgetMonitorIcon"><t t-set="name" t-value="'target'"/></t></i>
+                                </div>
+                                <strong><t t-esc="this.pct(kpi.actual_pct)"/><small>/ เป้า <t t-esc="this.pct(kpi.target_pct, 0)"/></small></strong>
+                                <em>
+                                    <t t-if="kpi.gap_pct >= 0">สูงกว่าเป้า <t t-esc="kpi.gap_pct.toFixed(1)"/> จุด</t>
+                                    <t t-else="">ต่ำกว่าเป้า <t t-esc="(-kpi.gap_pct).toFixed(1)"/> จุด</t>
+                                    · เป้าสิ้นไตรมาส <t t-esc="kpi.quarter_no"/> = <t t-esc="this.pct(kpi.quarter_target_pct, 0)"/>
+                                </em>
+                                <div class="o_vpk_bmon_kpi_bar">
+                                    <i t-att-style="this.barPct(kpi.actual_pct)"/>
+                                    <b class="o_vpk_bmon_kpi_mark" t-att-style="this.markLeft(kpi.target_pct)"/>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section class="o_vpk_bmon_card">
+                            <div class="o_vpk_bmon_card_head">
+                                <h2>Pipeline สถานะ</h2>
+                                <span class="o_vpk_bmon_hint">คลิกขั้นตอนเพื่อกรองทั้ง dashboard</span>
+                            </div>
+                            <div class="o_vpk_bmon_pipeline">
+                                <button
+                                    t-foreach="d.pipeline"
+                                    t-as="stage"
+                                    t-key="stage.key"
+                                    t-attf-class="o_vpk_bmon_stage o_vpk_bmon_stage_{{ stage.key }} {{ state.filters.stage === stage.key ? 'active' : '' }} {{ stage.count ? '' : 'empty' }}"
+                                    t-on-click="() => this.toggleStage(stage.key)"
+                                >
+                                    <span class="o_vpk_bmon_stage_step"><i t-esc="stage_index + 1"/></span>
+                                    <span class="o_vpk_bmon_stage_label" t-esc="stage.label"/>
+                                    <strong t-esc="stage.count"/>
+                                    <small><t t-esc="this.fmtM(stage.amount)"/> ลบ.</small>
+                                </button>
+                            </div>
+                            <div class="o_vpk_bmon_decisions">
+                                <button t-foreach="d.decisions" t-as="dec" t-key="dec.key" t-attf-class="o_vpk_bmon_decision o_vpk_bmon_decision_{{ dec.key }}" t-att-disabled="!dec.count" t-on-click="() => this.focusDecision(dec)">
+                                    <t t-esc="dec.label"/> <b t-esc="dec.count"/>
+                                    <t t-if="dec.key === 'reduced' and dec.count"> (ลดลง <t t-esc="this.fmtM(dec.requested - dec.approved)"/> ลบ.)</t>
+                                </button>
+                            </div>
+                        </section>
+
+                        <div class="o_vpk_bmon_grid o_vpk_bmon_grid_2">
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>เงินไปค้างที่ขั้นไหน</h2>
+                                    <span class="o_vpk_bmon_hint">คลิกแท่งเพื่อดูรายการ</span>
+                                </div>
+                                <BudgetMonitorChart config="funnelConfig" height="200"/>
+                                <div class="o_vpk_bmon_gaps">
+                                    <div t-foreach="d.funnel.gaps" t-as="gap" t-key="gap_index" class="o_vpk_bmon_gap">
+                                        <span t-esc="gap.label"/>
+                                        <strong><t t-esc="this.fmtM(gap.amount)"/> ลบ.</strong>
+                                    </div>
+                                </div>
+                            </section>
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>เบิกจ่ายสะสมรายเดือน (S-curve)</h2>
+                                    <span class="o_vpk_bmon_hint">คลิกเดือนเพื่อดูรายการที่เบิก</span>
+                                </div>
+                                <BudgetMonitorChart config="scurveConfig" height="280"/>
+                            </section>
+                        </div>
+
+                        <div class="o_vpk_bmon_grid o_vpk_bmon_grid_2">
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>สัดส่วนตามแหล่งเงิน</h2>
+                                    <span class="o_vpk_bmon_hint">คลิกเพื่อกรองทั้ง dashboard</span>
+                                </div>
+                                <div class="o_vpk_bmon_fund">
+                                    <div class="o_vpk_bmon_fund_chart">
+                                        <BudgetMonitorChart config="fundConfig" height="220"/>
+                                    </div>
+                                    <ul class="o_vpk_bmon_legend">
+                                        <li t-foreach="d.funds" t-as="fund" t-key="fund.id" t-att-class="{'active': fund.id and state.filters.fund_source_id === fund.id}" t-on-click="() => this.toggleFund(fund)">
+                                            <i t-attf-style="background:{{ fund.color }}"/>
+                                            <span t-esc="fund.name"/>
+                                            <b><t t-esc="this.fmtM(fund.approved || fund.requested)"/> ลบ.</b>
+                                            <small t-esc="this.pct(fund.share_pct, 0)"/>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </section>
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>การแจ้งเตือน</h2>
+                                    <span class="o_vpk_bmon_count" t-esc="exceptionCount"/>
+                                </div>
+                                <div class="o_vpk_bmon_exceptions">
+                                    <div t-foreach="d.exceptions" t-as="group" t-key="group.key" class="o_vpk_bmon_exc_group">
+                                        <div class="o_vpk_bmon_exc_title">
+                                            <span t-esc="group.title"/>
+                                            <b t-attf-class="{{ group.entries.length ? 'has' : '' }}" t-esc="group.entries.length"/>
+                                        </div>
+                                        <div t-if="!group.entries.length" class="o_vpk_bmon_exc_none">ไม่มีรายการ</div>
+                                        <button
+                                            t-foreach="this.visibleEntries(group)"
+                                            t-as="entry"
+                                            t-key="entry_index"
+                                            t-attf-class="o_vpk_bmon_exc o_vpk_bmon_tone_{{ entry.tone }}"
+                                            t-on-click="() => this.openException(entry)"
+                                        >
+                                            <span>
+                                                <b t-esc="entry.title"/>
+                                                <small t-esc="entry.detail"/>
+                                            </span>
+                                            <strong t-if="entry.amount"><t t-esc="this.fmt(entry.amount)"/></strong>
+                                        </button>
+                                        <button t-if="group.entries.length > 5" class="btn btn-link btn-sm" t-on-click="() => this.toggleExpanded(group.key)">
+                                            <t t-if="state.expanded[group.key]">ย่อ</t>
+                                            <t t-else="">ดูทั้งหมด <t t-esc="group.entries.length"/> รายการ</t>
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+                        </div>
+                    </t>
+
+                    <!-- ============================== DEPARTMENTS ============================== -->
+                    <t t-if="state.tab === 'departments'">
+                        <section class="o_vpk_bmon_card">
+                            <div class="o_vpk_bmon_card_head">
+                                <h2>จัดอันดับหน่วยงาน</h2>
+                                <div class="o_vpk_bmon_segment">
+                                    <button
+                                        t-foreach="d.options.levels"
+                                        t-as="lvl"
+                                        t-key="lvl.key"
+                                        t-att-class="{'active': state.filters.level === lvl.key}"
+                                        t-on-click="() => this.setFilter('level', lvl.key)"
+                                        t-esc="lvl.name"
+                                    />
+                                </div>
+                            </div>
+                            <div class="o_vpk_bmon_table_wrap">
+                                <table class="o_vpk_bmon_table o_vpk_bmon_rank">
+                                    <thead>
+                                        <tr>
+                                            <th t-on-click="() => this.sortBy('name')">หน่วยงาน<t t-esc="this.sortIcon('name')"/></th>
+                                            <th class="text-end" t-on-click="() => this.sortBy('requested')">ขอตั้ง<t t-esc="this.sortIcon('requested')"/></th>
+                                            <th class="text-end" t-on-click="() => this.sortBy('approved')">อนุมัติ<t t-esc="this.sortIcon('approved')"/></th>
+                                            <th class="text-end" t-on-click="() => this.sortBy('approve_pct')">% อนุมัติ<t t-esc="this.sortIcon('approve_pct')"/></th>
+                                            <th class="text-end" t-on-click="() => this.sortBy('committed')">ผูกพัน<t t-esc="this.sortIcon('committed')"/></th>
+                                            <th class="text-end" t-on-click="() => this.sortBy('actual')">เบิกจ่าย<t t-esc="this.sortIcon('actual')"/></th>
+                                            <th class="text-end" t-on-click="() => this.sortBy('actual_pct')">% เบิกจ่าย<t t-esc="this.sortIcon('actual_pct')"/></th>
+                                            <th class="text-end" t-on-click="() => this.sortBy('remaining')">คงเหลือ<t t-esc="this.sortIcon('remaining')"/></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr
+                                            t-foreach="sortedDepartments"
+                                            t-as="row"
+                                            t-key="row.id"
+                                            t-att-class="{'selected': state.selectedDept and state.selectedDept.id === row.id}"
+                                            t-on-click="() => this.selectDept(row)"
+                                        >
+                                            <td>
+                                                <i class="o_vpk_bmon_dot" t-attf-style="background:{{ this.toneColor(row.tone) }}"/>
+                                                <t t-esc="row.name"/>
+                                            </td>
+                                            <td class="text-end" t-esc="this.fmt(row.requested)"/>
+                                            <td class="text-end" t-esc="this.fmt(row.approved)"/>
+                                            <td class="text-end" t-esc="this.pct(row.approve_pct)"/>
+                                            <td class="text-end" t-esc="this.fmt(row.committed)"/>
+                                            <td class="text-end" t-esc="this.fmt(row.actual)"/>
+                                            <td class="text-end"><b t-attf-style="color:{{ this.toneColor(row.tone) }}" t-esc="this.pct(row.actual_pct)"/></td>
+                                            <td class="text-end" t-esc="this.fmt(row.remaining)"/>
+                                        </tr>
+                                        <tr t-if="!d.departments.rows.length"><td colspan="8" class="o_vpk_bmon_empty">ไม่มีข้อมูล</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <section t-if="state.selectedDept" class="o_vpk_bmon_card o_vpk_bmon_drill">
+                            <div class="o_vpk_bmon_card_head">
+                                <h2>รายละเอียด: <t t-esc="state.selectedDept.name"/></h2>
+                                <button class="btn btn-link" t-on-click="() => this.closeDept()"><i class="fa fa-times"/> ปิด</button>
+                            </div>
+                            <div class="o_vpk_bmon_grid o_vpk_bmon_grid_2">
+                                <div>
+                                    <h3>เทียบย้อนหลัง 5 ปี (ขอตั้ง / อนุมัติ / ใช้จริง)</h3>
+                                    <BudgetMonitorChart t-if="historyHasData" config="historyConfig" height="220"/>
+                                    <div t-else="" class="o_vpk_bmon_empty">ยังไม่มีข้อมูลปีก่อนหน้า</div>
+                                </div>
+                                <div class="o_vpk_bmon_drill_kpi">
+                                    <div><span>ขอตั้ง</span><b><t t-esc="this.fmt(state.selectedDept.requested)"/></b></div>
+                                    <div><span>อนุมัติ</span><b><t t-esc="this.fmt(state.selectedDept.approved)"/></b></div>
+                                    <div><span>ผูกพัน</span><b><t t-esc="this.fmt(state.selectedDept.committed)"/></b></div>
+                                    <div><span>เบิกจ่าย</span><b><t t-esc="this.fmt(state.selectedDept.actual)"/></b></div>
+                                    <div><span>เบิกช่วงปลายปี (ก.ค.–ก.ย.)</span><b><t t-esc="this.pct(state.selectedDept.late_share, 0)"/></b></div>
+                                </div>
+                            </div>
+                            <t t-call="vpk_budget.BudgetMonitorItemsTable">
+                                <t t-set="rows" t-value="selectedDeptItems"/>
+                            </t>
+                        </section>
+
+                        <div class="o_vpk_bmon_grid o_vpk_bmon_grid_2">
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>% เบิกจ่ายรายหน่วยงาน</h2>
+                                    <span class="o_vpk_bmon_hint">เส้นประ = เป้า <t t-esc="this.pct(d.departments.target_pct, 0)"/> · คลิกแท่งเพื่อเจาะดู</span>
+                                </div>
+                                <div class="o_vpk_bmon_chart_scroll">
+                                    <BudgetMonitorChart t-if="deptBars.length" config="deptRateConfig" height="deptRateHeight"/>
+                                    <div t-else="" class="o_vpk_bmon_empty">ยังไม่มีวงเงินอนุมัติ</div>
+                                </div>
+                            </section>
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>วงเงินอนุมัติ × % เบิกจ่าย</h2>
+                                    <span class="o_vpk_bmon_hint">มุมขวาล่าง = ได้งบมากแต่ใช้ช้า</span>
+                                </div>
+                                <BudgetMonitorChart config="scatterConfig" height="300"/>
+                            </section>
+                        </div>
+
+                        <section class="o_vpk_bmon_card">
+                            <div class="o_vpk_bmon_card_head">
+                                <h2>วงเงินอนุมัติแยกตามการใช้ (15 หน่วยงานแรก)</h2>
+                                <span class="o_vpk_bmon_hint">เบิกจ่าย / ผูกพัน / คงเหลือ · คลิกแท่งเพื่อดูรายละเอียด · คลิก legend เพื่อซ่อน/แสดง</span>
+                            </div>
+                            <BudgetMonitorChart t-if="deptStackRows.length" config="deptStackConfig" height="deptStackHeight"/>
+                            <div t-else="" class="o_vpk_bmon_empty">ยังไม่มีวงเงินอนุมัติ</div>
+                        </section>
+
+                        <section class="o_vpk_bmon_card">
+                            <div class="o_vpk_bmon_card_head">
+                                <h2>Heatmap การเบิกจ่ายรายเดือน</h2>
+                                <span class="o_vpk_bmon_hint">ล้านบาท · สีเข้ม = เบิกมาก · คลิกช่องเพื่อดูรายการ</span>
+                            </div>
+                            <div class="o_vpk_bmon_table_wrap">
+                                <table class="o_vpk_bmon_heat">
+                                    <thead>
+                                        <tr>
+                                            <th>หน่วยงาน</th>
+                                            <th t-foreach="d.month_labels" t-as="month" t-key="month_index" t-esc="month"/>
+                                            <th>ปลายปี</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="d.departments.rows" t-as="row" t-key="row.id">
+                                            <td class="o_vpk_bmon_heat_name o_vpk_bmon_clickcell" t-esc="row.name" t-on-click="() => this.selectDept(row)"/>
+                                            <td t-foreach="row.monthly" t-as="value" t-key="value_index" t-att-style="this.heatStyle(value, value_index)" t-att-class="{'o_vpk_bmon_clickcell': value > 0}" t-att-title="value ? row.name + ' · ' + d.month_labels[value_index] + ': ' + this.fmt(value) + ' บาท' : ''" t-on-click="() => value and this.focusDeptMonth(row, value_index)">
+                                                <t t-if="value" t-esc="this.fmtM(value, 2)"/>
+                                            </td>
+                                            <td t-attf-class="{{ row.late_share > 40 ? 'o_vpk_bmon_late' : '' }}" t-esc="this.pct(row.late_share, 0)"/>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    </t>
+
+                    <!-- ============================== TYPES ============================== -->
+                    <t t-if="state.tab === 'types'">
+                        <div class="o_vpk_bmon_grid o_vpk_bmon_grid_2">
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>ขอ / อนุมัติ / ผูกพัน / เบิกจ่าย แยกตามประเภท</h2>
+                                    <span class="o_vpk_bmon_hint">คลิกเพื่อกรองทั้ง dashboard</span>
+                                </div>
+                                <BudgetMonitorChart config="typeConfig" height="280"/>
+                            </section>
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head"><h2>สรุปรายประเภทงบ</h2></div>
+                                <table class="o_vpk_bmon_table">
+                                    <thead>
+                                        <tr>
+                                            <th>ประเภท</th>
+                                            <th class="text-end">รายการ</th>
+                                            <th class="text-end">อนุมัติ</th>
+                                            <th class="text-end">เบิกจ่าย</th>
+                                            <th class="text-end">% เบิก</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="d.types.rows" t-as="row" t-key="row.key" t-att-class="{'o_vpk_bmon_clickable': true, 'selected': state.filters.section === row.key}" t-on-click="() => this.toggleSection(row.key)">
+                                            <td><i class="o_vpk_bmon_dot" t-attf-style="background:{{ row.color }}"/><t t-esc="row.name"/></td>
+                                            <td class="text-end" t-esc="row.count"/>
+                                            <td class="text-end" t-esc="this.fmt(row.approved)"/>
+                                            <td class="text-end" t-esc="this.fmt(row.actual)"/>
+                                            <td class="text-end" t-esc="this.pct(row.actual_pct)"/>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </section>
+                        </div>
+
+                        <section class="o_vpk_bmon_card">
+                            <div class="o_vpk_bmon_card_head">
+                                <h2>Treemap สัดส่วนงบ: ประเภท → หมวด → รายการ</h2>
+                                <span class="o_vpk_bmon_hint">ขนาด = วงเงินอนุมัติ (ถ้ายังไม่อนุมัติใช้ยอดขอ) · คลิกหมวดเพื่อดูรายการ</span>
+                            </div>
+                            <div class="o_vpk_bmon_treemap">
+                                <div t-foreach="d.types.treemap" t-as="sec" t-key="sec.key" class="o_vpk_bmon_tm_section" t-att-style="this.treemapStyle(sec, treemapTotal, sec.color)">
+                                    <div class="o_vpk_bmon_tm_head">
+                                        <b t-esc="sec.name"/>
+                                        <span><t t-esc="this.fmtM(sec.value)"/> ลบ.</span>
+                                    </div>
+                                    <div class="o_vpk_bmon_tm_cats">
+                                        <div t-foreach="sec.categories" t-as="cat" t-key="cat_index" role="button" class="o_vpk_bmon_tm_cat" t-att-title="cat.name" t-att-style="this.treemapStyle(cat, sec.value)" t-on-click="() => this.filterByCategory(cat.name)">
+                                            <div class="o_vpk_bmon_tm_line">
+                                                <b t-esc="cat.name"/>
+                                                <span><t t-esc="this.fmtM(cat.value)"/> ลบ.</span>
+                                            </div>
+                                            <small t-foreach="cat.leaves.slice(0, 3)" t-as="leaf" t-key="leaf.key" t-esc="leaf.name"/>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div t-if="!d.types.treemap.length" class="o_vpk_bmon_empty">ไม่มีข้อมูล</div>
+                            </div>
+                        </section>
+
+                        <section class="o_vpk_bmon_card">
+                            <div class="o_vpk_bmon_card_head">
+                                <h2>Matrix ประเภทงบ × หน่วยงาน</h2>
+                                <span class="o_vpk_bmon_hint">ดูว่างบลงทุนกระจุกที่หน่วยงานไหน · คลิกแท่งหรือช่องเพื่อดูรายการ</span>
+                            </div>
+                            <BudgetMonitorChart t-if="matrixChartRows.length" config="matrixChartConfig" height="matrixChartHeight"/>
+                            <div class="o_vpk_bmon_table_wrap">
+                                <table class="o_vpk_bmon_heat o_vpk_bmon_matrix">
+                                    <thead>
+                                        <tr>
+                                            <th>หน่วยงาน</th>
+                                            <th t-foreach="d.options.sections" t-as="sec" t-key="sec.key" t-esc="sec.name"/>
+                                            <th>รวม</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="d.types.matrix.rows" t-as="row" t-key="row.id">
+                                            <td class="o_vpk_bmon_heat_name" t-esc="row.name"/>
+                                            <td t-foreach="row.cells" t-as="cell" t-key="cell_index" t-att-style="this.matrixStyle(cell)" t-att-class="{'o_vpk_bmon_clickcell': cell > 0}" t-on-click="() => cell and this.focusMatrix(row, d.options.sections[cell_index].key)" t-esc="cell ? this.fmt(cell) : '–'"/>
+                                            <td class="text-end"><b t-esc="this.fmt(row.total)"/></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+
+                        <div class="o_vpk_bmon_grid o_vpk_bmon_grid_2">
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>วัสดุ (งบดำเนินงาน)</h2>
+                                    <span class="o_vpk_bmon_hint">เฉลี่ยใช้ <t t-esc="this.fmtM(d.types.material.avg_monthly)"/> / แผน <t t-esc="this.fmtM(d.types.material.plan_monthly)"/> ลบ. ต่อเดือน</span>
+                                </div>
+                                <BudgetMonitorChart config="materialConfig" height="200"/>
+                                <table class="o_vpk_bmon_table">
+                                    <thead>
+                                        <tr>
+                                            <th>หมวดวัสดุ</th>
+                                            <th class="text-end">อนุมัติ</th>
+                                            <th class="text-end">ซื้อ (ผูกพัน + เบิก)</th>
+                                            <th class="text-end">สต็อกคงคลัง</th>
+                                            <th class="text-end">% เบิก</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="d.types.material.categories" t-as="row" t-key="row_index" class="o_vpk_bmon_clickable" t-on-click="() => this.filterByCategory(row.name)">
+                                            <td t-esc="row.name"/>
+                                            <td class="text-end" t-esc="this.fmt(row.approved)"/>
+                                            <td class="text-end" t-esc="this.fmt(row.committed + row.actual)"/>
+                                            <td class="text-end" t-esc="row.stock_value ? this.fmt(row.stock_value) : '–'"/>
+                                            <td class="text-end" t-esc="this.pct(row.actual_pct)"/>
+                                        </tr>
+                                        <tr t-if="!d.types.material.categories.length"><td colspan="5" class="o_vpk_bmon_empty">ไม่มีรายการวัสดุ</td></tr>
+                                    </tbody>
+                                </table>
+                            </section>
+
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>ครุภัณฑ์</h2>
+                                    <span class="o_vpk_bmon_hint" t-if="d.types.asset.age_count">อายุครุภัณฑ์เดิมที่จะทดแทนเฉลี่ย <t t-esc="d.types.asset.avg_age.toFixed(1)"/> ปี (<t t-esc="d.types.asset.age_count"/> รายการ)</span>
+                                </div>
+                                <t t-if="d.types.asset.split.length">
+                                    <BudgetMonitorChart config="assetKindConfig" height="190"/>
+                                    <div class="o_vpk_bmon_split">
+                                        <div t-foreach="d.types.asset.split" t-as="row" t-key="row.key" role="button" class="o_vpk_bmon_clickcell" t-attf-style="border-left:4px solid {{ this.kindColor(row_index) }}" t-on-click="() => this.focusAssetKind(row)">
+                                            <span t-esc="row.label"/>
+                                            <b><t t-esc="row.count"/> รายการ</b>
+                                            <small>อนุมัติ <t t-esc="this.fmtM(row.approved)"/> ลบ.</small>
+                                        </div>
+                                    </div>
+                                </t>
+                                <div t-else="" class="o_vpk_bmon_empty">ไม่มีรายการครุภัณฑ์</div>
+                                <h3>ราคาสูงตั้งแต่ <t t-esc="this.fmt(d.high_value)"/> บาท/หน่วย (เสนอส่วนกลาง)</h3>
+                                <table class="o_vpk_bmon_table">
+                                    <tbody>
+                                        <tr t-foreach="d.types.asset.high_value" t-as="row" t-key="row.key" class="o_vpk_bmon_clickable" t-on-click="() => this.openRequest(this.itemByKey(row.key))">
+                                            <td><t t-esc="row.name"/><div class="o_vpk_bmon_sub" t-esc="row.department"/></td>
+                                            <td class="text-end" t-esc="this.fmt(row.unit_price)"/>
+                                            <td><span class="o_vpk_bmon_pill o_vpk_bmon_pill_info" t-esc="row.stage_label"/></td>
+                                        </tr>
+                                        <tr t-if="!d.types.asset.high_value.length"><td class="o_vpk_bmon_empty">ไม่มีรายการเกินเกณฑ์</td></tr>
+                                    </tbody>
+                                </table>
+                                <h3>สถานะจัดซื้อรายชิ้น</h3>
+                                <t t-call="vpk_budget.BudgetMonitorItemsTable">
+                                    <t t-set="rows" t-value="this.itemsByKeys(d.types.asset.item_keys)"/>
+                                </t>
+                            </section>
+                        </div>
+
+                        <div class="o_vpk_bmon_grid o_vpk_bmon_grid_2">
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head">
+                                    <h2>ที่ดินและสิ่งก่อสร้าง</h2>
+                                    <span class="o_vpk_bmon_hint">% เบิกเทียบวงเงิน · วันสิ้นสุดสัญญา</span>
+                                </div>
+                                <table class="o_vpk_bmon_table">
+                                    <thead>
+                                        <tr>
+                                            <th>รายการ</th>
+                                            <th class="text-end">อนุมัติ</th>
+                                            <th>% เบิก</th>
+                                            <th>สัญญา / สิ้นสุด</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="d.types.construction.rows" t-as="row" t-key="row.key" class="o_vpk_bmon_clickable" t-on-click="() => this.openRequest(this.itemByKey(row.key))">
+                                            <td><t t-esc="row.name"/><div class="o_vpk_bmon_sub"><t t-esc="row.department"/><t t-if="row.location"> · <t t-esc="row.location"/></t></div></td>
+                                            <td class="text-end" t-esc="this.fmt(row.approved)"/>
+                                            <td class="o_vpk_bmon_minibar">
+                                                <div><i t-att-style="this.barPct(row.paid_pct)"/></div>
+                                                <span t-esc="this.pct(row.paid_pct, 0)"/>
+                                            </td>
+                                            <td>
+                                                <t t-if="row.contract"><t t-esc="row.contract"/><div class="o_vpk_bmon_sub" t-esc="row.contract_end"/></t>
+                                                <span t-else="" class="o_vpk_bmon_pill o_vpk_bmon_pill_mute" t-esc="row.stage_label"/>
+                                            </td>
+                                        </tr>
+                                        <tr t-if="!d.types.construction.rows.length"><td colspan="4" class="o_vpk_bmon_empty">ไม่มีรายการสิ่งก่อสร้าง</td></tr>
+                                    </tbody>
+                                </table>
+                            </section>
+                            <section class="o_vpk_bmon_card">
+                                <div class="o_vpk_bmon_card_head"><h2>โครงการ / กิจกรรม</h2></div>
+                                <table class="o_vpk_bmon_table">
+                                    <thead>
+                                        <tr>
+                                            <th>โครงการ</th>
+                                            <th>ยุทธศาสตร์</th>
+                                            <th class="text-end">อนุมัติ</th>
+                                            <th>% ใช้</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="d.types.project.rows" t-as="row" t-key="row.key" class="o_vpk_bmon_clickable" t-on-click="() => this.openRequest(this.itemByKey(row.key))">
+                                            <td><t t-esc="row.name"/><div class="o_vpk_bmon_sub" t-esc="row.department"/></td>
+                                            <td t-esc="row.strategy or '–'"/>
+                                            <td class="text-end" t-esc="this.fmt(row.approved)"/>
+                                            <td class="o_vpk_bmon_minibar">
+                                                <div><i t-att-style="this.barPct(row.actual_pct)"/></div>
+                                                <span t-esc="this.pct(row.actual_pct, 0)"/>
+                                            </td>
+                                        </tr>
+                                        <tr t-if="!d.types.project.rows.length"><td colspan="4" class="o_vpk_bmon_empty">ไม่มีโครงการ</td></tr>
+                                    </tbody>
+                                </table>
+                            </section>
+                        </div>
+                    </t>
+
+                    <!-- ============================== ITEMS ============================== -->
+                    <t t-if="state.tab === 'items'">
+                        <section class="o_vpk_bmon_card">
+                            <div class="o_vpk_bmon_card_head">
+                                <h2>รายการคำขอ → ใบขอซื้อ → PO / สัญญา → ตรวจรับ → เบิกจ่าย</h2>
+                                <input class="o_vpk_bmon_search" placeholder="ค้นหารายการ หน่วยงาน หมวด..." t-att-value="state.itemSearch" t-on-input="(ev) => this.onItemSearch(ev)"/>
+                            </div>
+                            <div class="o_vpk_bmon_focusbar">
+                                <span t-if="state.focus" class="o_vpk_bmon_focus">
+                                    กำลังดู: <b t-esc="state.focus.label"/>
+                                    <button class="btn btn-link btn-sm" t-on-click="() => this.clearFocus()"><i class="fa fa-times"/> ล้าง</button>
+                                </span>
+                                <span class="o_vpk_bmon_hint">
+                                    <t t-esc="filteredItems.length"/> รายการ · ขอตั้ง <t t-esc="this.fmtM(filteredTotals.requested)"/> · อนุมัติ <t t-esc="this.fmtM(filteredTotals.approved)"/> · เบิกจ่าย <t t-esc="this.fmtM(filteredTotals.actual)"/> ลบ.
+                                </span>
+                            </div>
+                            <t t-call="vpk_budget.BudgetMonitorItemsTable">
+                                <t t-set="rows" t-value="filteredItems"/>
+                            </t>
+                        </section>
+                    </t>
+                </div>
+                <footer class="o_vpk_bmon_print_footer">
+                    <t t-esc="d.filter_label"/> · <t t-esc="d.as_of_label"/>
+                </footer>
+            </t>
+        </div>
+    </t>
+</templates>

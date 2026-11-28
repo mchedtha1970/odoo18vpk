@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- หน่วยงานผู้ขอเห็นคำของบของตนเอง หรือของหน่วยงานที่ถูกกำหนด รวมหน่วยงานในสังกัดสองระดับ -->
+    <record id="rule_budget_request_department_role" model="ir.rule">
+        <field name="name">คำของบ: หน่วยงานผู้ขอ</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request"/>
+        <field name="groups" eval="[(4, ref('group_role_department'))]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('requester_id', '=', user.id),
+            ('analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('analytic_account_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('analytic_account_id.vpk_budget_parent_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids)
+        ]</field>
+    </record>
+    <record id="rule_budget_request_line_department_role" model="ir.rule">
+        <field name="name">รายการคำของบ: หน่วยงานผู้ขอ</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request_line"/>
+        <field name="groups" eval="[(4, ref('group_role_department'))]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('request_id.requester_id', '=', user.id),
+            ('request_id.analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('request_id.analytic_account_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('request_id.analytic_account_id.vpk_budget_parent_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids)
+        ]</field>
+    </record>
+    <record id="rule_budget_request_material_department_role" model="ir.rule">
+        <field name="name">รายละเอียดวัสดุคำของบ: หน่วยงานผู้ขอ</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request_material_detail"/>
+        <field name="groups" eval="[(4, ref('group_role_department'))]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('request_id.requester_id', '=', user.id),
+            ('request_id.analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('request_id.analytic_account_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('request_id.analytic_account_id.vpk_budget_parent_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids)
+        ]</field>
+    </record>
+
+    <record id="rule_budget_request_budget_role" model="ir.rule">
+        <field name="name">คำของบ: หน่วยงบประมาณเห็นทั้งองค์กร</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request"/>
+        <field name="groups" eval="[(4, ref('group_role_budget'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_budget_request_line_budget_role" model="ir.rule">
+        <field name="name">รายการคำของบ: หน่วยงบประมาณเห็นทั้งองค์กร</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request_line"/>
+        <field name="groups" eval="[(4, ref('group_role_budget'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_budget_request_material_budget_role" model="ir.rule">
+        <field name="name">รายละเอียดวัสดุคำของบ: หน่วยงบประมาณเห็นทั้งองค์กร</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request_material_detail"/>
+        <field name="groups" eval="[(4, ref('group_role_budget'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+    <record id="rule_purchase_request_department_role" model="ir.rule">
+        <field name="name">ใบขอซื้อ: หน่วยงานผู้ขอเห็นใบของหน่วยงานตนเอง</field>
+        <field name="model_id" ref="purchase_request.model_purchase_request"/>
+        <field name="groups" eval="[(4, ref('group_role_department'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[
+            ('department_id', 'in', user.employee_ids.department_id.ids)
+        ]</field>
+    </record>
+    <record id="rule_purchase_request_line_department_role" model="ir.rule">
+        <field name="name">รายการใบขอซื้อ: หน่วยงานผู้ขอเห็นรายการของหน่วยงานตนเอง</field>
+        <field name="model_id" ref="purchase_request.model_purchase_request_line"/>
+        <field name="groups" eval="[(4, ref('group_role_department'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[
+            ('request_id.department_id', 'in', user.employee_ids.department_id.ids)
+        ]</field>
+    </record>
+</odoo>

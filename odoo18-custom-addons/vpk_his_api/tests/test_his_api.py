@@ -2,7 +2,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 
 from odoo import Command, fields
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import HttpCase, TransactionCase
 
@@ -1226,6 +1226,243 @@ class TestHisRemittance(TestHisApiCommon):
         self.assertEqual(result["state"], "error")
 
 
+@tagged("post_install", "-at_install", "his_auto_post")
+class TestHisAutoPost(TestHisApiCommon):
+    def _ready_revenue(self, external_id):
+        result = self.service.ingest_revenue(self._revenue_payload(external_id))
+        self.assertEqual(result["state"], "ready", result.get("errors"))
+        return self.env["vpk.his.batch"].browse(result["batch_id"])
+
+    def _ready_stock(self, external_id, product_code):
+        warehouse = self.env["stock.warehouse"].search(
+            [("company_id", "=", self.env.company.id)], limit=1
+        )
+        product = self.env["product.product"].create(
+            {
+                "name": "HIS Auto Drug %s" % product_code,
+                "default_code": product_code,
+                "is_storable": True,
+                "type": "consu",
+                "tracking": "none",
+                "uom_id": self.env.ref("uom.product_uom_unit").id,
+                "uom_po_id": self.env.ref("uom.product_uom_unit").id,
+            }
+        )
+        self.env["stock.quant"]._update_available_quantity(
+            product, warehouse.lot_stock_id, 20
+        )
+        result = self.service.ingest_stock_issues(
+            {
+                "external_id": external_id,
+                "source_system": "pharmacy_his",
+                "business_date": "2026-08-22",
+                "issues": [
+                    {
+                        "line_external_id": "I1",
+                        "product_code": product_code,
+                        "warehouse_code": warehouse.code,
+                        "qty": 1,
+                        "reason": "patient_use",
+                        "hn": "6500123",
+                        "vn": "6808250001",
+                    }
+                ],
+            }
+        )
+        self.assertEqual(result["state"], "ready", result.get("errors"))
+        return self.env["vpk.his.batch"].browse(result["batch_id"])
+
+    def _run_auto_post(self, batches):
+        self.env["vpk.his.batch"].with_context(
+            his_auto_post_batch_ids=batches.ids
+        )._cron_auto_post()
+
+    def test_manual_mode_leaves_ready_batch(self):
+        batch = self._ready_revenue("HIS-AUTO-MANUAL")
+        self.env["ir.config_parameter"].sudo().set_param(
+            "vpk_his_api.post_mode", "manual"
+        )
+        self._run_auto_post(batch)
+        self.assertEqual(batch.state, "ready")
+
+    def test_scheduled_pos_posts_revenue_not_queue(self):
+        revenue = self._ready_revenue("HIS-AUTO-POS")
+        stock = self._ready_stock("HIS-AUTO-STK-SKIP", "99881")
+        icp = self.env["ir.config_parameter"].sudo()
+        icp.set_param("vpk_his_api.post_mode", "scheduled")
+        icp.set_param("vpk_his_api.auto_post_pos", "True")
+        icp.set_param("vpk_his_api.auto_post_queue", "False")
+        self._run_auto_post(revenue | stock)
+        self.assertEqual(revenue.state, "posted")
+        self.assertEqual(stock.state, "ready")
+
+    def test_scheduled_queue_posts_stock_not_pos(self):
+        revenue = self._ready_revenue("HIS-AUTO-POS-SKIP")
+        stock = self._ready_stock("HIS-AUTO-STK", "99882")
+        icp = self.env["ir.config_parameter"].sudo()
+        icp.set_param("vpk_his_api.post_mode", "scheduled")
+        icp.set_param("vpk_his_api.auto_post_pos", "False")
+        icp.set_param("vpk_his_api.auto_post_queue", "True")
+        self._run_auto_post(revenue | stock)
+        self.assertEqual(revenue.state, "ready")
+        self.assertEqual(stock.state, "posted")
+
+    def test_scheduled_skips_error_batch(self):
+        payload = self._revenue_payload("HIS-AUTO-ERR")
+        payload["sales"][0]["entitlement_code"] = "UNKNOWN_PAYER"
+        result = self.service.ingest_revenue(payload)
+        self.assertEqual(result["state"], "error")
+        batch = self.env["vpk.his.batch"].browse(result["batch_id"])
+        icp = self.env["ir.config_parameter"].sudo()
+        icp.set_param("vpk_his_api.post_mode", "scheduled")
+        icp.set_param("vpk_his_api.auto_post_pos", "True")
+        self._run_auto_post(batch)
+        self.assertEqual(batch.state, "error")
+
+    def test_settings_require_a_target_and_arm_daily_cron(self):
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            self.env["res.config.settings"].create(
+                {
+                    "vpk_his_post_mode": "scheduled",
+                    "vpk_his_auto_post_pos": False,
+                    "vpk_his_auto_post_queue": False,
+                    "vpk_his_auto_post_hour": 22,
+                    "vpk_his_auto_post_minute": 15,
+                }
+            )
+        settings = self.env["res.config.settings"].create(
+            {
+                "vpk_his_post_mode": "scheduled",
+                "vpk_his_auto_post_pos": True,
+                "vpk_his_auto_post_queue": True,
+                "vpk_his_auto_post_hour": 22,
+                "vpk_his_auto_post_minute": 15,
+            }
+        )
+        settings._sync_his_auto_post_cron()
+        cron = self.env.ref("vpk_his_api.ir_cron_his_auto_post")
+        self.assertTrue(cron.active)
+        self.assertEqual(cron.nextcall.hour, 15)
+        self.assertEqual(cron.nextcall.minute, 15)
+        self.assertEqual(cron.interval_type, "days")
+
+
+@tagged("post_install", "-at_install", "his_master")
+class TestHisMasterSync(TestHisApiCommon):
+    def test_product_master_returns_erp_code_and_skips_blank_code(self):
+        warehouse = self.env["stock.warehouse"].search(
+            [("company_id", "=", self.env.company.id)], limit=1
+        )
+        self.env["product.product"].create(
+            {
+                "name": "HIS Master Drug",
+                "default_code": "88001",
+                "is_storable": True,
+                "type": "consu",
+                "tracking": "lot",
+                "uom_id": self.env.ref("uom.product_uom_unit").id,
+                "uom_po_id": self.env.ref("uom.product_uom_unit").id,
+            }
+        )
+        self.env["product.product"].create(
+            {
+                "name": "HIS Master No Code",
+                "is_storable": True,
+                "type": "consu",
+                "tracking": "none",
+                "uom_id": self.env.ref("uom.product_uom_unit").id,
+                "uom_po_id": self.env.ref("uom.product_uom_unit").id,
+            }
+        )
+        result = self.service.list_product_master(codes=["88001"])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["source"], "erp")
+        self.assertEqual(result["count"], 1)
+        row = result["products"][0]
+        self.assertEqual(row["code"], "88001")
+        self.assertTrue(row["lot_required"])
+        self.assertTrue(row["active"])
+        self.assertTrue(row["updated_at"])
+        self.assertTrue(warehouse.code)
+
+    def test_product_master_updated_since_filters(self):
+        self.env["product.product"].create(
+            {
+                "name": "HIS Master Since",
+                "default_code": "88002",
+                "is_storable": True,
+                "type": "consu",
+                "tracking": "none",
+                "uom_id": self.env.ref("uom.product_uom_unit").id,
+                "uom_po_id": self.env.ref("uom.product_uom_unit").id,
+            }
+        )
+        future = self.service.list_product_master(
+            codes=["88002"], updated_since="2999-01-01T00:00:00Z"
+        )
+        self.assertEqual(future["count"], 0)
+        past = self.service.list_product_master(
+            codes=["88002"], updated_since="2000-01-01T00:00:00Z"
+        )
+        self.assertEqual(past["count"], 1)
+
+    def test_product_master_rejects_bad_timestamp(self):
+        with self.assertRaises(UserError):
+            self.service.list_product_master(updated_since="not-a-date")
+
+    def test_warehouse_master_includes_erp_code(self):
+        warehouse = self.env["stock.warehouse"].search(
+            [("company_id", "=", self.env.company.id)], limit=1
+        )
+        result = self.service.list_warehouse_master(codes=[warehouse.code])
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["warehouses"][0]["code"], warehouse.code)
+        self.assertTrue(result["warehouses"][0]["active"])
+
+    def test_inactive_product_is_sent_so_his_can_retire_it(self):
+        product = self.env["product.product"].create(
+            {
+                "name": "HIS Master Retired",
+                "default_code": "88003",
+                "is_storable": True,
+                "type": "consu",
+                "tracking": "none",
+                "uom_id": self.env.ref("uom.product_uom_unit").id,
+                "uom_po_id": self.env.ref("uom.product_uom_unit").id,
+            }
+        )
+        product.active = False
+        result = self.service.list_product_master(codes=["88003"])
+        self.assertEqual(result["count"], 1)
+        self.assertFalse(result["products"][0]["active"])
+
+    def test_product_master_push_builds_draft_payload(self):
+        self.env["product.product"].create(
+            {
+                "name": "HIS Push Drug",
+                "default_code": "88011",
+                "is_storable": True,
+                "type": "consu",
+                "tracking": "lot",
+                "uom_id": self.env.ref("uom.product_uom_unit").id,
+                "uom_po_id": self.env.ref("uom.product_uom_unit").id,
+            }
+        )
+        result = self.service.push_product_masters(codes=["88011"])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["event"], "master.products.push")
+        self.assertEqual(result["schema_version"], "1.0-draft")
+        self.assertEqual(result["delivery"], "draft")
+        self.assertFalse(result["his_url"])
+        log = self.env["vpk.his.api.log"].search(
+            [("endpoint", "=", "/vpk/api/v1/his/masters/products/push")],
+            limit=1,
+            order="id desc",
+        )
+        self.assertEqual(log.action, "master_push_draft")
+        self.assertEqual(log.state, "success")
+
+
 @tagged("post_install", "-at_install")
 class TestHisApiHttp(HttpCase):
     def test_health_no_auth(self):
@@ -1247,6 +1484,22 @@ class TestHisApiHttp(HttpCase):
         response = self.url_open(
             "/vpk/api/v1/his/deposits",
             data='{"external_id": "X"}',
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_master_products_requires_api_key(self):
+        response = self.url_open("/vpk/api/v1/his/masters/products")
+        self.assertEqual(response.status_code, 401)
+
+    def test_master_warehouses_requires_api_key(self):
+        response = self.url_open("/vpk/api/v1/his/masters/warehouses")
+        self.assertEqual(response.status_code, 401)
+
+    def test_master_products_push_requires_api_key(self):
+        response = self.url_open(
+            "/vpk/api/v1/his/masters/products/push",
+            data="{}",
             headers={"Content-Type": "application/json"},
         )
         self.assertEqual(response.status_code, 401)

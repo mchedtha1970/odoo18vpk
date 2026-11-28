@@ -45,6 +45,24 @@ EXPENSE_TYPES = [
 class Budget(models.Model):
     _inherit = "budget.budget"
 
+    vpk_target_q1_pct = fields.Float(string="เป้าเบิกจ่ายสะสม ไตรมาส 1 (%)", default=32.0)
+    vpk_target_q2_pct = fields.Float(string="เป้าเบิกจ่ายสะสม ไตรมาส 2 (%)", default=54.0)
+    vpk_target_q3_pct = fields.Float(string="เป้าเบิกจ่ายสะสม ไตรมาส 3 (%)", default=77.0)
+    vpk_target_q4_pct = fields.Float(string="เป้าเบิกจ่ายสะสม ไตรมาส 4 (%)", default=100.0)
+    vpk_idle_alert_days = fields.Integer(
+        string="แจ้งเตือนอนุมัติแล้วแต่ยังไม่เริ่มจัดซื้อเกิน (วัน)",
+        default=60,
+    )
+    vpk_contract_alert_days = fields.Integer(
+        string="แจ้งเตือนสัญญาใกล้ครบกำหนดส่งมอบล่วงหน้า (วัน)",
+        default=30,
+    )
+    vpk_high_value_threshold = fields.Float(
+        string="เกณฑ์ครุภัณฑ์ราคาสูงที่ต้องเสนอส่วนกลาง (บาท/หน่วย)",
+        default=1000000.0,
+        digits=0,
+    )
+
     @api.model
     def get_annual_expenditure_overview(
         self, fiscal_year=None, fund_source_id=None, department_id=None

@@ -15,3 +15,6 @@ from . import departmental_budget_request_material_detail
 from . import purchase_request_budget
 from . import purchase_order_budget
 from . import account_move_budget
+from . import budget_strategy
+from . import account_analytic_account
+from . import budget_monitor

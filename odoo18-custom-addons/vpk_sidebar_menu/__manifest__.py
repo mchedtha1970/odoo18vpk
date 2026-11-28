@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'VPK Sidebar App Menu',
-    'version': '18.0.1.12.0',
+    'version': '18.0.1.17.0',
     'category': 'Tools',
     'summary': 'Replace standard Odoo app menu with vertical sidebar navigation',
     'description': """
@@ -24,6 +24,7 @@
             'vpk_sidebar_menu/static/src/scss/line_icons.scss',
             'vpk_sidebar_menu/static/src/scss/font_icons.scss',
             'vpk_sidebar_menu/static/src/scss/sidebar_menu.scss',
+            'vpk_sidebar_menu/static/src/scss/ui_zoom.scss',
             'vpk_sidebar_menu/static/src/scss/form_chatter.scss',
             'vpk_sidebar_menu/static/src/scss/theme_config_panel.scss',
             'vpk_sidebar_menu/static/src/scss/list_view_theme.scss',

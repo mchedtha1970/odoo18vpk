@@ -1,9 +1,18 @@
 # Copyright 2026 VPK
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 
+import logging
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools.float_utils import float_compare
+
+_logger = logging.getLogger(__name__)
+
+
+def _param_flag(icp, key):
+    value = (icp.get_param(key) or "").strip().lower()
+    return value in ("1", "true", "yes")
 
 
 class HisBatch(models.Model):
@@ -399,6 +408,54 @@ class HisBatch(models.Model):
                         % (batch.name, batch.error_message or batch.state)
                     )
             self.env["vpk.his.posting.service"]._post_batch(batch)
+        return True
+
+    @api.model
+    def _cron_auto_post(self):
+        """ยืนยันชุดสถานะ Ready ตามที่เปิดไว้ในตั้งค่า HIS (POS และ/หรือ Queue)."""
+        icp = self.env["ir.config_parameter"].sudo()
+        if (icp.get_param("vpk_his_api.post_mode") or "manual") != "scheduled":
+            return True
+        types = []
+        if _param_flag(icp, "vpk_his_api.auto_post_pos"):
+            types.extend(["revenue", "deposit"])
+        if _param_flag(icp, "vpk_his_api.auto_post_queue"):
+            types.extend(["stock_issue", "stock_requisition"])
+        if not types:
+            return True
+        domain = [
+            ("state", "=", "ready"),
+            "|",
+            ("batch_type", "in", types),
+            "&",
+            ("batch_type", "=", "reversal"),
+            ("original_batch_id.batch_type", "in", types),
+        ]
+        only_ids = self.env.context.get("his_auto_post_batch_ids")
+        if only_ids:
+            domain.append(("id", "in", list(only_ids)))
+        batches = self.sudo().search(domain, order="business_date, id")
+        for batch in batches:
+            try:
+                with self.env.cr.savepoint():
+                    batch.with_company(batch.company_id).sudo().action_post()
+            except Exception as err:
+                _logger.exception("HIS auto-post failed for %s", batch.display_name)
+                self.env.invalidate_all()
+                try:
+                    batch.message_post(
+                        body=_("ยืนยันอัตโนมัติไม่สำเร็จ: %s") % err
+                    )
+                except Exception:
+                    _logger.exception(
+                        "Could not log HIS auto-post failure on batch %s", batch.id
+                    )
+                continue
+            if batch.batch_type == "stock_requisition" and batch.state != "posted":
+                note = _("สร้างใบโอนอัตโนมัติตามตารางเวลา รอคลังหยิบและส่งของ")
+            else:
+                note = _("ยืนยันอัตโนมัติตามตารางเวลา")
+            batch.message_post(body=note)
         return True
 
     def _check_post_access(self):

@@ -3,7 +3,7 @@
 
 {
     "name": "VPK HIS Interface",
-    "version": "18.0.1.10.0",
+    "version": "18.0.1.13.0",
     "category": "Accounting",
     "summary": "REST API รับสรุปรายวันจาก HIS เข้าคิว staging แล้วลงบัญชีรายได้และตัดสต็อก",
     "author": "VPK",
@@ -18,6 +18,7 @@
         "security/ir.model.access.csv",
         "data/ir_sequence_data.xml",
         "data/ir_config_parameter_data.xml",
+        "data/ir_cron_data.xml",
         "data/stock_data.xml",
         "data/his_partner_category_data.xml",
         "data/his_partner_data.xml",

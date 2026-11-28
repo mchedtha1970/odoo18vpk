@@ -31,6 +31,8 @@ class HisApiLog(models.Model):
             ("ingested", "Ingested"),
             ("unchanged", "Idempotent Replay"),
             ("lookup", "Lookup"),
+            ("master_push_draft", "Master Push (Draft)"),
+            ("master_push_sent", "Master Push (Sent)"),
             ("error", "Error"),
         ],
         string="Result Action",

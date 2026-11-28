@@ -1,0 +1,4 @@
+// ซูม sidebar + พื้นที่ทำงานพร้อมกัน — inline zoom ที่ .o_vpk_sidebar_primary / .o_action_manager
+html:has(> body.o_vpk_sidebar_menu) {
+    --vpk-ui-zoom: 1;
+}

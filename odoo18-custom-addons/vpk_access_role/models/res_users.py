@@ -1,0 +1,189 @@
+from odoo import api, fields, models
+
+ROLE_FLAGS = (
+    ("vpk_role_department", "vpk_access_role.group_role_department", "หน่วยงานผู้ขอ"),
+    ("vpk_role_budget", "vpk_access_role.group_role_budget", "หน่วยงบประมาณ"),
+    ("vpk_role_procurement", "vpk_access_role.group_role_procurement", "พัสดุและจัดซื้อ"),
+    ("vpk_role_warehouse", "vpk_access_role.group_role_warehouse", "คลังสินค้า"),
+    ("vpk_role_asset", "vpk_access_role.group_role_asset", "ทรัพย์สิน"),
+    ("vpk_role_maintenance", "vpk_access_role.group_role_maintenance", "ช่างซ่อมบำรุง"),
+    ("vpk_role_payable", "vpk_access_role.group_role_payable", "เจ้าหนี้"),
+    ("vpk_role_finance", "vpk_access_role.group_role_finance", "การเงิน"),
+    ("vpk_role_account", "vpk_access_role.group_role_account", "บัญชี"),
+    ("vpk_role_warehouse_head", "vpk_access_role.group_role_warehouse_head", "หัวหน้าคลัง"),
+    ("vpk_role_finance_head", "vpk_access_role.group_role_finance_head", "หัวหน้าการเงิน"),
+    ("vpk_role_account_head", "vpk_access_role.group_role_account_head", "หัวหน้าบัญชี"),
+)
+
+
+class ResUsers(models.Model):
+    _inherit = "res.users"
+
+    vpk_department_analytic_ids = fields.Many2many(
+        comodel_name="account.analytic.account",
+        relation="vpk_budget_analytic_user_rel",
+        column1="user_id",
+        column2="analytic_account_id",
+        string="หน่วยงานที่รับผิดชอบ",
+        help=(
+            "บัญชีวิเคราะห์ของหน่วยงาน ใช้จำกัดคำของบและแผ่นตรวจนับ "
+            "ใบขอซื้อใช้หน่วยงานบนข้อมูลพนักงาน ไม่ใช่ช่องนี้"
+        ),
+    )
+    vpk_role_department = fields.Boolean(
+        string="หน่วยงานผู้ขอ", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_department",
+        groups="base.group_system",
+    )
+    vpk_role_budget = fields.Boolean(
+        string="หน่วยงบประมาณ", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_budget",
+        groups="base.group_system",
+    )
+    vpk_role_procurement = fields.Boolean(
+        string="พัสดุและจัดซื้อ", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_procurement",
+        groups="base.group_system",
+    )
+    vpk_role_warehouse = fields.Boolean(
+        string="คลังสินค้า", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_warehouse",
+        groups="base.group_system",
+    )
+    vpk_role_asset = fields.Boolean(
+        string="ทรัพย์สิน", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_asset",
+        groups="base.group_system",
+    )
+    vpk_role_maintenance = fields.Boolean(
+        string="ช่างซ่อมบำรุง", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_maintenance",
+        groups="base.group_system",
+    )
+    vpk_role_payable = fields.Boolean(
+        string="เจ้าหนี้", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_payable",
+        groups="base.group_system",
+    )
+    vpk_role_finance = fields.Boolean(
+        string="การเงิน", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_finance",
+        groups="base.group_system",
+    )
+    vpk_role_account = fields.Boolean(
+        string="บัญชี", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_account",
+        groups="base.group_system",
+    )
+    vpk_role_warehouse_head = fields.Boolean(
+        string="หัวหน้าคลัง", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_warehouse_head",
+        groups="base.group_system",
+    )
+    vpk_role_finance_head = fields.Boolean(
+        string="หัวหน้าการเงิน", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_finance_head",
+        groups="base.group_system",
+    )
+    vpk_role_account_head = fields.Boolean(
+        string="หัวหน้าบัญชี", compute="_compute_vpk_roles", inverse="_inverse_vpk_role_account_head",
+        groups="base.group_system",
+    )
+    vpk_role_labels = fields.Char(
+        string="บทบาท",
+        compute="_compute_vpk_roles",
+        store=True,
+        groups="base.group_system",
+    )
+
+    @api.depends("groups_id")
+    def _compute_vpk_roles(self):
+        groups = {xmlid: self.env.ref(xmlid) for _field, xmlid, _label in ROLE_FLAGS}
+        for user in self:
+            labels = []
+            for field_name, xmlid, label in ROLE_FLAGS:
+                enabled = groups[xmlid] in user.groups_id
+                user[field_name] = enabled
+                if enabled:
+                    labels.append(label)
+            user.vpk_role_labels = ", ".join(labels)
+
+    def _vpk_set_role(self, field_name, xmlid):
+        if self.env.context.get("vpk_setting_role"):
+            return
+        group = self.env.ref(xmlid)
+        for user in self:
+            user.with_context(vpk_setting_role=True).write(
+                {"groups_id": [(4 if user[field_name] else 3, group.id)]}
+            )
+
+    def _inverse_vpk_role_department(self):
+        self._vpk_set_role("vpk_role_department", "vpk_access_role.group_role_department")
+
+    def _inverse_vpk_role_budget(self):
+        self._vpk_set_role("vpk_role_budget", "vpk_access_role.group_role_budget")
+
+    def _inverse_vpk_role_procurement(self):
+        self._vpk_set_role("vpk_role_procurement", "vpk_access_role.group_role_procurement")
+
+    def _inverse_vpk_role_warehouse(self):
+        self._vpk_set_role("vpk_role_warehouse", "vpk_access_role.group_role_warehouse")
+
+    def _inverse_vpk_role_asset(self):
+        self._vpk_set_role("vpk_role_asset", "vpk_access_role.group_role_asset")
+
+    def _inverse_vpk_role_maintenance(self):
+        self._vpk_set_role("vpk_role_maintenance", "vpk_access_role.group_role_maintenance")
+
+    def _inverse_vpk_role_payable(self):
+        self._vpk_set_role("vpk_role_payable", "vpk_access_role.group_role_payable")
+
+    def _inverse_vpk_role_finance(self):
+        self._vpk_set_role("vpk_role_finance", "vpk_access_role.group_role_finance")
+
+    def _inverse_vpk_role_account(self):
+        self._vpk_set_role("vpk_role_account", "vpk_access_role.group_role_account")
+
+    def _inverse_vpk_role_warehouse_head(self):
+        self._vpk_set_role("vpk_role_warehouse_head", "vpk_access_role.group_role_warehouse_head")
+
+    def _inverse_vpk_role_finance_head(self):
+        self._vpk_set_role("vpk_role_finance_head", "vpk_access_role.group_role_finance_head")
+
+    def _inverse_vpk_role_account_head(self):
+        self._vpk_set_role("vpk_role_account_head", "vpk_access_role.group_role_account_head")
+
+    @api.onchange("vpk_role_warehouse_head")
+    def _onchange_vpk_role_warehouse_head(self):
+        if self.vpk_role_warehouse_head:
+            self.vpk_role_warehouse = True
+
+    @api.onchange("vpk_role_finance_head")
+    def _onchange_vpk_role_finance_head(self):
+        if self.vpk_role_finance_head:
+            self.vpk_role_finance = True
+
+    @api.onchange("vpk_role_account_head")
+    def _onchange_vpk_role_account_head(self):
+        if self.vpk_role_account_head:
+            self.vpk_role_account = True
+
+    @api.onchange("vpk_role_warehouse", "vpk_role_finance", "vpk_role_account")
+    def _onchange_vpk_role_keep_head(self):
+        if self.vpk_role_warehouse_head:
+            self.vpk_role_warehouse = True
+        if self.vpk_role_finance_head:
+            self.vpk_role_finance = True
+        if self.vpk_role_account_head:
+            self.vpk_role_account = True
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        users = super().create(vals_list)
+        users.filtered("vpk_department_analytic_ids")._vpk_sync_inventory_departments()
+        return users
+
+    def write(self, vals):
+        res = super().write(vals)
+        if "vpk_department_analytic_ids" in vals and not self.env.context.get(
+            "vpk_skip_department_sync"
+        ):
+            self._vpk_sync_inventory_departments()
+        return res
+
+    def _vpk_sync_inventory_departments(self):
+        for user in self:
+            departments = user.vpk_department_analytic_ids
+            if user.asset_inventory_analytic_ids != departments:
+                user.with_context(
+                    vpk_skip_department_sync=True
+                ).asset_inventory_analytic_ids = departments

@@ -357,13 +357,13 @@ def build():
         ["รายการ", "รายละเอียด"],
         [
             ["รหัสเอกสาร", "VPK-HIS-IF-DD-001"],
-            ["เวอร์ชัน", "1.0 (ร่าง)"],
-            ["วันที่", "17 พฤศจิกายน 2569"],
+            ["เวอร์ชัน", "1.3"],
+            ["วันที่", "23 พฤศจิกายน 2569"],
             ["สถานะ", "Draft — สำหรับทบทวนร่วม HIS / บัญชี / คลัง / IT"],
             ["ระบบต้นทาง", "Hospital Information System (Front HIS)"],
             ["ระบบปลายทาง", "Odoo 18 ERP — โรงพยาบาลวชิระภูเก็ต"],
             ["โมดูล", "vpk_his_api"],
-            ["ทิศทางข้อมูล", "HIS ส่งเข้า ERP (Inbound) + Lookup / สอบถามสถานะชุดกลับ HIS"],
+            ["ทิศทางข้อมูล", "HIS → ERP (POST inbound) · ERP → HIS (POST master ร่าง) · สอบถามสถานะชุด"],
             ["ผู้ใช้เอกสาร", "ทีม HIS · บัญชีลูกหนี้ · เภสัช/คลัง · IT"],
         ],
         col_widths=[5.0, 12.0],
@@ -374,8 +374,10 @@ def build():
     d.h2("วัตถุประสงค์")
     d.p(
         "เอกสารนี้กำหนดการออกแบบ Interface ที่ระบบ HIS ส่งข้อมูลเข้าสู่ ERP เพื่อลงบัญชีรายได้ "
-        "รับมัดจำ ตัดสต็อกยา/เวชภัณฑ์ และเบิกเติมคลัง โดยใช้คิว staging ให้เจ้าหน้าที่ตรวจสอบก่อน Post "
-        "ไม่ลงบัญชีหรือตัดสต็อกอัตโนมัติทันทีที่รับ API",
+        "รับมัดจำ ตัดสต็อกยา/เวชภัณฑ์ และเบิกเติมคลัง ข้อมูลเข้าคิว staging ก่อน "
+        "ค่าเดิมให้เจ้าหน้าที่กด Post หรือเลือกให้ระบบยืนยันรายการสถานะ Ready ตามตารางเวลา "
+        "รหัสสินค้าและรหัสคลังถูกสร้างใน ERP แล้ว ERP สร้าง payload POST ไป HIS "
+        "(ร่าง schema 1.0-draft ยังไม่ตกลง URL กับทีม HIS)",
         align="justify",
     )
 
@@ -402,20 +404,24 @@ def build():
         "  → REST POST /vpk/api/v1/his/{revenue|deposits|stock-issues|stock-requisitions}\n"
         "  → vpk.his.api.service  (ตัด PII · idempotent staging · validate)\n"
         "  → vpk.his.batch (+ line models)   draft → ready|error → posted|cancelled\n"
-        "  → Manual Post (บัญชี / เภสัชกร)\n"
+        "  → Post โดยคน (ค่าเดิม) หรือ cron รายวันเฉพาะสถานะ Ready\n"
         "  → account.move / account.payment / stock.picking / stock.scrap\n"
+        "ERP ส่ง master: POST /vpk/api/v1/his/masters/{products|warehouses}/push "
+        "(→ URL HIS เมื่อตกลงแล้ว; GET masters = ดู payload เดียวกัน)\n"
         "HIS สอบถามสถานะ: GET /vpk/api/v1/his/batches/{external_id}"
     )
 
     d.h2("หลักการออกแบบสำคัญ")
     d.bullets(
         [
-            "Staging ก่อน Post — ไม่ auto-post เข้า GL หรือสต็อก",
+            "Staging ก่อน Post — รับ API แล้วยังไม่ลงบัญชีหรือตัดสต็อกทันที",
+            "ยืนยันชุด Ready ได้สองทาง: คนกด Post (ค่าเดิม) หรือ cron รายวันตามเวลาประเทศไทย",
             "Idempotency: คีย์ = source_system + external_id (+ company) — ส่งซ้ำก่อน Post จะแทนที่รายการ",
             "ไม่สร้าง Master อัตโนมัติ (สินค้า, Lot, สิทธิ์, คู่ค้า) — รหัสที่ไม่มีแมปทำให้ชุดเป็น error",
+            "รหัสสินค้าและคลังสร้างใน ERP เท่านั้น ERP ส่ง master ด้วย POST (payload ยึดจาก ERP ก่อน)",
             "แก้ไขชุดที่ Post แล้ว: ส่งชุดใหม่ batch_type=reversal + original_external_id",
             "แยก API ตามโดเมนและกฎ PII (รายได้/มัดจำห้าม HN·VN; ตัดจ่ายคนไข้ต้องมี HN·VN)",
-            "ไม่มี cron ลงบัญชีจาก HIS — การ retry เป็นหน้าที่ HIS ส่งซ้ำด้วยคีย์เดิม",
+            "การส่งชุดซ้ำเมื่อ error เป็นหน้าที่ HIS ส่งด้วยคีย์เดิม",
         ]
     )
 
@@ -426,7 +432,10 @@ def build():
             ["Auth Header", "X-Api-Key: <key>  หรือ  Authorization: Bearer <key>"],
             ["พารามิเตอร์คีย์", "ir.config_parameter → vpk_his_api.api_key"],
             ["เปิด/ปิด API", "vpk_his_api.enabled"],
-            ["ตั้งค่า UI", "Settings → Invoicing → HIS API"],
+            ["ตั้งค่า UI", "Settings → Invoicing (ออกใบแจ้งหนี้) → HIS Interface API"],
+            ["วิธียืนยัน", "vpk_his_api.post_mode = manual (ค่าเดิม) หรือ scheduled"],
+            ["ตารางเวลา", "ติ๊ก POS (รายได้/มัดจำ) และ/หรือ Queue (ตัดจ่าย/เบิกเติม) แล้วตั้งชั่วโมง:นาที เวลาประเทศไทย วันละครั้ง"],
+            ["Cron", "ir.cron vpk_his_api.ir_cron_his_auto_post — ทำงานเมื่อเลือก scheduled และปิดเมื่อกลับเป็น manual"],
             ["Log", "โมเดล vpk.his.api.log (pending / success / error)"],
             ["กลุ่มสิทธิ์", "User / Accountant / Pharmacist / Manager"],
         ],
@@ -438,7 +447,7 @@ def build():
         ["สถานะ", "ความหมาย", "การดำเนินการถัดไป"],
         [
             ["draft", "รับเข้า staging แล้ว รอ/กำลัง validate", "ระบบ validate อัตโนมัติ"],
-            ["ready", "ผ่านการตรวจยอดควบคุมและแมป", "บัญชีหรือเภสัชกด Post"],
+            ["ready", "ผ่านการตรวจยอดควบคุมและแมป", "คนกด Post หรือ cron ตามตารางเวลา"],
             ["error", "ยอดไม่ตรง / รหัสไม่มีแมป / ข้อมูลไม่ครบ", "แก้ที่ HIS หรือ master แล้วส่งซ้ำ"],
             ["posted", "สร้างเอกสาร ERP แล้ว", "แก้ด้วย reversal เท่านั้น"],
             ["cancelled", "ยกเลิกก่อน Post", "ไม่สร้างเอกสาร"],
@@ -933,10 +942,85 @@ def build():
             ["GET", "/vpk/api/v1/his/lookups/entitlements", "รายการสิทธิ์ที่ ERP รองรับ"],
             ["GET", "/vpk/api/v1/his/lookups/payment-methods", "วิธีรับเงินที่แมปแล้ว"],
             ["GET", "/vpk/api/v1/his/lookups/warehouses", "คลังและหน่วยบริการ"],
-            ["GET", "/vpk/api/v1/his/lookups/products?codes=...", "ตรวจรหัสสินค้าและ lot_required"],
+            ["GET", "/vpk/api/v1/his/lookups/products?codes=...", "ตรวจรหัสสินค้าและ lot_required รายตัว"],
+            ["POST", "/vpk/api/v1/his/masters/products/push", "สร้าง/ส่ง item master ERP → HIS (draft ถ้าไม่มี URL)"],
+            ["POST", "/vpk/api/v1/his/masters/warehouses/push", "สร้าง/ส่งรหัสคลัง ERP → HIS"],
+            ["GET", "/vpk/api/v1/his/masters/products", "ดู payload master สินค้า (เดียวกับ push)"],
+            ["GET", "/vpk/api/v1/his/masters/warehouses", "ดู payload master คลัง"],
             ["GET", "/vpk/api/v1/his/batches/{external_id}?source_system=...", "สถานะชุด + เอกสารที่ผูก + errors"],
         ],
         col_widths=[2.0, 8.5, 6.5],
+    )
+
+    d.h2("Master รหัสสินค้าและรหัสคลัง (ERP → HIS)")
+    d.p(
+        "Item master และรหัสคลังถูกสร้างใน ERP เท่านั้น ERP เป็นผู้ส่ง (POST) โดยเรียก push endpoint "
+        "เพื่อสร้าง body จากข้อมูลในระบบ (schema_version 1.0-draft, integration_status "
+        "erp_payload_defined_pending_his) ยังไม่ตกลง URL รับกับทีม HIS — "
+        "delivery=draft และบันทึกใน vpk.his.api.log ห้าม HIS สร้างรหัสใหม่",
+        align="justify",
+    )
+    d.table(
+        ["Query", "ความหมาย"],
+        [
+            ["updated_since", "เวลา ISO เช่น 2026-11-23T00:00:00Z — ไม่ใส่คือส่งทั้งหมดแบบแบ่งหน้า"],
+            ["limit / offset", "แบ่งหน้า ค่าเริ่มต้น limit 200"],
+            ["codes", "กรองเฉพาะรหัสที่ต้องการ คั่นด้วยจุลภาค"],
+        ],
+        col_widths=[4.0, 13.0],
+    )
+    d.p(
+        "เก็บ server_time ของรอบที่ดึงสำเร็จ แล้วใช้เป็น updated_since รอบถัดไป "
+        "รายการ active = false หมายถึง ERP ปิดใช้งานแล้ว HIS ต้องปิดตาม "
+        "สินค้าที่ส่งคือสินค้าคงคลังที่มี default_code เท่านั้น",
+        align="justify",
+    )
+    d.table(
+        ["ฟิลด์สินค้า", "ความหมาย"],
+        [
+            ["code", "default_code ใน ERP"],
+            ["name / uom", "ชื่อและหน่วยนับ"],
+            ["tracking / lot_required", "none, lot หรือ serial — lot_required เป็นจริงเมื่อต้องส่งเลขล็อต"],
+            ["barcode / active / updated_at", "บาร์โค้ด สถานะใช้งาน และเวลาที่แก้ล่าสุด"],
+        ],
+        col_widths=[5.5, 11.5],
+    )
+    d.table(
+        ["ฟิลด์คลัง", "ความหมาย"],
+        [
+            ["code / name", "รหัสคลังและชื่อใน ERP"],
+            ["stock_location", "ตำแหน่งสต็อกหลักของคลัง"],
+            ["active / updated_at", "สถานะใช้งาน และเวลาที่แก้ล่าสุด"],
+        ],
+        col_widths=[5.5, 11.5],
+    )
+    d.note(
+        "Lookup รายตัว (lookups/products, lookups/warehouses) ยังใช้ตรวจรหัสตอนส่งชุด "
+        "POST push ใช้ซิงก์ข้อมูลหลักทั้งชุด; GET masters ใช้ดู payload เดียวกันก่อนส่งจริง"
+    )
+
+    d.h2("การยืนยันตามตารางเวลา")
+    d.p(
+        "ค่าเดิม vpk_his_api.post_mode = manual ต้องมีคนกด Post "
+        "ถ้าเปลี่ยนเป็น scheduled ระบบรันวันละครั้งตามชั่วโมงและนาทีเวลาประเทศไทย "
+        "เฉพาะชุดสถานะ Ready ของประเภทที่เปิดไว้",
+        align="justify",
+    )
+    d.table(
+        ["ตัวเลือก", "ชุดที่ถูกยืนยัน", "ผลลัพธ์"],
+        [
+            ["POS", "revenue, deposit และ reversal ของสองประเภทนี้", "ลงบัญชีรายได้หรือมัดจำ"],
+            ["Queue", "stock_issue, stock_requisition และ reversal ที่เกี่ยวข้อง", "ตัดจ่ายทันที หรือสร้างใบโอนเบิกเติม"],
+        ],
+        col_widths=[3.0, 8.0, 6.0],
+    )
+    d.bullets(
+        [
+            "ชุดสถานะ Error ไม่ถูกยืนยันอัตโนมัติ",
+            "เบิกเติมได้ใบโอนแล้ว แต่ยังไม่ posted จนกว่าคลังหยิบและส่งของครบ",
+            "ต้องเลือกอย่างน้อย POS หรือ Queue มิฉะนั้นบันทึกการตั้งค่าไม่ได้",
+            "เปลี่ยนกลับเป็น manual ได้ ชุดที่ยังไม่ถูกยืนยันรอคนกด Post ตามเดิม",
+        ]
     )
 
     d.h2("Idempotency และ Reversal (ใช้ร่วมทุกคิว)")
@@ -967,11 +1051,11 @@ def build():
     d.table(
         ["บทบาท", "หน้าที่หลัก"],
         [
-            ["ทีม HIS", "ส่งสรุปตาม endpoint ที่ถูกต้อง · สอบถามสถานะ · ส่ง reversal เมื่อต้องแก้"],
+            ["ทีม HIS", "รับ POST master จาก ERP (เมื่อตกลง URL) · ส่ง inbound ตาม endpoint · สอบถามสถานะ · reversal"],
             ["นักบัญชี HIS", "ดูแล Entitlements / Payment Methods · Post รายได้และมัดจำ · ใบนำส่งเงิน"],
             ["เภสัชกร", "Post ตัดจ่ายและเบิกเติม · ตรวจ Lot / สต็อก"],
             ["เจ้าหน้าที่คลัง", "ปฏิบัติการโอนจากชุดเบิกเติมจนใบโอน done"],
-            ["IT", "ตั้ง API key · เปิด/ปิด API · ตรวจ log vpk.his.api.log"],
+            ["IT", "ตั้ง API key · เปิด/ปิด API · เลือกวิธียืนยันและตารางเวลา · ตรวจ log vpk.his.api.log"],
         ],
         col_widths=[4.0, 13.0],
     )
@@ -999,10 +1083,9 @@ def build():
             ["Controller", "controllers/his_api.py"],
             ["Ingest service", "models/his_api_service.py"],
             ["Posting service", "models/his_posting.py"],
+            ["Cron ยืนยันตามเวลา", "data/ir_cron_data.xml · models/his_batch.py _cron_auto_post"],
             ["Batch / lines", "models/his_batch.py และ line models"],
             ["ตัวอย่าง Payload", "vpk_his_api/doc/payload-examples.md"],
-            ["Dataflow การเงิน", "docs/finance_dataflow_data.py (E1–E6)"],
-            ["Dataflow คลัง", "docs/warehouse_dataflow_data.py (B3, D2–D5, W5–W6)"],
             ["ทดสอบพฤติกรรม", "vpk_his_api/tests/test_his_api.py"],
         ],
         col_widths=[5.0, 12.0],
@@ -1011,11 +1094,8 @@ def build():
     d.h2("เอกสารที่เกี่ยวข้อง")
     d.bullets(
         [
-            "ข้อกำหนดรายได้: vpk_his_api/doc/build_revenue_spec.py → VPK-HIS-SPEC-REV-001",
-            "ข้อกำหนดตัดจ่าย: build_stock_spec.py",
-            "ข้อกำหนดเบิกเติม: build_requisition_spec.py",
+            "เล่มรวมผู้ดูแลระบบ: docs/build_his_interface_unified_admin_manual.py → VPK-HIS-ADMIN-001",
             "Presentation สถาปัตยกรรม: build_his_api_presentation.py",
-            "เอกสารออกแบบระบบรวม: docs/build_system_design_docx.py",
         ]
     )
 
@@ -1024,6 +1104,9 @@ def build():
         ["เวอร์ชัน", "วันที่", "รายละเอียด"],
         [
             ["1.0", "17 พ.ย. 2569", "ร่างแรก — รวม 5 interface HIS→ERP เป็นเอกสารออกแบบเดียว"],
+            ["1.1", "23 พ.ย. 2569", "masters GET · ยืนยันตาม schedule"],
+            ["1.2", "23 พ.ย. 2569", "master ERP→HIS เป็น POST push + payload ร่างฝั่ง ERP"],
+            ["1.3", "23 พ.ย. 2569", "ตัดการอ้างอิงผังภาพรวม / dataflow รวมออกจากเอกสาร"],
         ],
         col_widths=[3.0, 4.0, 10.0],
     )

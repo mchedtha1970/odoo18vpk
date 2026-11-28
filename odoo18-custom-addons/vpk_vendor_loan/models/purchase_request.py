@@ -13,8 +13,9 @@ class PurchaseRequest(models.Model):
     vpk_vendor_loan_count = fields.Integer(compute="_compute_vpk_vendor_loan_count")
 
     def _compute_vpk_vendor_loan_count(self):
+        can_read = self.env["vpk.vendor.loan"].has_access("read")
         for request in self:
-            request.vpk_vendor_loan_count = len(request.vpk_vendor_loan_ids)
+            request.vpk_vendor_loan_count = len(request.vpk_vendor_loan_ids) if can_read else 0
 
     def action_view_vpk_vendor_loan(self):
         self.ensure_one()

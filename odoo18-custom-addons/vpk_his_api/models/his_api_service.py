@@ -184,6 +184,252 @@ class HisApiService(models.AbstractModel):
         }
 
     @api.model
+    def list_product_master(self, updated_since=None, codes=None, limit=None, offset=None):
+        """Item master owned by ERP. HIS applies this feed and does not invent codes."""
+        since = self._parse_updated_since(updated_since)
+        limit, offset = self._master_window(limit, offset, default_limit=200, max_limit=1000)
+        domain = [("is_storable", "=", True), ("default_code", "!=", False)]
+        if since:
+            domain.append(("write_date", ">=", since))
+        wanted = self._wanted_product_codes(codes)
+        if wanted:
+            domain.append(("default_code", "in", wanted))
+        Product = self.env["product.product"].sudo().with_context(active_test=False)
+        records = Product.search(domain, limit=limit, offset=offset, order="write_date, id")
+        return self._master_payload(
+            "products",
+            [
+                {
+                    "code": rec.default_code,
+                    "name": rec.name,
+                    "uom": rec.uom_id.name,
+                    "tracking": rec.tracking,
+                    "lot_required": rec.tracking in ("lot", "serial"),
+                    "barcode": rec.barcode or False,
+                    "active": rec.active,
+                    "updated_at": self._iso_datetime(rec.write_date),
+                }
+                for rec in records
+            ],
+            since,
+            limit,
+            offset,
+            Product.search_count(domain),
+        )
+
+    @api.model
+    def list_warehouse_master(self, updated_since=None, codes=None, limit=None, offset=None):
+        """Warehouse codes owned by ERP. HIS applies this feed and does not invent codes."""
+        since = self._parse_updated_since(updated_since)
+        limit, offset = self._master_window(limit, offset, default_limit=200, max_limit=500)
+        domain = [("company_id", "=", self.env.company.id)]
+        if since:
+            domain.append(("write_date", ">=", since))
+        wanted = [str(code).strip() for code in (codes or []) if str(code).strip()]
+        if wanted:
+            domain.append(("code", "in", wanted))
+        Warehouse = self.env["stock.warehouse"].sudo().with_context(active_test=False)
+        records = Warehouse.search(domain, limit=limit, offset=offset, order="write_date, id")
+        return self._master_payload(
+            "warehouses",
+            [
+                {
+                    "code": rec.code,
+                    "name": rec.name,
+                    "stock_location": rec.lot_stock_id.complete_name,
+                    "active": rec.active,
+                    "updated_at": self._iso_datetime(rec.write_date),
+                }
+                for rec in records
+                if rec.code
+            ],
+            since,
+            limit,
+            offset,
+            Warehouse.search_count(domain),
+        )
+
+    @api.model
+    def _wanted_product_codes(self, codes):
+        wanted = set()
+        for code in codes or []:
+            code = str(code).strip()
+            if not code:
+                continue
+            wanted.add(code)
+            if code.isdigit():
+                wanted.add(code.zfill(5))
+        return list(wanted)
+
+    @api.model
+    def _parse_updated_since(self, value):
+        if value in (None, False, ""):
+            return False
+        text = str(value).strip()
+        if text.endswith("Z"):
+            text = text[:-1]
+        text = text.replace("T", " ")
+        try:
+            return fields.Datetime.to_datetime(text)
+        except Exception as err:
+            raise UserError(_("updated_since must be an ISO datetime")) from err
+
+    @api.model
+    def _master_window(self, limit, offset, default_limit, max_limit):
+        try:
+            limit = int(limit or default_limit)
+        except (TypeError, ValueError):
+            limit = default_limit
+        try:
+            offset = int(offset or 0)
+        except (TypeError, ValueError):
+            offset = 0
+        return min(max(limit, 1), max_limit), max(offset, 0)
+
+    @api.model
+    def _iso_datetime(self, value):
+        if not value:
+            return False
+        return fields.Datetime.to_string(value).replace(" ", "T") + "Z"
+
+    @api.model
+    def _master_payload(self, key, rows, since, limit, offset, total):
+        return {
+            "ok": True,
+            "source": "erp",
+            "rule": (
+                "Create item and warehouse codes in ERP only. "
+                "ERP pushes this payload to HIS (POST); HIS must not invent codes."
+            ),
+            "server_time": self._iso_datetime(fields.Datetime.now()),
+            "updated_since": self._iso_datetime(since),
+            "limit": limit,
+            "offset": offset,
+            "total": total,
+            "count": len(rows),
+            key: rows,
+        }
+
+    @api.model
+    def _master_push_url(self, kind):
+        icp = self.env["ir.config_parameter"].sudo()
+        if kind == "products":
+            return (icp.get_param("vpk_his_api.master_push_url_products") or "").strip()
+        if kind == "warehouses":
+            return (icp.get_param("vpk_his_api.master_push_url_warehouses") or "").strip()
+        return ""
+
+    @api.model
+    def _master_push_envelope(self, kind, payload):
+        """Wrap list master data as outbound POST body (ERP → HIS, draft until URL agreed)."""
+        payload = dict(payload)
+        payload.update(
+            {
+                "event": f"master.{kind}.push",
+                "schema_version": "1.0-draft",
+                "direction": "erp_to_his",
+                "integration_status": "erp_payload_defined_pending_his",
+                "note": _(
+                    "Payload ยึดจากข้อมูลใน ERP — ยังไม่ได้ตกลง URL/รูปแบบรับกับทีม HIS"
+                ),
+            }
+        )
+        return payload
+
+    @api.model
+    def _log_master_push(self, payload, endpoint, delivery, http_status=None, error=None):
+        Log = self.env["vpk.his.api.log"].sudo()
+        action = "master_push_sent" if delivery == "sent" else "master_push_draft"
+        state = "error" if error else "success"
+        Log.create(
+            {
+                "endpoint": endpoint,
+                "http_method": "POST",
+                "request_body": self._safe_json_dump(payload),
+                "response_body": self._safe_json_dump(
+                    {"delivery": delivery, "http_status": http_status, "error": error}
+                )
+                if error or http_status
+                else False,
+                "state": state,
+                "action": action if not error else "error",
+                "http_status": http_status or 0,
+                "error_message": error,
+            }
+        )
+
+    @api.model
+    def _http_post_json(self, url, payload, timeout=60):
+        import json as json_lib
+        import urllib.error
+        import urllib.request
+
+        data = json_lib.dumps(payload, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=data,
+            headers={"Content-Type": "application/json; charset=utf-8"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as response:
+                body = response.read().decode("utf-8", errors="replace")
+                return response.status, body
+        except urllib.error.HTTPError as err:
+            body = err.read().decode("utf-8", errors="replace")
+            return err.code, body
+
+    @api.model
+    def push_product_masters(
+        self, updated_since=None, codes=None, limit=None, offset=None, deliver=False
+    ):
+        body = self.list_product_master(
+            updated_since=updated_since,
+            codes=codes,
+            limit=limit,
+            offset=offset,
+        )
+        return self._deliver_master_push("products", body, deliver=deliver)
+
+    @api.model
+    def push_warehouse_masters(
+        self, updated_since=None, codes=None, limit=None, offset=None, deliver=False
+    ):
+        body = self.list_warehouse_master(
+            updated_since=updated_since,
+            codes=codes,
+            limit=limit,
+            offset=offset,
+        )
+        return self._deliver_master_push("warehouses", body, deliver=deliver)
+
+    @api.model
+    def _deliver_master_push(self, kind, list_payload, deliver=False):
+        endpoint = f"/vpk/api/v1/his/masters/{kind}/push"
+        payload = self._master_push_envelope(kind, list_payload)
+        url = self._master_push_url(kind)
+        payload["his_url"] = url or False
+        if deliver and url:
+            status, response_body = self._http_post_json(url, payload)
+            payload["delivery"] = "sent" if 200 <= status < 300 else "error"
+            payload["his_http_status"] = status
+            payload["his_response_preview"] = (response_body or "")[:2000]
+            if 200 <= status < 300:
+                self._log_master_push(payload, endpoint, "sent", http_status=status)
+            else:
+                self._log_master_push(
+                    payload,
+                    endpoint,
+                    "error",
+                    http_status=status,
+                    error=response_body[:5000],
+                )
+            return payload
+        payload["delivery"] = "draft"
+        self._log_master_push(payload, endpoint, "draft")
+        return payload
+
+    @api.model
     def _ingest(self, payload, default_type, request_meta=None):
         request_meta = request_meta or {}
         payload = self._strip_pii(
