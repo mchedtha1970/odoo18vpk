@@ -2178,9 +2178,31 @@ class DepartmentalBudgetRequest(models.Model):
         res = super().write(vals)
         if not self.env.context.get("skip_header_total_sync"):
             self._sync_header_totals()
-        if old_states and not self.env.context.get("skip_budget_notify"):
+        if old_states:
             changed = self.filtered(lambda rec: old_states.get(rec.id) != rec.state)
-            self.env["vpk.budget.notify.rule"]._run_for_requests(changed)
+            for rec in changed:
+                self.env["bus.bus"]._sendone(
+                    (rec, "state"),
+                    "vpk_budget_request_state",
+                    {
+                        "id": rec.id,
+                        "state": rec.state,
+                        "state_label": dict(
+                            rec._fields["state"]._description_selection(self.env)
+                        ).get(rec.state, rec.state),
+                        "by": self.env.user.name,
+                        "uid": self.env.uid,
+                    },
+                )
+            list_group = self.env.ref(
+                "vpk_budget.group_budget_request_department_user", raise_if_not_found=False
+            )
+            if changed and list_group:
+                self.env["bus.bus"]._sendone(
+                    list_group, "vpk_budget_request_list_changed", {"ids": changed.ids}
+                )
+            if not self.env.context.get("skip_budget_notify"):
+                self.env["vpk.budget.notify.rule"]._run_for_requests(changed)
         return res
 
     def unlink(self):

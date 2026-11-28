@@ -1,6 +1,6 @@
 {
     "name": "VPK Budget",
-    "version": "18.0.3.2.0",
+    "version": "18.0.3.4.0",
     "category": "Accounting",
     "summary": "งบประมาณ แหล่งเงิน กลุ่มงบประมาณ คำของบ และบัญชีวิเคราะห์",
     "author": "VPK",
@@ -73,6 +73,8 @@
             "vpk_budget/static/src/js/material_detail_usage_qty_headers.js",
             "vpk_budget/static/src/js/budget_insufficient_error.js",
             "vpk_budget/static/src/js/budget_request_notify.js",
+            "vpk_budget/static/src/js/budget_request_live_state.js",
+            "vpk_budget/static/src/js/budget_request_live_list.js",
             "vpk_budget/static/src/dashboard/budget_monitor_chart.js",
             "vpk_budget/static/src/dashboard/budget_monitor_dashboard.js",
             "vpk_budget/static/src/dashboard/budget_monitor_dashboard.xml",
