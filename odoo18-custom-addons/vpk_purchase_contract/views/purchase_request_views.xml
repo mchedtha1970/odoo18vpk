@@ -113,13 +113,11 @@
                     <button name="action_budget_reservation_off" type="object"
                             string="เปลี่ยนเป็นไม่จองงบ" icon="fa-toggle-on"
                             class="btn-secondary btn-sm"
-                            groups="purchase.group_purchase_user,purchase_request.group_purchase_request_manager"
                             invisible="price_agreement_only or state in ('done', 'rejected')"
                             confirm="เปลี่ยนใบขอซื้อนี้เป็นไม่จองงบ? ระบบจะคืนงบที่กันไว้"/>
                     <button name="action_budget_reservation_on" type="object"
                             string="เปลี่ยนเป็นจองงบ" icon="fa-toggle-off"
                             class="btn-secondary btn-sm"
-                            groups="purchase.group_purchase_user,purchase_request.group_purchase_request_manager"
                             invisible="not price_agreement_only or state in ('done', 'rejected')"
                             confirm="เปลี่ยนใบขอซื้อนี้เป็นจองงบ? ระบบจะเช็คงบและกันงบทันที"/>
                 </div>
