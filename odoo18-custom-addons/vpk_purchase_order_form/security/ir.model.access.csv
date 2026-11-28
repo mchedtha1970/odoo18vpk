@@ -2,3 +2,4 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_vpk_po_receipt_read_stock_picking,vpk po receipt read stock.picking,stock.model_stock_picking,base.group_user,1,0,0,0
 access_vpk_po_receipt_read_stock_move,vpk po receipt read stock.move,stock.model_stock_move,base.group_user,1,0,0,0
 access_vpk_po_receipt_read_stock_move_line,vpk po receipt read stock.move.line,stock.model_stock_move_line,base.group_user,1,0,0,0
+access_vpk_po_receipt_read_stock_lot,vpk po receipt read stock.lot,stock.model_stock_lot,base.group_user,1,0,0,0
