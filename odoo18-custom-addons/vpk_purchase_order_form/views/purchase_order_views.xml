@@ -40,6 +40,9 @@
                     invisible="state == 'cancel' or not partner_id or vpk_vendor_confirm_state != 'not_sent'"
                 />
             </xpath>
+            <xpath expr="//div[hasclass('oe_button_box')]/button[@name='action_view_picking']" position="attributes">
+                <attribute name="groups"></attribute>
+            </xpath>
             <xpath expr="//notebook" position="inside">
                 <page string="File ใบสั่งซื้อ" name="vpk_po_form">
                     <group>

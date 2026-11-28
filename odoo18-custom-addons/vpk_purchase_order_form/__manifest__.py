@@ -1,6 +1,6 @@
 {
     "name": "VPK Purchase Order Form (ใบสั่งซื้อ/สั่งจ้าง)",
-    "version": "18.0.1.1.5",
+    "version": "18.0.1.1.6",
     "category": "Purchases",
     "summary": "QWeb ใบสั่งซื้อ/สั่งจ้าง ตามแบบใบ_PO_VPK",
     "description": """
@@ -23,6 +23,7 @@
         "l10n_th_amount_to_text",
     ],
     "data": [
+        "security/ir.model.access.csv",
         "data/report_paperformat.xml",
         "report/purchase_order_form_report.xml",
         "report/purchase_order_form_templates.xml",
