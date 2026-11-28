@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="notify_rule_submitted" model="vpk.budget.notify.rule">
+        <field name="name">ส่งคำของบ แจ้งหน่วยงบประมาณ</field>
+        <field name="sequence">10</field>
+        <field name="state_to">submitted</field>
+        <field name="notify_budget_unit" eval="True"/>
+        <field name="create_activity" eval="True"/>
+        <field name="notification_type">info</field>
+        <field name="title">มีคำของบส่งเข้ามาใหม่</field>
+        <field name="message">{sender} ส่งคำของบ {name} จาก {dept} ยอด {amount} บาท</field>
+    </record>
+
+    <record id="notify_rule_received" model="vpk.budget.notify.rule">
+        <field name="name">รับเรื่องแล้ว แจ้งกลับผู้ขอ</field>
+        <field name="sequence">20</field>
+        <field name="state_to">received</field>
+        <field name="notify_requester" eval="True"/>
+        <field name="notification_type">success</field>
+        <field name="title">หน่วยงบประมาณรับเรื่องแล้ว</field>
+        <field name="message">{sender} รับเรื่องคำของบ {name} ของ {dept} แล้ว</field>
+        <field name="close_activity_rule_ids" eval="[(4, ref('notify_rule_submitted'))]"/>
+    </record>
+
+    <record id="notify_rule_approved" model="vpk.budget.notify.rule">
+        <field name="name">อนุมัติ แจ้งกลับผู้ขอ</field>
+        <field name="sequence">30</field>
+        <field name="active" eval="False"/>
+        <field name="state_to">approved</field>
+        <field name="notify_requester" eval="True"/>
+        <field name="notification_type">success</field>
+        <field name="title">คำของบได้รับอนุมัติ</field>
+        <field name="message">คำของบ {name} ของ {dept} ได้รับอนุมัติแล้ว โดย {sender}</field>
+    </record>
+
+    <record id="notify_rule_rejected" model="vpk.budget.notify.rule">
+        <field name="name">ไม่อนุมัติ แจ้งกลับผู้ขอ</field>
+        <field name="sequence">40</field>
+        <field name="active" eval="False"/>
+        <field name="state_to">rejected</field>
+        <field name="notify_requester" eval="True"/>
+        <field name="notification_type">danger</field>
+        <field name="title">คำของบไม่ได้รับอนุมัติ</field>
+        <field name="message">คำของบ {name} ของ {dept} ไม่ได้รับอนุมัติ โดย {sender}</field>
+    </record>
+</odoo>

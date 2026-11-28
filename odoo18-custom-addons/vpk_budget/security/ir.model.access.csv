@@ -36,3 +36,5 @@ access_purchase_request_budget_check_line_base_user,purchase.request.budget.chec
 access_purchase_request_budget_check_line_manager,purchase.request.budget.check.line manager,model_purchase_request_budget_check_line,purchase_request.group_purchase_request_manager,1,1,1,1
 access_vpk_budget_strategy_user,vpk.budget.strategy user,model_vpk_budget_strategy,base.group_user,1,0,0,0
 access_vpk_budget_strategy_manager,vpk.budget.strategy manager,model_vpk_budget_strategy,group_vpk_budget_manager,1,1,1,1
+access_vpk_budget_notify_rule_user,vpk.budget.notify.rule user,model_vpk_budget_notify_rule,group_vpk_budget_user,1,0,0,0
+access_vpk_budget_notify_rule_manager,vpk.budget.notify.rule manager,model_vpk_budget_notify_rule,group_vpk_budget_manager,1,1,1,1

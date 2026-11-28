@@ -18,3 +18,4 @@ from . import account_move_budget
 from . import budget_strategy
 from . import account_analytic_account
 from . import budget_monitor
+from . import budget_notify_rule

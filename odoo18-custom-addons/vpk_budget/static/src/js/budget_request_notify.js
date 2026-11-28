@@ -9,7 +9,7 @@ export const budgetRequestNotifyService = {
         bus_service.subscribe("vpk_budget_request_notify", (payload) => {
             const close = notification.add(payload.message, {
                 title: payload.title,
-                type: "info",
+                type: payload.type || "info",
                 sticky: true,
                 buttons: [
                     {

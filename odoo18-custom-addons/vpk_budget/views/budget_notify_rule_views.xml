@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_vpk_budget_notify_rule_list" model="ir.ui.view">
+        <field name="name">vpk.budget.notify.rule.list</field>
+        <field name="model">vpk.budget.notify.rule</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="state_to"/>
+                <field name="notify_requester"/>
+                <field name="notify_budget_unit"/>
+                <field name="group_ids" widget="many2many_tags"/>
+                <field name="user_ids" widget="many2many_avatar_user"/>
+                <field name="create_activity"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_notify_rule_form" model="ir.ui.view">
+        <field name="name">vpk.budget.notify.rule.form</field>
+        <field name="model">vpk.budget.notify.rule</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget name="web_ribbon" title="ปิดใช้งาน" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="เช่น รับเรื่องแล้ว แจ้งกลับผู้ขอ"/></h1>
+                    </div>
+                    <group>
+                        <group string="เมื่อไหร่">
+                            <field name="state_to"/>
+                            <field name="active" widget="boolean_toggle"/>
+                            <field name="sequence"/>
+                        </group>
+                        <group string="แจ้งใคร">
+                            <field name="notify_requester"/>
+                            <field name="notify_budget_unit"/>
+                            <field name="group_ids" widget="many2many_tags"/>
+                            <field name="user_ids" widget="many2many_avatar_user"/>
+                            <field name="exclude_sender"/>
+                        </group>
+                    </group>
+                    <group string="ข้อความ">
+                        <field name="title"/>
+                        <field name="message"/>
+                        <field name="notification_type"/>
+                    </group>
+                    <group string="กิจกรรม">
+                        <field name="create_activity"/>
+                        <field name="close_activity_rule_ids" widget="many2many_tags"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_vpk_budget_notify_rule" model="ir.actions.act_window">
+        <field name="name">การแจ้งเตือนคำของบ</field>
+        <field name="res_model">vpk.budget.notify.rule</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+
+    <menuitem
+        id="menu_vpk_budget_notify_rule"
+        name="การแจ้งเตือนคำของบ"
+        parent="menu_vpk_budget_configuration"
+        action="action_vpk_budget_notify_rule"
+        sequence="25"
+        groups="group_vpk_budget_manager"
+    />
+</odoo>

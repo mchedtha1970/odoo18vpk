@@ -1,6 +1,6 @@
 {
     "name": "VPK Budget",
-    "version": "18.0.3.1.0",
+    "version": "18.0.3.2.0",
     "category": "Accounting",
     "summary": "งบประมาณ แหล่งเงิน กลุ่มงบประมาณ คำของบ และบัญชีวิเคราะห์",
     "author": "VPK",
@@ -48,6 +48,8 @@
         "views/budget_accounting_menus.xml",
         "views/account_budget_views.xml",
         "views/budget_monitor_views.xml",
+        "views/budget_notify_rule_views.xml",
+        "data/budget_notify_rule_data.xml",
         "views/purchase_request_budget_views.xml",
         "views/purchase_order_budget_views.xml",
         "views/account_move_budget_views.xml",
