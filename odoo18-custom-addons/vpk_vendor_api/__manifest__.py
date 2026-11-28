@@ -3,7 +3,7 @@
 
 {
     "name": "VPK Vendor Mobile API",
-    "version": "18.0.1.0.5",
+    "version": "18.0.1.0.6",
     "category": "Purchases",
     "summary": "REST API ให้แอปผู้ขายดูใบสั่งซื้อที่ส่งแล้ว เปิด PDF และลงนามยืนยัน",
     "author": "VPK",
