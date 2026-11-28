@@ -12,7 +12,6 @@
                         string="ยืนยันสัญญา"
                         class="btn-primary"
                         invisible="state != 'draft'"
-                        groups="purchase.group_purchase_manager"
                     />
                     <button
                         name="action_done"

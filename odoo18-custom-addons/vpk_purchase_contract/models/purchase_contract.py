@@ -648,6 +648,7 @@ class PurchaseContract(models.Model):
             contract.display_name = name
 
     def action_confirm(self):
+        self.check_access("write")
         for contract in self:
             if not contract.partner_id:
                 raise UserError(_("กรุณาระบุคู่ค้าก่อนยืนยันสัญญา"))
