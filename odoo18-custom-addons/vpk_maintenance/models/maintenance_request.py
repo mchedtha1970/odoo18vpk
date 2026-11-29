@@ -904,6 +904,8 @@ class MaintenanceRequest(models.Model):
             "assignee": self.user_id.name or "",
             "request_date": self._mobile_date(self.request_date),
             "phone": self.requester_phone or "",
+            "receiver": self.receiver_id.name or "",
+            "can_accept": self.sub_state in ("new_request", "waiting_assessment") and not self.receiver_id,
         }
 
     @api.model
@@ -915,6 +917,7 @@ class MaintenanceRequest(models.Model):
             ("company_id", "=", False),
             ("company_id", "=", company.id),
         ]
+        pending_states = ["new_request", "waiting_assessment"]
         open_states = [
             "new_request",
             "waiting_assessment",
@@ -925,6 +928,8 @@ class MaintenanceRequest(models.Model):
         ]
         if state_filter == "open":
             domain.append(("sub_state", "in", open_states))
+        elif state_filter == "pending_notice":
+            domain.append(("sub_state", "in", pending_states))
         elif state_filter == "with_parts":
             domain.append(("parts_move_ids.state", "=", "done"))
         elif state_filter and state_filter != "all":
@@ -972,8 +977,25 @@ class MaintenanceRequest(models.Model):
         })
         return card
 
-    def mobile_update(self, sub_state=None, repair_detail=None):
+    def mobile_accept_notice(self):
+        """ทีมช่างบันทึกรับแจ้งซ่อมจากมือถือ"""
         self.ensure_one()
+        if self.archive:
+            raise UserError(_("ไม่สามารถบันทึกรับคำขอที่ถูกยกเลิกได้"))
+        vals = {
+            "receiver_id": self.env.user.id,
+            "receipt_date": fields.Date.context_today(self),
+            "receipt_time": self._default_receipt_time(),
+        }
+        if self.sub_state == "new_request":
+            vals["sub_state"] = "waiting_assessment"
+        self.write(vals)
+        return self.mobile_detail()
+
+    def mobile_update(self, sub_state=None, repair_detail=None, accept_notice=False):
+        self.ensure_one()
+        if accept_notice:
+            return self.mobile_accept_notice()
         if self.archive:
             raise UserError(_("ไม่สามารถแก้ไขคำขอที่ถูกยกเลิกได้"))
         vals = {}

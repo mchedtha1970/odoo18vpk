@@ -236,6 +236,7 @@ class MaintenanceMobileApi(http.Controller):
             detail = record.mobile_update(
                 sub_state=payload.get("sub_state") or None,
                 repair_detail=payload.get("repair_detail") if "repair_detail" in payload else None,
+                accept_notice=bool(payload.get("accept_notice")),
             )
             return self._json({"ok": True, "request": detail})
 
