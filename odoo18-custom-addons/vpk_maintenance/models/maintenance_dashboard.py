@@ -52,9 +52,7 @@ class MaintenanceRequestDashboard(models.Model):
             ("sub_state", "in", OPEN_STATES),
         ]
         repaired_domain = company + [
-            "|",
             ("sub_state", "=", "repaired"),
-            ("stage_id.done", "=", True),
             "|",
             ("write_date", ">=", start_utc_s),
             ("close_date", ">=", start_date_s),

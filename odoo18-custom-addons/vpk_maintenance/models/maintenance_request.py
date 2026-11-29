@@ -356,6 +356,24 @@ class MaintenanceRequest(models.Model):
         unsynced._assign_receipt_values()
 
     @api.model
+    def _vpk_simplify_top_stages(self):
+        """ย้ายคำขอที่อยู่ใน stage ซ่อมแล้ว/เศษซาก มาที่กำลังดำเนินการ และซ่อน stage เหล่านั้น"""
+        Stage = self.env["maintenance.stage"].sudo()
+        in_progress = self.env.ref("maintenance.stage_1", raise_if_not_found=False)
+        hidden = Stage
+        for xmlid in ("maintenance.stage_3", "maintenance.stage_4"):
+            stage = self.env.ref(xmlid, raise_if_not_found=False)
+            if stage:
+                hidden |= stage
+                stage.write({"fold": True})
+        if in_progress:
+            in_progress.write({"fold": False, "done": False})
+        if in_progress and hidden:
+            self.sudo().with_context(active_test=False, mail_notrack=True).search(
+                [("stage_id", "in", hidden.ids)]
+            ).write({"stage_id": in_progress.id})
+
+    @api.model
     def _vpk_description_html_to_text(self):
         self.env.cr.execute(
             "SELECT id, description FROM maintenance_request WHERE description ~ '<[a-zA-Z/][^>]*>'"
@@ -463,11 +481,16 @@ class MaintenanceRequest(models.Model):
         return "{:,.2f}".format(amount)
 
     def write(self, vals):
-        # เมื่อปิดงาน (stage done) ให้สถานะดำเนินการเป็นซ่อมเสร็จสิ้นโดยอัตโนมัติ
-        if "stage_id" in vals and "sub_state" not in vals:
+        # stage ด้านบนเหลือแค่ คำร้องขอใหม่ / กำลังดำเนินการ
+        # ถ้าเลือก stage แบบ done เดิม (ซ่อมแล้ว/เศษซาก) ให้ย้ายมาที่กำลังดำเนินการ + sub_state ซ่อมเสร็จ
+        if "stage_id" in vals:
             stage = self.env["maintenance.stage"].browse(vals["stage_id"])
             if stage.done:
-                vals = dict(vals, sub_state="repaired")
+                in_progress = self.env.ref("maintenance.stage_1", raise_if_not_found=False)
+                if in_progress:
+                    vals = dict(vals, stage_id=in_progress.id)
+                if "sub_state" not in vals:
+                    vals = dict(vals, sub_state="repaired")
         vals = self._fill_signature_dates(vals)
         return super().write(vals)
 

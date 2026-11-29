@@ -9,6 +9,10 @@
             <xpath expr="//notebook/page[field[@name='description']]" position="attributes">
                 <attribute name="name">symptom_detail</attribute>
             </xpath>
+            <xpath expr="//header/field[@name='stage_id']" position="attributes">
+                <attribute name="options">{'clickable': True, 'fold_field': 'fold'}</attribute>
+                <attribute name="domain">[('fold', '=', False)]</attribute>
+            </xpath>
             <xpath expr="//header/button[@name='archive_equipment_request']" position="before">
                 <button
                     name="%(vpk_maintenance.action_report_maintenance_request_form)d"

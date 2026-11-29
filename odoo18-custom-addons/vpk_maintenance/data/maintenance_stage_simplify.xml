@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- คง stage มาตรฐานไว้ 2 อันในแถบสถานะ: คำร้องขอใหม่ / กำลังดำเนินการ
+         ซ่อมแล้ว และเศษซากฯ ซ่อนด้วย fold — รายละเอียดงานดูจากสถานะย่อยด้านล่าง -->
+    <record id="maintenance.stage_1" model="maintenance.stage">
+        <field name="fold">False</field>
+        <field name="done">False</field>
+    </record>
+    <record id="maintenance.stage_3" model="maintenance.stage">
+        <field name="fold">True</field>
+    </record>
+    <record id="maintenance.stage_4" model="maintenance.stage">
+        <field name="fold">True</field>
+    </record>
+    <function model="maintenance.request" name="_vpk_simplify_top_stages"/>
+</odoo>
