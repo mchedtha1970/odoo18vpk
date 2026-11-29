@@ -281,9 +281,9 @@
                 <xpath expr="//field[@name='equipment_id']" position="move"/>
                 <field name="request_qty"/>
                 <field name="machine_number"/>
-                <xpath expr="//group[@name='repair_notice_fields']//field[@name='category_id']" position="move"/>
                 <xpath expr="//group[@name='repair_notice_fields']//field[@name='asset_id']" position="move"/>
                 <xpath expr="//group[@name='repair_notice_fields']//field[@name='asset_state']" position="move"/>
+                <xpath expr="//group[@name='repair_notice_fields']//field[@name='category_id']" position="move"/>
             </xpath>
             <xpath expr="//group[@name='notice_receipt']" position="inside">
                 <field name="name" string="เลขที่รับซ่อม" readonly="1"/>
@@ -292,18 +292,25 @@
                 <separator string="รูปภาพสิ่งที่จะซ่อม" colspan="2"/>
                 <field name="photo_ids" mode="kanban" colspan="2" nolabel="1">
                     <kanban>
+                        <field name="id"/>
                         <field name="image"/>
                         <field name="name"/>
                         <templates>
                             <t t-name="card" class="p-1">
-                                <field name="image" widget="image" options="{'size': [0, 140]}" class="d-block text-center"/>
+                                <field name="image" widget="image" options="{'size': [0, 140], 'zoom': true, 'zoom_delay': 300}" class="d-block text-center"/>
                                 <field name="name" class="small text-muted text-center d-block"/>
+                                <a t-if="record.id.raw_value"
+                                   t-attf-href="/web/image/maintenance.request.photo/{{record.id.raw_value}}/image"
+                                   target="_blank"
+                                   class="small d-block text-center">
+                                    <i class="fa fa-search-plus"/> ดูรูปขนาดเต็ม
+                                </a>
                             </t>
                         </templates>
                     </kanban>
                     <form string="รูปภาพสิ่งที่จะซ่อม">
                         <group>
-                            <field name="image" widget="image" options="{'preview_image': 'image', 'size': [0, 360]}"/>
+                            <field name="image" widget="image" options="{'preview_image': 'image', 'size': [0, 360], 'zoom': true}"/>
                             <field name="name" placeholder="เช่น ด้านหน้าเครื่อง / จุดที่ชำรุด"/>
                         </group>
                     </form>
@@ -319,7 +326,8 @@
                 <attribute name="string">รายการ</attribute>
             </xpath>
             <xpath expr="//group[@name='notice_body']//field[@name='asset_id']" position="attributes">
-                <attribute name="string">หมายเลขครุภัณฑ์</attribute>
+                <attribute name="string">หมายเลขทรัพย์สิน</attribute>
+                <attribute name="invisible">False</attribute>
             </xpath>
             <xpath expr="//page[@name='repair_notice']/group[@name='repair_notice_fields']" position="attributes">
                 <attribute name="invisible">1</attribute>
@@ -336,7 +344,7 @@
                 />
             </xpath>
             <xpath expr="//field[@name='signature']" position="attributes">
-                <attribute name="string">ลายเซ็นหัวหน้าฝ่าย / งาน / ตึก หรือผู้แทน</attribute>
+                <attribute name="string">หัวหน้าฝ่าย / งาน / ตึก หรือผู้แทน ลงนาม</attribute>
             </xpath>
             <xpath expr="//group[@name='notice_body']" position="inside">
                 <xpath expr="//field[@name='signature']" position="move"/>
