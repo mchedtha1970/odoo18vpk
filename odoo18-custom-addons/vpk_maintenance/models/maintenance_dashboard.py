@@ -23,6 +23,7 @@ MONTHS = (
     "ธ.ค.",
 )
 SUB_STATES = (
+    ("new_request", "คำร้องขอใหม่", "grey"),
     ("waiting_assessment", "รอประเมิน", "orange"),
     ("assessed", "ประเมินแล้ว", "blue"),
     ("repairing", "กำลังซ่อม", "blue"),

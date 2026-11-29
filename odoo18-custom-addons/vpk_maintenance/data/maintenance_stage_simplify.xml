@@ -13,4 +13,5 @@
         <field name="fold">True</field>
     </record>
     <function model="maintenance.request" name="_vpk_simplify_top_stages"/>
+    <function model="maintenance.request" name="_vpk_migrate_sub_state_workflow_bar"/>
 </odoo>

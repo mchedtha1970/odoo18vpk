@@ -9,9 +9,15 @@
             <xpath expr="//notebook/page[field[@name='description']]" position="attributes">
                 <attribute name="name">symptom_detail</attribute>
             </xpath>
-            <xpath expr="//header/field[@name='stage_id']" position="attributes">
-                <attribute name="options">{'clickable': True, 'fold_field': 'fold'}</attribute>
-                <attribute name="domain">[('fold', '=', False)]</attribute>
+            <xpath expr="//header/field[@name='stage_id']" position="replace">
+                <field name="stage_id" invisible="1"/>
+                <field
+                    name="sub_state"
+                    widget="statusbar"
+                    options="{'clickable': '1'}"
+                    invisible="archive"
+                    statusbar_visible="new_request,waiting_assessment,assessed,repairing,waiting_parts,waiting_disposal,repaired"
+                />
             </xpath>
             <xpath expr="//header/button[@name='archive_equipment_request']" position="before">
                 <button
@@ -105,13 +111,6 @@
                 <field name="assessment_result_code" invisible="1"/>
                 <field name="asset_id" invisible="1"/>
                 <field name="asset_state" invisible="1"/>
-                <label for="sub_state" string="สถานะการดำเนินการ" invisible="archive"/>
-                <field
-                    name="sub_state"
-                    widget="statusbar"
-                    options="{'clickable': '1'}"
-                    invisible="archive"
-                />
             </xpath>
             <xpath expr="//field[@name='employee_id']" position="after">
                 <field name="department_id"/>
@@ -428,12 +427,13 @@
             </xpath>
             <xpath expr="//filter[@name='high_priority']" position="after">
                 <separator/>
+                <filter string="คำร้องขอใหม่" name="sub_new_request" domain="[('sub_state', '=', 'new_request')]"/>
                 <filter string="รอประเมิน" name="sub_waiting_assessment" domain="[('sub_state', '=', 'waiting_assessment')]"/>
                 <filter string="ประเมินแล้ว" name="sub_assessed" domain="[('sub_state', '=', 'assessed')]"/>
                 <filter string="กำลังซ่อม" name="sub_repairing" domain="[('sub_state', '=', 'repairing')]"/>
                 <filter string="รออะไหล่" name="sub_waiting_parts" domain="[('sub_state', '=', 'waiting_parts')]"/>
                 <filter string="รอจำหน่าย" name="sub_waiting_disposal" domain="[('sub_state', '=', 'waiting_disposal')]"/>
-                <filter string="ซ่อมเสร็จสิ้น" name="sub_repaired" domain="[('sub_state', '=', 'repaired')]"/>
+                <filter string="ซ่อมเสร็จ" name="sub_repaired" domain="[('sub_state', '=', 'repaired')]"/>
             </xpath>
             <xpath expr="//filter[@name='stages']" position="after">
                 <filter string="สถานะการดำเนินการ" name="group_sub_state" domain="[]" context="{'group_by': 'sub_state'}"/>

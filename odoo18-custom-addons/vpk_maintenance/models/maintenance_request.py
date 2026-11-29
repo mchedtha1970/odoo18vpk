@@ -21,15 +21,16 @@ class MaintenanceRequest(models.Model):
 
     sub_state = fields.Selection(
         selection=[
+            ("new_request", "คำร้องขอใหม่"),
             ("waiting_assessment", "รอประเมิน"),
             ("assessed", "ประเมินแล้ว"),
             ("repairing", "กำลังซ่อม"),
             ("waiting_parts", "รออะไหล่"),
             ("waiting_disposal", "รอจำหน่าย"),
-            ("repaired", "ซ่อมเสร็จสิ้น"),
+            ("repaired", "ซ่อมเสร็จ"),
         ],
-        string="สถานะการดำเนินการ",
-        default="waiting_assessment",
+        string="สถานะ",
+        default="new_request",
         required=True,
         tracking=True,
         copy=False,
@@ -319,6 +320,11 @@ class MaintenanceRequest(models.Model):
             if name and name not in (NEW_REQUEST_NAME, "/") and not name.startswith(RECEIPT_PREFIX):
                 vals.setdefault("subject", name)
             vals["name"] = NEW_REQUEST_NAME
+            vals.setdefault("sub_state", "new_request")
+            if "stage_id" not in vals:
+                stage = self._vpk_stage_for_sub_state(vals["sub_state"])
+                if stage:
+                    vals["stage_id"] = stage.id
         records = super().create(vals_list)
         records._assign_receipt_values()
         return records
@@ -372,6 +378,16 @@ class MaintenanceRequest(models.Model):
             self.sudo().with_context(active_test=False, mail_notrack=True).search(
                 [("stage_id", "in", hidden.ids)]
             ).write({"stage_id": in_progress.id})
+
+    @api.model
+    def _vpk_migrate_sub_state_workflow_bar(self):
+        """คำขอที่ยังอยู่ stage คำร้องขอใหม่ + รอประเมิน → สถานะ คำร้องขอใหม่ ในแถบเดียว"""
+        new_stage = self.env.ref("maintenance.stage_0", raise_if_not_found=False)
+        if not new_stage:
+            return
+        self.sudo().with_context(active_test=False, mail_notrack=True).search(
+            [("stage_id", "=", new_stage.id), ("sub_state", "=", "waiting_assessment")]
+        ).write({"sub_state": "new_request"})
 
     @api.model
     def _vpk_description_html_to_text(self):
@@ -480,17 +496,31 @@ class MaintenanceRequest(models.Model):
             return ""
         return "{:,.2f}".format(amount)
 
+    def _vpk_stage_for_sub_state(self, sub_state):
+        if sub_state == "new_request":
+            return self.env.ref("maintenance.stage_0", raise_if_not_found=False)
+        return self.env.ref("maintenance.stage_1", raise_if_not_found=False)
+
     def write(self, vals):
-        # stage ด้านบนเหลือแค่ คำร้องขอใหม่ / กำลังดำเนินการ
-        # ถ้าเลือก stage แบบ done เดิม (ซ่อมแล้ว/เศษซาก) ให้ย้ายมาที่กำลังดำเนินการ + sub_state ซ่อมเสร็จ
-        if "stage_id" in vals:
+        vals = dict(vals)
+        if "sub_state" in vals and "stage_id" not in vals:
+            stage = self._vpk_stage_for_sub_state(vals["sub_state"])
+            if stage:
+                vals["stage_id"] = stage.id
+        elif "stage_id" in vals and "sub_state" not in vals:
             stage = self.env["maintenance.stage"].browse(vals["stage_id"])
-            if stage.done:
-                in_progress = self.env.ref("maintenance.stage_1", raise_if_not_found=False)
+            new_stage = self.env.ref("maintenance.stage_0", raise_if_not_found=False)
+            in_progress = self.env.ref("maintenance.stage_1", raise_if_not_found=False)
+            if new_stage and stage == new_stage:
+                vals["sub_state"] = "new_request"
+            elif stage.done:
                 if in_progress:
-                    vals = dict(vals, stage_id=in_progress.id)
-                if "sub_state" not in vals:
-                    vals = dict(vals, sub_state="repaired")
+                    vals["stage_id"] = in_progress.id
+                vals["sub_state"] = "repaired"
+            elif in_progress and stage == in_progress and any(
+                request.sub_state == "new_request" for request in self
+            ):
+                vals["sub_state"] = "waiting_assessment"
         vals = self._fill_signature_dates(vals)
         return super().write(vals)
 
@@ -516,7 +546,7 @@ class MaintenanceRequest(models.Model):
 
     def reset_equipment_request(self):
         res = super().reset_equipment_request()
-        self.write({"sub_state": "waiting_assessment"})
+        self.write({"sub_state": "new_request"})
         return res
 
     @api.model
@@ -886,6 +916,7 @@ class MaintenanceRequest(models.Model):
             ("company_id", "=", company.id),
         ]
         open_states = [
+            "new_request",
             "waiting_assessment",
             "assessed",
             "repairing",
