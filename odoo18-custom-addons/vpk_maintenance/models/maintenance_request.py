@@ -95,6 +95,7 @@ class MaintenanceRequest(models.Model):
         copy=False,
         tracking=True,
         index=True,
+        default=lambda self: self.env.user,
     )
     signature = fields.Image(
         string="ลายเซ็น",
@@ -312,6 +313,7 @@ class MaintenanceRequest(models.Model):
         for vals in vals_list:
             vals.setdefault("receipt_date", fields.Date.context_today(self))
             vals.setdefault("receipt_time", self._default_receipt_time())
+            vals.setdefault("receiver_id", self.env.user.id)
             # Standard flows (preventive cron, quick create, mobile) still pass the subject as name.
             name = (vals.get("name") or "").strip()
             if name and name not in (NEW_REQUEST_NAME, "/") and not name.startswith(RECEIPT_PREFIX):
@@ -1069,6 +1071,8 @@ class MaintenanceRequest(models.Model):
             "request_date": fields.Date.context_today(self),
             "maintenance_type": "corrective",
             "company_id": self.env.company.id,
+            # ผู้รับแจ้ง = ทีมช่างที่รับเรื่อง ไม่ใช่ผู้แจ้งจากมือถือ
+            "receiver_id": False,
         }
         department_id = payload.get("department_id")
         if department_id:
