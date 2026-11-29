@@ -46,14 +46,19 @@
                     invisible="archive or assessment_result_code != 'not_worth_dispose' or not asset_id"
                 />
             </xpath>
-            <xpath expr="//div[hasclass('oe_title')]/label[@for='name']" position="before">
-                <div class="text-muted mb-1">
-                    <span class="me-1">เลขที่รับซ่อม</span>
-                    <span class="fw-bold fs-5 text-body" invisible="not receipt_number">
-                        <field name="receipt_number" readonly="1" nolabel="1"/>
-                    </span>
-                    <span class="badge text-bg-light" invisible="receipt_number">ใหม่ (ออกเลขเมื่อบันทึก)</span>
-                </div>
+            <xpath expr="//div[hasclass('oe_title')]/label[@for='name']" position="attributes">
+                <attribute name="string">เลขที่รับซ่อม</attribute>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]/h1/field[@name='name']" position="attributes">
+                <attribute name="readonly">1</attribute>
+                <attribute name="placeholder"/>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]/h1" position="after">
+                <div class="text-muted small" invisible="id">ออกเลขที่รับซ่อมอัตโนมัติเมื่อบันทึก</div>
+                <label for="subject" class="mt-2"/>
+                <h3>
+                    <field name="subject" required="1" placeholder="เช่น เครื่องเปิดไม่ติด"/>
+                </h3>
             </xpath>
             <xpath expr="//div[hasclass('oe_title')]" position="before">
                 <div class="oe_button_box" name="button_box">
@@ -283,7 +288,7 @@
                 <field name="machine_number"/>
             </xpath>
             <xpath expr="//group[@name='notice_receipt']" position="inside">
-                <field name="receipt_number" readonly="1"/>
+                <field name="name" string="เลขที่รับซ่อม" readonly="1"/>
                 <field name="receipt_date"/>
                 <field name="receipt_time" widget="float_time"/>
             </xpath>
@@ -358,8 +363,8 @@
         <field name="model">maintenance.request</field>
         <field name="inherit_id" ref="maintenance.hr_equipment_request_view_tree"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='name']" position="before">
-                <field name="receipt_number" optional="show"/>
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="subject"/>
             </xpath>
             <xpath expr="//field[@name='stage_id']" position="after">
                 <field name="sub_state" optional="show"/>
@@ -374,10 +379,8 @@
         <field name="model">maintenance.request</field>
         <field name="inherit_id" ref="maintenance.hr_equipment_request_view_kanban"/>
         <field name="arch" type="xml">
-            <xpath expr="//templates//field[@name='name']" position="before">
-                <field name="receipt_number" class="text-muted small d-block"/>
-            </xpath>
             <xpath expr="//templates//field[@name='name']" position="after">
+                <field name="subject" class="d-block"/>
                 <field name="sub_state" class="text-muted"/>
             </xpath>
         </field>
@@ -388,8 +391,8 @@
         <field name="model">maintenance.request</field>
         <field name="inherit_id" ref="maintenance.hr_equipment_request_view_search"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='name']" position="before">
-                <field name="receipt_number"/>
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="subject"/>
             </xpath>
             <xpath expr="//field[@name='stage_id']" position="after">
                 <field name="sub_state"/>

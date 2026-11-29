@@ -1,6 +1,6 @@
 {
     "name": "VPK Asset Registry and Purchase Traceability",
-    "version": "18.0.1.4.0",
+    "version": "18.0.1.4.1",
     "category": "Accounting/Assets",
     "summary": "ทะเบียนสินทรัพย์ ติดตามแหล่งที่มาจาก PO/ใบแจ้งหนี้/GFMIS และรายงานค่าเสื่อมประจำปี (Excel)",
     "depends": [

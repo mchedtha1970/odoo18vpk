@@ -10,9 +10,13 @@ from odoo.exceptions import UserError
 
 _REPORT_FONT_CSS = None
 
+NEW_REQUEST_NAME = "ใหม่"
+RECEIPT_PREFIX = "ซ่อม/"
+
 
 class MaintenanceRequest(models.Model):
     _inherit = "maintenance.request"
+    _rec_names_search = ["name", "subject"]
 
     sub_state = fields.Selection(
         selection=[
@@ -48,6 +52,15 @@ class MaintenanceRequest(models.Model):
         tracking=True,
         ondelete="restrict",
     )
+    name = fields.Char(
+        string="เลขที่รับซ่อม",
+        required=True,
+        readonly=True,
+        copy=False,
+        index=True,
+        default=lambda self: NEW_REQUEST_NAME,
+    )
+    subject = fields.Char(string="เรื่องที่แจ้งซ่อม", tracking=True, index=True)
     requester_phone = fields.Char(string="โทร")
     request_qty = fields.Integer(string="จำนวน", default=1)
     machine_number = fields.Char(string="หมายเลขเครื่อง", copy=False)
@@ -284,6 +297,11 @@ class MaintenanceRequest(models.Model):
         for vals in vals_list:
             vals.setdefault("receipt_date", fields.Date.context_today(self))
             vals.setdefault("receipt_time", self._default_receipt_time())
+            # Standard flows (preventive cron, quick create, mobile) still pass the subject as name.
+            name = (vals.get("name") or "").strip()
+            if name and name not in (NEW_REQUEST_NAME, "/") and not name.startswith(RECEIPT_PREFIX):
+                vals.setdefault("subject", name)
+            vals["name"] = NEW_REQUEST_NAME
         records = super().create(vals_list)
         records._assign_receipt_values()
         return records
@@ -291,10 +309,15 @@ class MaintenanceRequest(models.Model):
     def _assign_receipt_values(self):
         for request in self:
             vals = {}
-            if not request.receipt_number:
+            number = request.receipt_number
+            if not number:
                 seq = self.env["ir.sequence"].next_by_code("vpk.maintenance.receipt") or "00000"
                 day = request.request_date or fields.Date.context_today(self)
-                vals["receipt_number"] = "ซ่อม/%s/%s" % (day.year + 543, seq)
+                number = vals["receipt_number"] = "%s%s/%s" % (RECEIPT_PREFIX, day.year + 543, seq)
+            if request.name != number:
+                if not request.subject and request.name not in (NEW_REQUEST_NAME, "/"):
+                    vals["subject"] = request.name
+                vals["name"] = number
             if not request.machine_number and request.equipment_id:
                 serial = request.equipment_id.sudo().serial_no
                 if serial:
@@ -304,11 +327,20 @@ class MaintenanceRequest(models.Model):
 
     @api.model
     def _backfill_receipt_numbers(self):
-        pending = self.sudo().search([("receipt_number", "=", False)])
+        Requests = self.sudo().with_context(active_test=False)
+        pending = Requests.search([("receipt_number", "=", False)])
         for request in pending:
             if not request.receipt_date and request.request_date:
                 request.receipt_date = request.request_date
         pending._assign_receipt_values()
+        unsynced = Requests.search([("receipt_number", "!=", False)]).filtered(
+            lambda request: request.name != request.receipt_number
+        )
+        unsynced._assign_receipt_values()
+
+    def _vpk_title(self):
+        self.ensure_one()
+        return " · ".join(part for part in (self.name, self.subject) if part)
 
     def _report_font_css(self):
         """TH Sarabun New as a data-URI, so wkhtmltopdf can embed the government font."""
@@ -778,8 +810,8 @@ class MaintenanceRequest(models.Model):
         self.ensure_one()
         return {
             "id": self.id,
-            "name": self.name or "",
-            "receipt_number": self.receipt_number or "",
+            "name": self.subject or self.name or "",
+            "receipt_number": self.name or "",
             "sub_state": self.sub_state,
             "status": self._mobile_state_label(),
             "team": self.maintenance_team_id.name or "",
@@ -818,7 +850,7 @@ class MaintenanceRequest(models.Model):
                 "|",
                 "|",
                 ("name", "ilike", query),
-                ("receipt_number", "ilike", query),
+                ("subject", "ilike", query),
                 ("equipment_id.name", "ilike", query),
             ]
         requests = self.search(domain, order="write_date desc, id desc", limit=limit, offset=offset)
@@ -1000,7 +1032,7 @@ class MaintenanceRequest(models.Model):
             raise UserError(_("จำนวนต้องมากกว่า 0"))
         user = self.env.user
         vals = {
-            "name": name,
+            "subject": name,
             "description": "<p>%s</p>" % escape(symptom) if symptom else False,
             "requester_phone": (payload.get("phone") or "").strip(),
             "request_qty": qty,

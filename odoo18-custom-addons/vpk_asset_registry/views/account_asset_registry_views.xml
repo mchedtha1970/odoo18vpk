@@ -117,6 +117,7 @@
                               decoration-warning="sub_state != 'repaired'">
                             <field name="request_date"/>
                             <field name="name"/>
+                            <field name="subject"/>
                             <field name="equipment_id"/>
                             <field name="maintenance_type"/>
                             <field name="sub_state"/>

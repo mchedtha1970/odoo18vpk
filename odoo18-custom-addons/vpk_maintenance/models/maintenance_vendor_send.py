@@ -97,7 +97,7 @@ class MaintenanceVendorSend(models.Model):
         equipment = request.equipment_id.sudo()
         self.team_id = request.maintenance_team_id
         self.equipment_id = equipment
-        self.equipment_name = (equipment.name if equipment else "") or request.name or ""
+        self.equipment_name = (equipment.name if equipment else "") or request.subject or ""
         self.equipment_model = equipment.model or "" if equipment else ""
         self.machine_number = request.machine_number or (equipment.serial_no if equipment else "") or ""
         number = ""
@@ -130,7 +130,7 @@ class MaintenanceVendorSend(models.Model):
             "default_request_id": request.id,
             "default_team_id": request.maintenance_team_id.id,
             "default_equipment_id": equipment.id or False,
-            "default_equipment_name": (equipment.name if equipment else "") or request.name,
+            "default_equipment_name": (equipment.name if equipment else "") or request.subject or "",
             "default_equipment_model": equipment.model or "" if equipment else "",
             "default_machine_number": request.machine_number or (equipment.serial_no if equipment else "") or "",
             "default_asset_number": number,
