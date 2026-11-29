@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'VPK Sidebar App Menu',
-    'version': '18.0.1.17.0',
+    'version': '18.0.1.17.1',
     'category': 'Tools',
     'summary': 'Replace standard Odoo app menu with vertical sidebar navigation',
     'description': """

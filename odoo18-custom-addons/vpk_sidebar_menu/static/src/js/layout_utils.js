@@ -234,6 +234,75 @@ export function bindVpkViewportLayout() {
         });
         zoomMo.observe(document.body, { childList: true, subtree: true });
     }
+
+    bindZoomedPopperFix();
+}
+
+// Odoo วาง dropdown ด้วย position:fixed + top/left เป็นพิกัดจอ แต่ใน element ที่มี CSS zoom
+// บาง browser (Chrome 128+) คูณ top/left ด้วย zoom ซ้ำ ทำให้ dropdown หลุดจาก field
+const ZOOMED_POPPER_SELECTOR = ".o-autocomplete--dropdown-menu, .o-dropdown--menu, .o_popover";
+let popperFixBound = false;
+const watchedPoppers = new WeakSet();
+
+function correctZoomedPopper(el) {
+    if (el.style.position !== "fixed" || !el.closest(UI_ZOOM_TARGETS)) {
+        return;
+    }
+    const top = parseFloat(el.style.top);
+    const left = parseFloat(el.style.left);
+    if (!Number.isFinite(top) || !Number.isFinite(left)) {
+        return;
+    }
+    if (el.dataset.vpkZoomPos === `${el.style.top},${el.style.left}`) {
+        return;
+    }
+    el.style.top = "0px";
+    el.style.left = "0px";
+    const origin = el.getBoundingClientRect();
+    el.style.top = "100px";
+    el.style.left = "100px";
+    const probe = el.getBoundingClientRect();
+    const ky = (probe.top - origin.top) / 100;
+    const kx = (probe.left - origin.left) / 100;
+    const newTop = ky > 0 ? (top - origin.top) / ky : top;
+    const newLeft = kx > 0 ? (left - origin.left) / kx : left;
+    el.style.top = `${Math.round(newTop * 100) / 100}px`;
+    el.style.left = `${Math.round(newLeft * 100) / 100}px`;
+    el.dataset.vpkZoomPos = `${el.style.top},${el.style.left}`;
+}
+
+function watchZoomedPopper(el) {
+    if (watchedPoppers.has(el)) {
+        return;
+    }
+    watchedPoppers.add(el);
+    new MutationObserver(() => correctZoomedPopper(el)).observe(el, {
+        attributes: true,
+        attributeFilter: ["style"],
+    });
+    correctZoomedPopper(el);
+}
+
+function bindZoomedPopperFix() {
+    if (popperFixBound || typeof MutationObserver === "undefined") {
+        return;
+    }
+    popperFixBound = true;
+    new MutationObserver((records) => {
+        for (const record of records) {
+            for (const node of record.addedNodes) {
+                if (node.nodeType !== 1) {
+                    continue;
+                }
+                if (node.matches(ZOOMED_POPPER_SELECTOR)) {
+                    watchZoomedPopper(node);
+                }
+                for (const el of node.querySelectorAll(ZOOMED_POPPER_SELECTOR)) {
+                    watchZoomedPopper(el);
+                }
+            }
+        }
+    }).observe(document.body, { childList: true, subtree: true });
 }
 
 // --- UI zoom (พื้นที่ทำงานหลัก) ---------------------------------------------
