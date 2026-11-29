@@ -297,20 +297,14 @@
                         <field name="name"/>
                         <templates>
                             <t t-name="card" class="p-1">
-                                <field name="image" widget="image" options="{'size': [0, 140], 'zoom': true, 'zoom_delay': 300}" class="d-block text-center"/>
+                                <field name="image" widget="vpk_photo_viewer" options="{'size': [0, 140]}" class="d-block text-center"/>
                                 <field name="name" class="small text-muted text-center d-block"/>
-                                <a t-if="record.id.raw_value"
-                                   t-attf-href="/web/image/maintenance.request.photo/{{record.id.raw_value}}/image"
-                                   target="_blank"
-                                   class="small d-block text-center">
-                                    <i class="fa fa-search-plus"/> ดูรูปขนาดเต็ม
-                                </a>
                             </t>
                         </templates>
                     </kanban>
                     <form string="รูปภาพสิ่งที่จะซ่อม">
                         <group>
-                            <field name="image" widget="image" options="{'preview_image': 'image', 'size': [0, 360], 'zoom': true}"/>
+                            <field name="image" widget="vpk_photo_viewer" options="{'size': [0, 360]}"/>
                             <field name="name" placeholder="เช่น ด้านหน้าเครื่อง / จุดที่ชำรุด"/>
                         </group>
                     </form>

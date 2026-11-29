@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="vpk_maintenance.PhotoViewerField" t-inherit="web.ImageField" t-inherit-mode="primary">
+        <xpath expr="//img" position="attributes">
+            <attribute name="t-on-click.stop">onImageClick</attribute>
+            <attribute name="class" add="o_vpk_photo_zoomable" separator=" "/>
+            <attribute name="title">แตะเพื่อขยาย / ย่อ</attribute>
+        </xpath>
+    </t>
+</templates>

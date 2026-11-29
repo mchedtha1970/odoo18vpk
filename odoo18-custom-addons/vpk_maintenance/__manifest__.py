@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "VPK Maintenance Sub State",
-    "version": "18.0.1.25.2",
+    "version": "18.0.1.25.3",
     "category": "Manufacturing/Maintenance",
     "summary": "สถานะย่อย เบิกอะไหล่ เปิด PR และแทงจำหน่ายจากคำขอซ่อมบำรุง",
     "author": "VPK",
@@ -42,6 +42,9 @@
             "vpk_maintenance/static/src/scss/maintenance_dashboard.scss",
             "vpk_maintenance/static/src/dashboard/maintenance_dashboard.js",
             "vpk_maintenance/static/src/dashboard/maintenance_dashboard.xml",
+            "vpk_maintenance/static/src/photo_viewer/photo_viewer_field.scss",
+            "vpk_maintenance/static/src/photo_viewer/photo_viewer_field.js",
+            "vpk_maintenance/static/src/photo_viewer/photo_viewer_field.xml",
         ],
     },
     "license": "LGPL-3",
