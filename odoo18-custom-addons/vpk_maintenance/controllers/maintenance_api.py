@@ -257,6 +257,8 @@ class MaintenanceMobileApi(http.Controller):
                 sub_state=payload.get("sub_state") or None,
                 repair_detail=payload.get("repair_detail") if "repair_detail" in payload else None,
                 accept_notice=bool(payload.get("accept_notice")),
+                preliminary=payload.get("preliminary") if "preliminary" in payload else None,
+                work_result=payload.get("work_result") if "work_result" in payload else None,
             )
             return self._json({"ok": True, "request": detail})
 

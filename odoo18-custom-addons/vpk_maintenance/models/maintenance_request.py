@@ -899,9 +899,26 @@ class MaintenanceRequest(models.Model):
         options = dict(field._description_selection(self.env))
         return options.get(value, value)
 
+    def _mobile_edit_options(self):
+        assessments = self.env["maintenance.assessment.result"].sudo().search([], order="sequence, name")
+        return {
+            "assessment_results": [
+                {"id": row.id, "name": row.name or ""} for row in assessments
+            ],
+            "satisfaction_options": [
+                {"key": key, "label": label}
+                for key, label in self._fields["satisfaction"]._description_selection(self.env)
+            ],
+            "service_speed_options": [
+                {"key": key, "label": label}
+                for key, label in self._fields["service_speed"]._description_selection(self.env)
+            ],
+        }
+
     def _mobile_preliminary_payload(self):
         self.ensure_one()
         return {
+            "assessment_result_id": self.assessment_result_id.id or False,
             "assessment": self.assessment_result_id.display_name or "",
             "maintenance_type": self._mobile_selection_label("maintenance_type", self.maintenance_type),
             "initial_check": bool(self.prelim_initial_check),
@@ -982,9 +999,109 @@ class MaintenanceRequest(models.Model):
             "repair_detail": self.repair_detail or "",
             "materials": materials,
             "satisfaction": self._mobile_selection_label("satisfaction", self.satisfaction),
+            "satisfaction_value": self.satisfaction or False,
             "service_speed": self._mobile_selection_label("service_speed", self.service_speed),
+            "service_speed_value": self.service_speed or False,
             "other_feedback": self.other_feedback or "",
+            "dept_head_signed": bool(self.dept_head_signature),
         }
+
+    def _mobile_write_preliminary(self, data):
+        self.ensure_one()
+        if not isinstance(data, dict):
+            raise UserError(_("ข้อมูลตรวจเบื้องต้นไม่ถูกต้อง"))
+        vals = {}
+        if "assessment_result_id" in data:
+            aid = data.get("assessment_result_id")
+            if aid:
+                assessment = self.env["maintenance.assessment.result"].browse(int(aid)).exists()
+                if not assessment:
+                    raise UserError(_("ไม่พบผลการประเมิน"))
+                vals["assessment_result_id"] = assessment.id
+            else:
+                vals["assessment_result_id"] = False
+        bool_map = {
+            "initial_check": "prelim_initial_check",
+            "outsource": "prelim_outsource",
+            "purchase_parts": "prelim_purchase_parts",
+            "dispose": "prelim_dispose",
+        }
+        for api_key, field_name in bool_map.items():
+            if api_key in data:
+                vals[field_name] = bool(data.get(api_key))
+        text_map = {
+            "check_reason": "prelim_check_reason",
+            "outsource_reason": "prelim_outsource_reason",
+            "material_volume": "prelim_material_volume",
+            "material_number": "prelim_material_number",
+            "chief_comment": "chief_comment",
+        }
+        for api_key, field_name in text_map.items():
+            if api_key in data:
+                vals[field_name] = (data.get(api_key) or "").strip() or False
+        if "finish_days" in data:
+            try:
+                vals["prelim_finish_days"] = max(int(data.get("finish_days") or 0), 0)
+            except (TypeError, ValueError) as err:
+                raise UserError(_("จำนวนวันไม่ถูกต้อง")) from err
+        if vals:
+            self.write(vals)
+            if self.sub_state == "waiting_assessment" and vals.get("assessment_result_id"):
+                self.write({"sub_state": "assessed"})
+
+    def _mobile_write_work_result(self, data):
+        self.ensure_one()
+        if not isinstance(data, dict):
+            raise UserError(_("ข้อมูลผลดำเนินการไม่ถูกต้อง"))
+        vals = {}
+        for api_key, field_name in (
+            ("issue_volume", "result_issue_volume"),
+            ("issue_number", "result_issue_number"),
+            ("repair_detail", "repair_detail"),
+            ("other_feedback", "other_feedback"),
+        ):
+            if api_key in data:
+                vals[field_name] = (data.get(api_key) or "").strip() or False
+        if "satisfaction" in data:
+            value = data.get("satisfaction") or False
+            allowed = {key for key, _label in self._fields["satisfaction"]._description_selection(self.env)}
+            vals["satisfaction"] = value if value in allowed else False
+        if "service_speed" in data:
+            value = data.get("service_speed") or False
+            allowed = {key for key, _label in self._fields["service_speed"]._description_selection(self.env)}
+            vals["service_speed"] = value if value in allowed else False
+        signature = self._mobile_normalize_image(data.get("dept_head_signature"))
+        if signature:
+            vals["dept_head_signature"] = signature
+        if vals:
+            self.write(vals)
+        materials_add = data.get("materials_add")
+        if materials_add and isinstance(materials_add, list):
+            Material = self.env["maintenance.request.material.line"].sudo()
+            seq = max(self.used_material_line_ids.mapped("sequence") or [0])
+            for index, item in enumerate(materials_add):
+                if not isinstance(item, dict):
+                    continue
+                name = (item.get("name") or "").strip()
+                if not name:
+                    continue
+                try:
+                    quantity = float(item.get("quantity") or 0)
+                    amount = float(item.get("amount") or 0)
+                except (TypeError, ValueError) as err:
+                    raise UserError(_("จำนวนหรือมูลค่าวัสดุไม่ถูกต้อง")) from err
+                Material.create({
+                    "request_id": self.id,
+                    "name": name,
+                    "quantity": quantity,
+                    "amount": amount,
+                    "sequence": seq + (index + 1) * 10,
+                })
+        if data.get("accept_handover"):
+            if not self.dept_head_signature and not signature:
+                raise UserError(_("กรุณาลงนามหัวหน้าหน่วยงานก่อนรับงานส่งมอบ"))
+            if self.sub_state not in ("repaired",):
+                self.write({"sub_state": "repaired"})
 
     def _mobile_card(self):
         self.ensure_one()
@@ -1076,6 +1193,7 @@ class MaintenanceRequest(models.Model):
             "preliminary": self._mobile_preliminary_payload(),
             "work_result": self._mobile_work_result_payload(),
             "photos": self._mobile_photos_payload(),
+            "edit_options": self._mobile_edit_options(),
             "states": [
                 {"key": key, "label": label}
                 for key, label in self._fields["sub_state"]._description_selection(self.env)
@@ -1098,7 +1216,14 @@ class MaintenanceRequest(models.Model):
         self.write(vals)
         return self.mobile_detail()
 
-    def mobile_update(self, sub_state=None, repair_detail=None, accept_notice=False):
+    def mobile_update(
+        self,
+        sub_state=None,
+        repair_detail=None,
+        accept_notice=False,
+        preliminary=None,
+        work_result=None,
+    ):
         self.ensure_one()
         if accept_notice:
             return self.mobile_accept_notice()
@@ -1114,6 +1239,10 @@ class MaintenanceRequest(models.Model):
             vals["repair_detail"] = repair_detail
         if vals:
             self.write(vals)
+        if preliminary is not None:
+            self._mobile_write_preliminary(preliminary)
+        if work_result is not None:
+            self._mobile_write_work_result(work_result)
         return self.mobile_detail()
 
     def _mobile_asset_payload(self, asset):
