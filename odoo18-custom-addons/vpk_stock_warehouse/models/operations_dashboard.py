@@ -91,14 +91,20 @@ class StockWarehouseOperationsDashboard(models.Model):
             end_utc,
             tz,
         )
+        issue_location_domain = [("location_id", "child_of", stock.id)]
+        Picking = self.env["stock.picking"]
+        if "maintenance_request_id" in Picking._fields:
+            # ใบเบิกอะไหล่ซ่อมบำรุงมักออกจากคลัง PARCL/PARTS ไม่ใช่คลังกลาง WH
+            issue_location_domain = OR([
+                [("location_id", "child_of", stock.id)],
+                [("maintenance_request_id", "!=", False)],
+            ])
         issues = self._ops_collect(
             "issue",
             AND([
                 company_domain,
-                [
-                    ("picking_type_code", "=", "outgoing"),
-                    ("location_id", "child_of", stock.id),
-                ],
+                [("picking_type_code", "=", "outgoing")],
+                issue_location_domain,
                 scope,
             ]),
             warehouse,
@@ -243,6 +249,23 @@ class StockWarehouseOperationsDashboard(models.Model):
             "buckets": self._ops_done_buckets(pickings, tz),
         }
 
+    def _ops_issue_list_domain(self, warehouse, stock):
+        domain = [
+            ("picking_type_code", "=", "outgoing"),
+            ("state", "!=", "cancel"),
+        ]
+        if "maintenance_request_id" in self.env["stock.picking"]._fields:
+            domain = AND([
+                domain,
+                OR([
+                    [("location_id", "child_of", stock.id)],
+                    [("maintenance_request_id", "!=", False)],
+                ]),
+            ])
+        else:
+            domain.append(("location_id", "child_of", stock.id))
+        return domain
+
     def _ops_stream_spec(self, stream):
         if stream == "receipt":
             return {
@@ -290,7 +313,7 @@ class StockWarehouseOperationsDashboard(models.Model):
             }
         return {
             "title": "3. การเบิกใช้ภายใน",
-            "subtitle": "จ่ายออกจากคลังนี้ ให้หน่วยงานหรือตัดใช้",
+            "subtitle": "จ่ายออกจากคลังนี้ รวมใบเบิกอะไหล่ซ่อมบำรุง",
             "time_header": "รอนานแล้ว",
             "meta_header": "หน่วยงาน",
             "done_key": "done",
@@ -302,11 +325,7 @@ class StockWarehouseOperationsDashboard(models.Model):
                 {"key": "ready", "label": "พร้อมรับ", "tone": "green"},
                 {"key": "done", "label": "จ่ายแล้ว", "tone": "outline"},
             ],
-            "list_domain": lambda warehouse, stock: [
-                ("picking_type_code", "=", "outgoing"),
-                ("location_id", "child_of", stock.id),
-                ("state", "!=", "cancel"),
-            ],
+            "list_domain": lambda warehouse, stock: self._ops_issue_list_domain(warehouse, stock),
         }
 
     def _ops_classify(self, stream, picking, stock, has_qc, day_end_utc):
@@ -358,6 +377,10 @@ class StockWarehouseOperationsDashboard(models.Model):
                 self._ops_point_label(picking.location_id),
                 self._ops_point_label(picking.location_dest_id),
             )
+        if "maintenance_request_id" in picking._fields and picking.maintenance_request_id:
+            req = picking.maintenance_request_id
+            subject = req.subject or req.name or ""
+            return "ซ่อมบำรุง · %s" % subject if subject else "ซ่อมบำรุง"
         partner = picking.partner_id.name
         if partner:
             return partner
