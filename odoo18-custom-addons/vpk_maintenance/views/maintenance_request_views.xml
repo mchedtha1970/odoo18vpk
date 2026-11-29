@@ -266,7 +266,10 @@
             <xpath expr="//page[@name='repair_notice']" position="inside">
                 <group name="notice_layout">
                     <group string="การส่งซ่อม" name="notice_body"/>
-                    <group name="notice_receipt"/>
+                    <group name="notice_right" col="1">
+                        <group string="บันทึกรับแจ้งซ่อม โดยทีมช่าง" name="notice_receipt"/>
+                        <group string="รูปภาพสิ่งที่จะซ่อม" name="notice_photos"/>
+                    </group>
                 </group>
             </xpath>
             <xpath expr="//group[@name='notice_body']" position="inside">
@@ -289,7 +292,8 @@
                 <field name="name" string="เลขที่รับซ่อม" readonly="1"/>
                 <field name="receipt_date"/>
                 <field name="receipt_time" widget="float_time"/>
-                <separator string="รูปภาพสิ่งที่จะซ่อม" colspan="2"/>
+            </xpath>
+            <xpath expr="//group[@name='notice_photos']" position="inside">
                 <field name="photo_ids" mode="kanban" colspan="2" nolabel="1">
                     <kanban>
                         <field name="id"/>
