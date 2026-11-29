@@ -918,6 +918,19 @@ class MaintenanceRequest(models.Model):
             "chief_comment": self.chief_comment or "",
         }
 
+    def _mobile_notice_photos(self):
+        self.ensure_one()
+        photos = []
+        for line in self.photo_ids.sudo():
+            if not line.image:
+                continue
+            photos.append({
+                "id": line.id,
+                "name": line.name or "",
+                "image": line.image,
+            })
+        return photos
+
     def _mobile_work_result_payload(self):
         self.ensure_one()
         materials = []
@@ -1027,6 +1040,7 @@ class MaintenanceRequest(models.Model):
             "parts": parts,
             "preliminary": self._mobile_preliminary_payload(),
             "work_result": self._mobile_work_result_payload(),
+            "photos": self._mobile_notice_photos(),
             "states": [
                 {"key": key, "label": label}
                 for key, label in self._fields["sub_state"]._description_selection(self.env)
