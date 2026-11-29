@@ -10,4 +10,5 @@
         </record>
     </data>
     <function model="maintenance.request" name="_backfill_receipt_numbers"/>
+    <function model="maintenance.request" name="_vpk_description_html_to_text"/>
 </odoo>

@@ -55,10 +55,6 @@
             </xpath>
             <xpath expr="//div[hasclass('oe_title')]/h1" position="after">
                 <div class="text-muted small" invisible="id">ออกเลขที่รับซ่อมอัตโนมัติเมื่อบันทึก</div>
-                <label for="subject" class="mt-2"/>
-                <h3>
-                    <field name="subject" required="1" placeholder="เช่น เครื่องเปิดไม่ติด"/>
-                </h3>
             </xpath>
             <xpath expr="//div[hasclass('oe_title')]" position="before">
                 <div class="oe_button_box" name="button_box">
@@ -265,6 +261,7 @@
             </xpath>
             <xpath expr="//field[@name='description']" position="attributes">
                 <attribute name="string">รายละเอียด/อาการชำรุด</attribute>
+                <attribute name="placeholder">อธิบายอาการชำรุด เช่น เปิดแล้วไม่มีไฟเข้า มีเสียงดังผิดปกติ</attribute>
             </xpath>
             <xpath expr="//page[@name='repair_notice']" position="inside">
                 <group name="notice_layout">
@@ -279,13 +276,32 @@
                 <xpath expr="//field[@name='department_id']" position="move"/>
                 <field name="requester_phone" placeholder="เบอร์โทร"/>
                 <div colspan="2">มีความประสงค์ให้ช่างซ่อมวัสดุ ครุภัณฑ์ ดังนี้</div>
-                <xpath expr="//field[@name='equipment_id']" position="move"/>
-                <xpath expr="//group[@name='repair_notice_fields']//field[@name='category_id']" position="move"/>
-                <field name="request_qty"/>
+                <field name="subject" required="1" placeholder="เช่น เครื่องเปิดไม่ติด"/>
                 <xpath expr="//field[@name='description']" position="move"/>
+                <field name="photo_ids" mode="kanban" colspan="2">
+                    <kanban>
+                        <field name="image"/>
+                        <field name="name"/>
+                        <templates>
+                            <t t-name="card" class="p-1">
+                                <field name="image" widget="image" options="{'size': [0, 140]}" class="d-block text-center"/>
+                                <field name="name" class="small text-muted text-center d-block"/>
+                            </t>
+                        </templates>
+                    </kanban>
+                    <form string="รูปภาพสิ่งที่จะซ่อม">
+                        <group>
+                            <field name="image" widget="image" options="{'preview_image': 'image', 'size': [0, 360]}"/>
+                            <field name="name" placeholder="เช่น ด้านหน้าเครื่อง / จุดที่ชำรุด"/>
+                        </group>
+                    </form>
+                </field>
+                <xpath expr="//field[@name='equipment_id']" position="move"/>
+                <field name="request_qty"/>
+                <field name="machine_number"/>
+                <xpath expr="//group[@name='repair_notice_fields']//field[@name='category_id']" position="move"/>
                 <xpath expr="//group[@name='repair_notice_fields']//field[@name='asset_id']" position="move"/>
                 <xpath expr="//group[@name='repair_notice_fields']//field[@name='asset_state']" position="move"/>
-                <field name="machine_number"/>
             </xpath>
             <xpath expr="//group[@name='notice_receipt']" position="inside">
                 <field name="name" string="เลขที่รับซ่อม" readonly="1"/>
@@ -307,7 +323,7 @@
             <xpath expr="//page[@name='repair_notice']/group[@name='repair_notice_fields']" position="attributes">
                 <attribute name="invisible">1</attribute>
             </xpath>
-            <xpath expr="//field[@name='description']" position="after">
+            <xpath expr="//group[@name='notice_body']" position="inside">
                 <field name="signature" widget="signature" options="{'size': [180, 60]}"/>
                 <widget
                     name="signature"

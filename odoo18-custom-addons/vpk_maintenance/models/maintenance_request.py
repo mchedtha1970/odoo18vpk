@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 import re
+from html import unescape as html_unescape
 from pathlib import Path
 from urllib.parse import unquote
 
-from markupsafe import Markup, escape
+from markupsafe import Markup
 
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
@@ -61,6 +62,13 @@ class MaintenanceRequest(models.Model):
         default=lambda self: NEW_REQUEST_NAME,
     )
     subject = fields.Char(string="เรื่องที่แจ้งซ่อม", tracking=True, index=True)
+    description = fields.Text(string="รายละเอียด/อาการชำรุด")
+    photo_ids = fields.One2many(
+        comodel_name="maintenance.request.photo",
+        inverse_name="request_id",
+        string="รูปภาพสิ่งที่จะซ่อม",
+        copy=True,
+    )
     requester_phone = fields.Char(string="โทร")
     request_qty = fields.Integer(string="จำนวน", default=1)
     machine_number = fields.Char(string="หมายเลขเครื่อง", copy=False)
@@ -337,6 +345,21 @@ class MaintenanceRequest(models.Model):
             lambda request: request.name != request.receipt_number
         )
         unsynced._assign_receipt_values()
+
+    @api.model
+    def _vpk_description_html_to_text(self):
+        self.env.cr.execute(
+            "SELECT id, description FROM maintenance_request WHERE description ~ '<[a-zA-Z/][^>]*>'"
+        )
+        for request_id, html in self.env.cr.fetchall():
+            text = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>", "\n", html)
+            text = html_unescape(re.sub(r"<[^>]+>", "", text))
+            text = "\n".join(line.strip() for line in text.splitlines())
+            text = re.sub(r"\n{3,}", "\n\n", text).strip() or None
+            self.env.cr.execute(
+                "UPDATE maintenance_request SET description = %s WHERE id = %s", (text, request_id)
+            )
+        self.invalidate_model(["description"])
 
     def _vpk_title(self):
         self.ensure_one()
@@ -665,8 +688,7 @@ class MaintenanceRequest(models.Model):
                 _("Equipment: %s", self.equipment_id.display_name)
             )
         if self.description:
-            # description on maintenance.request is Html
-            description_parts.append(str(self.description))
+            description_parts.append(self.description)
 
         product = self._get_outsource_pr_product()
         line_vals = {
@@ -1033,7 +1055,7 @@ class MaintenanceRequest(models.Model):
         user = self.env.user
         vals = {
             "subject": name,
-            "description": "<p>%s</p>" % escape(symptom) if symptom else False,
+            "description": symptom or False,
             "requester_phone": (payload.get("phone") or "").strip(),
             "request_qty": qty,
             "owner_user_id": user.id,
