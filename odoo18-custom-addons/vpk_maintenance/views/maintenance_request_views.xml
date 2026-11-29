@@ -278,7 +278,19 @@
                 <div colspan="2">มีความประสงค์ให้ช่างซ่อมวัสดุ ครุภัณฑ์ ดังนี้</div>
                 <field name="subject" required="1" placeholder="เช่น เครื่องเปิดไม่ติด"/>
                 <xpath expr="//field[@name='description']" position="move"/>
-                <field name="photo_ids" mode="kanban" colspan="2">
+                <xpath expr="//field[@name='equipment_id']" position="move"/>
+                <field name="request_qty"/>
+                <field name="machine_number"/>
+                <xpath expr="//group[@name='repair_notice_fields']//field[@name='category_id']" position="move"/>
+                <xpath expr="//group[@name='repair_notice_fields']//field[@name='asset_id']" position="move"/>
+                <xpath expr="//group[@name='repair_notice_fields']//field[@name='asset_state']" position="move"/>
+            </xpath>
+            <xpath expr="//group[@name='notice_receipt']" position="inside">
+                <field name="name" string="เลขที่รับซ่อม" readonly="1"/>
+                <field name="receipt_date"/>
+                <field name="receipt_time" widget="float_time"/>
+                <separator string="รูปภาพสิ่งที่จะซ่อม" colspan="2"/>
+                <field name="photo_ids" mode="kanban" colspan="2" nolabel="1">
                     <kanban>
                         <field name="image"/>
                         <field name="name"/>
@@ -296,17 +308,6 @@
                         </group>
                     </form>
                 </field>
-                <xpath expr="//field[@name='equipment_id']" position="move"/>
-                <field name="request_qty"/>
-                <field name="machine_number"/>
-                <xpath expr="//group[@name='repair_notice_fields']//field[@name='category_id']" position="move"/>
-                <xpath expr="//group[@name='repair_notice_fields']//field[@name='asset_id']" position="move"/>
-                <xpath expr="//group[@name='repair_notice_fields']//field[@name='asset_state']" position="move"/>
-            </xpath>
-            <xpath expr="//group[@name='notice_receipt']" position="inside">
-                <field name="name" string="เลขที่รับซ่อม" readonly="1"/>
-                <field name="receipt_date"/>
-                <field name="receipt_time" widget="float_time"/>
             </xpath>
             <xpath expr="//field[@name='request_date']" position="attributes">
                 <attribute name="string">วันที่</attribute>
