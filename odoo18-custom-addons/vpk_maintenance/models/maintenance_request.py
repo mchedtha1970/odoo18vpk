@@ -1035,6 +1035,15 @@ class MaintenanceRequest(models.Model):
             text = unquote(text.split("/ai/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip("/"))
         return text.strip()
 
+    @api.model
+    def _mobile_normalize_image(self, raw):
+        if not raw or not isinstance(raw, str):
+            return False
+        text = raw.strip()
+        if text.startswith("data:") and "," in text:
+            text = text.split(",", 1)[1]
+        return text.strip() or False
+
     def _mobile_asset_company_domain(self):
         return [("company_id", "in", [self.env.company.id, False])]
 
@@ -1160,11 +1169,31 @@ class MaintenanceRequest(models.Model):
         if employee and "employee_id" in self._fields:
             vals["employee_id"] = employee.id
         self._mobile_link_asset(vals, payload.get("asset_id"))
+        signature = self._mobile_normalize_image(payload.get("signature"))
+        if signature:
+            vals["signature"] = signature
         # owner_user_id is computed and stays empty unless the equipment is
         # assigned to this employee, so the standard "own requests" rule blocks
         # a normal user at create time. Create as superuser, then follow the
         # requester so they can read the request they just opened.
         record = self.sudo().create(vals)
+        photos = payload.get("photos") or []
+        if photos and not isinstance(photos, list):
+            raise UserError(_("รูปภาพไม่ถูกต้อง"))
+        if photos:
+            Photo = self.env["maintenance.request.photo"].sudo()
+            for index, item in enumerate(photos):
+                if not isinstance(item, dict):
+                    continue
+                image = self._mobile_normalize_image(item.get("image"))
+                if not image:
+                    continue
+                Photo.create({
+                    "request_id": record.id,
+                    "image": image,
+                    "name": (item.get("name") or "").strip() or False,
+                    "sequence": (index + 1) * 10,
+                })
         partner = user.partner_id
         if partner and partner not in record.message_partner_ids:
             record.sudo().message_subscribe(partner_ids=[partner.id])
