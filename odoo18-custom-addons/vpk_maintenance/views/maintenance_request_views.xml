@@ -313,7 +313,8 @@
                     <form string="รูปภาพสิ่งที่จะซ่อม">
                         <group>
                             <field name="image" widget="vpk_photo_viewer" options="{'size': [0, 360]}"/>
-                            <field name="name" placeholder="เช่น ด้านหน้าเครื่อง / จุดที่ชำรุด"/>
+                            <field name="phase" widget="radio"/>
+                            <field name="name" placeholder="เช่น ด้านหน้าเครื่อง / จุดที่ชำรุด / หลังซ่อมเปรียบเทียบ"/>
                         </group>
                     </form>
                 </field>

@@ -220,6 +220,26 @@ class MaintenanceMobileApi(http.Controller):
         return self._handle(_run)
 
     @http.route(
+        BASE + "/requests/<int:request_id>/photos",
+        type="http",
+        auth="none",
+        methods=["POST"],
+        csrf=False,
+        cors=CORS,
+    )
+    def request_add_photos(self, request_id, **kwargs):
+        def _run():
+            record = request.env["maintenance.request"].browse(request_id).exists()
+            if not record:
+                raise UserError("ไม่พบใบงาน")
+            payload = self._body()
+            photos = payload.get("photos") if isinstance(payload, dict) else None
+            detail = record.mobile_add_photos(photos)
+            return self._json({"ok": True, "request": detail})
+
+        return self._handle(_run)
+
+    @http.route(
         BASE + "/requests/<int:request_id>",
         type="http",
         auth="none",

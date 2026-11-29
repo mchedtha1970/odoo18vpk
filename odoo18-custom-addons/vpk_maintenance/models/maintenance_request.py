@@ -918,8 +918,10 @@ class MaintenanceRequest(models.Model):
             "chief_comment": self.chief_comment or "",
         }
 
-    def _mobile_notice_photos(self):
+    def _mobile_photos_payload(self):
         self.ensure_one()
+        Photo = self.env["maintenance.request.photo"]
+        phase_labels = dict(Photo._fields["phase"]._description_selection(self.env))
         photos = []
         for line in self.photo_ids.sudo():
             if not line.image:
@@ -928,8 +930,41 @@ class MaintenanceRequest(models.Model):
                 "id": line.id,
                 "name": line.name or "",
                 "image": line.image,
+                "phase": line.phase or "notice",
+                "phase_label": phase_labels.get(line.phase, line.phase or ""),
             })
         return photos
+
+    def mobile_add_photos(self, photos):
+        self.ensure_one()
+        if self.archive:
+            raise UserError(_("ไม่สามารถเพิ่มรูปในคำขอที่ถูกยกเลิกได้"))
+        if not photos or not isinstance(photos, list):
+            raise UserError(_("ไม่มีรูปภาพ"))
+        Photo = self.env["maintenance.request.photo"].sudo()
+        allowed_phases = {"notice", "repair_done"}
+        seq_base = max(self.photo_ids.mapped("sequence") or [0])
+        created = 0
+        for index, item in enumerate(photos):
+            if not isinstance(item, dict):
+                continue
+            image = self._mobile_normalize_image(item.get("image"))
+            if not image:
+                continue
+            phase = (item.get("phase") or "notice").strip()
+            if phase not in allowed_phases:
+                phase = "notice"
+            Photo.create({
+                "request_id": self.id,
+                "image": image,
+                "name": (item.get("name") or "").strip() or False,
+                "phase": phase,
+                "sequence": seq_base + (index + 1) * 10,
+            })
+            created += 1
+        if not created:
+            raise UserError(_("ไม่สามารถบันทึกรูปได้"))
+        return self.mobile_detail()
 
     def _mobile_work_result_payload(self):
         self.ensure_one()
@@ -1040,7 +1075,7 @@ class MaintenanceRequest(models.Model):
             "parts": parts,
             "preliminary": self._mobile_preliminary_payload(),
             "work_result": self._mobile_work_result_payload(),
-            "photos": self._mobile_notice_photos(),
+            "photos": self._mobile_photos_payload(),
             "states": [
                 {"key": key, "label": label}
                 for key, label in self._fields["sub_state"]._description_selection(self.env)
@@ -1259,10 +1294,14 @@ class MaintenanceRequest(models.Model):
                 image = self._mobile_normalize_image(item.get("image"))
                 if not image:
                     continue
+                phase = (item.get("phase") or "notice").strip()
+                if phase not in {"notice", "repair_done"}:
+                    phase = "notice"
                 Photo.create({
                     "request_id": record.id,
                     "image": image,
                     "name": (item.get("name") or "").strip() or False,
+                    "phase": phase,
                     "sequence": (index + 1) * 10,
                 })
         partner = user.partner_id

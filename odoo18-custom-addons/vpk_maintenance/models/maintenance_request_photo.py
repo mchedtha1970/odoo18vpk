@@ -17,3 +17,13 @@ class MaintenanceRequestPhoto(models.Model):
     sequence = fields.Integer(default=10)
     image = fields.Image(string="รูปภาพ", required=True, max_width=1920, max_height=1920)
     name = fields.Char(string="คำอธิบายรูป")
+    phase = fields.Selection(
+        selection=[
+            ("notice", "ตอนแจ้งซ่อม"),
+            ("repair_done", "หลังซ่อมเสร็จ"),
+        ],
+        string="ช่วงรูป",
+        default="notice",
+        required=True,
+        index=True,
+    )
