@@ -97,6 +97,7 @@
                                         <tr><td>เลขที่รับซ่อม <t t-esc="o.receipt_number or ''"/></td></tr>
                                         <tr><td>วันที่ <t t-esc="o._report_short_date(o.receipt_date)"/></td></tr>
                                         <tr><td>เวลา <t t-esc="o._report_clock(o.receipt_time)"/> น.</td></tr>
+                                        <tr><td>ผู้รับแจ้ง <t t-esc="o.receiver_id.name or ''"/></td></tr>
                                     </table>
                                 </td>
                             </tr>

@@ -292,6 +292,7 @@
                 <field name="name" string="เลขที่รับซ่อม" readonly="1"/>
                 <field name="receipt_date"/>
                 <field name="receipt_time" widget="float_time"/>
+                <field name="receiver_id" options="{'no_create': True}" placeholder="เจ้าหน้าที่ทีมช่างที่รับแจ้ง"/>
             </xpath>
             <xpath expr="//group[@name='notice_photos']" position="inside">
                 <field name="photo_ids" mode="kanban" colspan="2" nolabel="1">

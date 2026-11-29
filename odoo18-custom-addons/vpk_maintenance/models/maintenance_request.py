@@ -89,6 +89,13 @@ class MaintenanceRequest(models.Model):
         copy=False,
         default=lambda self: self._default_receipt_time(),
     )
+    receiver_id = fields.Many2one(
+        comodel_name="res.users",
+        string="ผู้รับแจ้ง",
+        copy=False,
+        tracking=True,
+        index=True,
+    )
     signature = fields.Image(
         string="ลายเซ็น",
         copy=False,
