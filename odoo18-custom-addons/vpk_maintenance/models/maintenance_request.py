@@ -890,6 +890,54 @@ class MaintenanceRequest(models.Model):
         labels = dict(self._fields["sub_state"]._description_selection(self.env))
         return labels.get(self.sub_state, self.sub_state or "")
 
+    def _mobile_selection_label(self, field_name, value):
+        if value is False or value is None:
+            return ""
+        field = self._fields.get(field_name)
+        if not field or not getattr(field, "selection", None):
+            return str(value)
+        options = dict(field._description_selection(self.env))
+        return options.get(value, value)
+
+    def _mobile_preliminary_payload(self):
+        self.ensure_one()
+        return {
+            "assessment": self.assessment_result_id.display_name or "",
+            "maintenance_type": self._mobile_selection_label("maintenance_type", self.maintenance_type),
+            "initial_check": bool(self.prelim_initial_check),
+            "check_reason": self.prelim_check_reason or "",
+            "outsource": bool(self.prelim_outsource),
+            "outsource_reason": self.prelim_outsource_reason or "",
+            "purchase_parts": bool(self.prelim_purchase_parts),
+            "material_volume": self.prelim_material_volume or "",
+            "material_number": self.prelim_material_number or "",
+            "finish_days": self.prelim_finish_days or 0,
+            "dispose": bool(self.prelim_dispose),
+            "parts_total": self.parts_total_value or 0,
+            "assignee": self.user_id.name or "",
+            "chief_comment": self.chief_comment or "",
+        }
+
+    def _mobile_work_result_payload(self):
+        self.ensure_one()
+        materials = []
+        for line in self.used_material_line_ids:
+            materials.append({
+                "id": line.id,
+                "name": line.name or "",
+                "quantity": line.quantity,
+                "amount": line.amount,
+            })
+        return {
+            "issue_volume": self.result_issue_volume or "",
+            "issue_number": self.result_issue_number or "",
+            "repair_detail": self.repair_detail or "",
+            "materials": materials,
+            "satisfaction": self._mobile_selection_label("satisfaction", self.satisfaction),
+            "service_speed": self._mobile_selection_label("service_speed", self.service_speed),
+            "other_feedback": self.other_feedback or "",
+        }
+
     def _mobile_card(self):
         self.ensure_one()
         return {
@@ -952,15 +1000,22 @@ class MaintenanceRequest(models.Model):
     def mobile_detail(self):
         self.ensure_one()
         card = self._mobile_card()
+        move_states = dict(self.env["stock.move"]._fields["state"]._description_selection(self.env))
         parts = []
         for move in self.parts_move_ids:
             if move.state == "cancel":
                 continue
+            picking = move.picking_id.sudo()
             parts.append({
                 "id": move.id,
                 "name": move.sudo().product_id.display_name or "",
-                "qty": move.product_uom_qty,
+                "qty": move.parts_qty,
+                "qty_demand": move.product_uom_qty,
+                "unit_cost": move.parts_unit_cost,
+                "value": move.parts_value,
                 "state": move.state,
+                "state_label": move_states.get(move.state, move.state),
+                "picking": picking.name or "",
             })
         card.update({
             "symptom": self._mobile_plain(self.description),
@@ -970,6 +1025,8 @@ class MaintenanceRequest(models.Model):
             "qty": self.request_qty or 0,
             "parts_total": self.parts_total_value or 0,
             "parts": parts,
+            "preliminary": self._mobile_preliminary_payload(),
+            "work_result": self._mobile_work_result_payload(),
             "states": [
                 {"key": key, "label": label}
                 for key, label in self._fields["sub_state"]._description_selection(self.env)
