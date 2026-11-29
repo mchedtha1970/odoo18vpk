@@ -19,7 +19,7 @@
                 <attribute name="invisible">not can_send_to_egp or is_unlimited_contract</attribute>
             </button>
             <field name="egp_flow_stage" position="attributes">
-                <attribute name="invisible">not is_egp_procurement_flow or is_unlimited_contract</attribute>
+                <attribute name="invisible">1</attribute>
             </field>
             <xpath expr="//div[@name='button_box']" position="inside">
                 <button

@@ -10,12 +10,7 @@
                 <field name="can_create_egp_rfq" invisible="1"/>
                 <field name="can_send_to_egp" invisible="1"/>
                 <field name="egp_requisition_id" invisible="1"/>
-                <field
-                    name="egp_flow_stage"
-                    widget="statusbar"
-                    invisible="not is_egp_procurement_flow"
-                    statusbar_visible="pr_submit,pr_approved,draft,confirmed,egp_docs,rfq,compare,awarded,done"
-                />
+                <field name="egp_flow_stage" invisible="1"/>
             </xpath>
             <xpath expr="//sheet" position="before">
                 <field name="egp_flow_html" invisible="1"/>
