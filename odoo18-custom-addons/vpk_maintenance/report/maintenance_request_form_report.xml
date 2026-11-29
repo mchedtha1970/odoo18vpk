@@ -226,18 +226,6 @@
                             <tr>
                                 <td class="sec">ผลการ<br/>ดำเนินงาน</td>
                                 <td>
-                                    <div>
-                                        ช่างผู้ปฏิบัติงานได้เบิกวัสดุช่าง ตามใบเบิกเล่มที่
-                                        <t t-esc="o.result_issue_volume or '............'"/>
-                                        เลขที่ <t t-esc="o.result_issue_number or '............'"/>
-                                    </div>
-                                    <div>
-                                        (ลงชื่อ)
-                                        <img t-if="o.issuer_signature" t-att-src="image_data_uri(o.issuer_signature)" class="sign"/>
-                                        <t t-else="">................................</t>
-                                        ผู้จ่ายวัสดุช่าง
-                                        <t t-esc="o._report_date_line(o.issuer_signed_on)"/>
-                                    </div>
                                     <div>และได้ดำเนินการซ่อม / จัดทำ พัสดุดังกล่าวเสร็จเรียบร้อยแล้ว</div>
                                     <div t-if="o.repair_detail">รายละเอียดการซ่อม / ข้อเสนอแนะ <t t-esc="o.repair_detail"/></div>
                                     <div>
@@ -252,18 +240,7 @@
                             <tr>
                                 <td class="sec">หน่วยงาน<br/>รับงาน</td>
                                 <td>
-                                    <div>หน่วยงานได้รับพัสดุที่แจ้งซ่อม ถูกต้อง ครบถ้วนแล้ว โดยมีวัสดุที่ใช้ในการดำเนินการดังนี้</div>
-                                    <t t-set="materials" t-value="o._report_rows(o.used_material_line_ids, 4)"/>
-                                    <table class="mats">
-                                        <t t-foreach="materials" t-as="line">
-                                            <tr>
-                                                <td class="no"><t t-esc="line_index + 1"/>.</td>
-                                                <td><t t-esc="line.name or '..............................................'"/></td>
-                                                <td class="qty">จำนวน <t t-esc="line.quantity or '............'"/></td>
-                                                <td class="amt">เป็นเงิน <t t-esc="o._report_money(line.amount) or '............'"/> บาท</td>
-                                            </tr>
-                                        </t>
-                                    </table>
+                                    <div>หน่วยงานได้รับพัสดุที่แจ้งซ่อม ถูกต้อง ครบถ้วนแล้ว</div>
                                     <div>
                                         มีความพึงพอใจ
                                         <span class="box"><t t-if="o.satisfaction == 'high'">✓</t></span>มาก
