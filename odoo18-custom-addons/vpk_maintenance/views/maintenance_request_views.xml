@@ -46,6 +46,15 @@
                     invisible="archive or assessment_result_code != 'not_worth_dispose' or not asset_id"
                 />
             </xpath>
+            <xpath expr="//div[hasclass('oe_title')]/label[@for='name']" position="before">
+                <div class="text-muted mb-1">
+                    <span class="me-1">เลขที่รับซ่อม</span>
+                    <span class="fw-bold fs-5 text-body" invisible="not receipt_number">
+                        <field name="receipt_number" readonly="1" nolabel="1"/>
+                    </span>
+                    <span class="badge text-bg-light" invisible="receipt_number">ใหม่ (ออกเลขเมื่อบันทึก)</span>
+                </div>
+            </xpath>
             <xpath expr="//div[hasclass('oe_title')]" position="before">
                 <div class="oe_button_box" name="button_box">
                     <button
@@ -349,6 +358,9 @@
         <field name="model">maintenance.request</field>
         <field name="inherit_id" ref="maintenance.hr_equipment_request_view_tree"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="before">
+                <field name="receipt_number" optional="show"/>
+            </xpath>
             <xpath expr="//field[@name='stage_id']" position="after">
                 <field name="sub_state" optional="show"/>
                 <field name="assessment_result_id" optional="show"/>
@@ -362,6 +374,9 @@
         <field name="model">maintenance.request</field>
         <field name="inherit_id" ref="maintenance.hr_equipment_request_view_kanban"/>
         <field name="arch" type="xml">
+            <xpath expr="//templates//field[@name='name']" position="before">
+                <field name="receipt_number" class="text-muted small d-block"/>
+            </xpath>
             <xpath expr="//templates//field[@name='name']" position="after">
                 <field name="sub_state" class="text-muted"/>
             </xpath>
@@ -373,6 +388,9 @@
         <field name="model">maintenance.request</field>
         <field name="inherit_id" ref="maintenance.hr_equipment_request_view_search"/>
         <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="before">
+                <field name="receipt_number"/>
+            </xpath>
             <xpath expr="//field[@name='stage_id']" position="after">
                 <field name="sub_state"/>
                 <field name="assessment_result_id"/>
