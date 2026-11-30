@@ -1,0 +1,3 @@
+# Local output from ./docker/pack-for-infra.sh and backup copies — do not commit.
+*
+!.gitignore
