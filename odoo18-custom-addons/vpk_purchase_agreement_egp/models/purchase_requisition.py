@@ -113,6 +113,9 @@ class PurchaseRequisition(models.Model):
         copy=True,
         default="total",
     )
+    egp_consideration_editable = fields.Boolean(
+        compute="_compute_egp_consideration_editable",
+    )
     purchase_request_id = fields.Many2one(
         comodel_name="purchase.request",
         string="การอ้างอิง",
@@ -209,6 +212,15 @@ class PurchaseRequisition(models.Model):
     def _compute_is_egp_procurement(self):
         for record in self:
             record.is_egp_procurement = record.requisition_type == "egp_procurement"
+
+    @api.depends("requisition_type", "state", "egp_bid_ids.is_winner")
+    def _compute_egp_consideration_editable(self):
+        for record in self:
+            record.egp_consideration_editable = (
+                record.requisition_type == "egp_procurement"
+                and record.state in ("draft", "confirmed")
+                and not record.egp_bid_ids.filtered("is_winner")
+            )
 
     def _egp_project_budget_amount(self):
         self.ensure_one()
@@ -457,7 +469,40 @@ class PurchaseRequisition(models.Model):
             requisition.name = self.env["ir.sequence"].with_company(requisition.company_id).next_by_code(code)
         if any(key in vals for key in ("egp_bid_ids", "egp_bid_line_ids")):
             self._summarize_offered_totals()
+        if vals.get("egp_consideration_type") in ("line", "unit"):
+            self._vpk_fill_missing_egp_bid_lines()
+            self._summarize_offered_totals()
         return res
+
+    def _vpk_fill_missing_egp_bid_lines(self):
+        """เมื่อเปลี่ยนเป็นพิจารณาต่อรายการ/หน่วย ให้มีแถวสินค้าครบทุกผู้เสนอราคา."""
+        BidLine = self.env["purchase.requisition.egp.bid.line"]
+        for req in self.filtered(
+            lambda record: record.requisition_type == "egp_procurement"
+            and record.egp_consideration_type in ("line", "unit")
+        ):
+            for bid in req.egp_bid_ids:
+                existing = set(bid.line_ids.mapped("requisition_line_id").ids)
+                line_vals = []
+                for req_line in req.line_ids:
+                    if req_line.id in existing:
+                        continue
+                    line_vals.append(
+                        {
+                            "bid_id": bid.id,
+                            "requisition_id": req.id,
+                            "partner_id": bid.partner_id.id,
+                            "requisition_line_id": req_line.id,
+                            "product_id": req_line.product_id.id,
+                            "name": req_line.product_description_variants
+                            or req_line.product_id.display_name,
+                            "product_qty": req_line.product_qty,
+                            "product_uom_id": req_line.product_uom_id.id,
+                            "price_unit": 0.0,
+                        }
+                    )
+                if line_vals:
+                    BidLine.create(line_vals)
 
     def action_confirm(self):
         egp_requisitions = self.filtered(lambda record: record.requisition_type == "egp_procurement")

@@ -174,12 +174,13 @@
                             />
                         </group>
                         <group name="egp_consideration" string="การพิจารณา">
+                            <field name="egp_consideration_editable" invisible="1"/>
                             <field
                                 name="egp_consideration_type"
                                 string="การพิจารณา"
                                 widget="radio"
                                 options="{'horizontal': true}"
-                                readonly="state != 'draft'"
+                                readonly="not egp_consideration_editable"
                             />
                         </group>
                     </group>
