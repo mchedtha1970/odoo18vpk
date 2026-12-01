@@ -26,35 +26,8 @@ class PurchaseRequisitionCreateRfq(models.TransientModel):
     def action_create_rfq(self):
         self.ensure_one()
         requisition = self.requisition_id
-        if requisition.requisition_type == "egp_procurement":
-            if requisition.state not in ("confirmed", "done"):
-                raise UserError(
-                    _("Please confirm the e-GP process before creating RFQs.")
-                )
-            winner = requisition.egp_bid_ids.filtered("is_winner")[:1]
-            if not winner:
-                raise UserError(
-                    _(
-                        "ยังไม่สามารถสร้าง RFQ/PO ได้ กรุณารับข้อเสนอ "
-                        "เปรียบเทียบราคา และเลือกผู้ชนะในกระบวนการ eGP ก่อน"
-                    )
-                )
-            if not requisition.egp_award_approved:
-                raise UserError(
-                    _(
-                        "กรุณาแนบและลงนามรายงานผลการพิจารณา "
-                        "และมีประกาศผู้ชนะในแท็บเอกสาร e-GP ก่อนสร้าง PO"
-                    )
-                )
-            if self.partner_id != winner.partner_id:
-                raise UserError(
-                    _(
-                        "RFQ/PO สร้างได้เฉพาะผู้ชนะที่เลือกไว้: %(vendor)s"
-                    )
-                    % {"vendor": winner.partner_id.display_name}
-                )
-        elif requisition.state != "confirmed":
-            raise UserError(_("Please confirm the purchase agreement before creating RFQs."))
+        if not self.partner_id:
+            raise UserError(_("กรุณาเลือกผู้ขายก่อนสร้าง PO"))
         existing = requisition.purchase_ids.filtered(
             lambda po: po.partner_id == self.partner_id
             and po.state in ("draft", "sent", "to approve", "purchase", "done")

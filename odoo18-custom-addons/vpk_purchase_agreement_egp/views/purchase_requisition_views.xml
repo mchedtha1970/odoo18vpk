@@ -69,9 +69,9 @@
                 <button
                     name="action_open_create_rfq_wizard"
                     type="object"
-                    string="Create RFQ"
+                    string="สร้าง PO"
                     class="oe_highlight"
-                    invisible="requisition_type != 'egp_procurement' or state not in ('confirmed', 'done')"
+                    invisible="requisition_type != 'egp_procurement'"
                 />
                 <button
                     name="action_print_contract_essence"

@@ -174,7 +174,8 @@
             </xpath>
             <button name="action_open_create_rfq_wizard"
                     position="attributes">
-                <attribute name="invisible">requisition_type != 'egp_procurement' or state not in ('confirmed', 'done') or not egp_has_winner or not egp_award_approved</attribute>
+                <attribute name="string">สร้าง PO</attribute>
+                <attribute name="invisible">requisition_type != 'egp_procurement'</attribute>
             </button>
         </field>
     </record>

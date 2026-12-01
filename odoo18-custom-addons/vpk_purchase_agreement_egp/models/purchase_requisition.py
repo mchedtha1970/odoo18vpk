@@ -726,10 +726,6 @@ class PurchaseRequisition(models.Model):
     def action_open_create_rfq_wizard(self):
         self.ensure_one()
         if self.requisition_type == "egp_procurement":
-            if self.state not in ("confirmed", "done"):
-                raise UserError(
-                    _("Please confirm the e-GP process before creating RFQs.")
-                )
             if not self.purchase_request_id and not self.line_ids:
                 raise UserError(
                     _("Please link a Purchase Request or add product lines before creating RFQ.")
@@ -738,23 +734,6 @@ class PurchaseRequisition(models.Model):
                 raise UserError(
                     _("The linked Purchase Request has no product lines to create RFQ.")
                 )
-            winner = self.egp_bid_ids.filtered("is_winner")[:1]
-            if not winner:
-                raise UserError(
-                    _(
-                        "ยังไม่สามารถสร้าง RFQ/PO ได้ กรุณาสร้างใบเชิญเสนอราคา "
-                        "รับข้อเสนอ เปรียบเทียบราคา และเลือกผู้ชนะในกระบวนการ eGP ก่อน"
-                    )
-                )
-            if not self.egp_award_approved:
-                raise UserError(
-                    _(
-                        "ยังไม่สามารถสร้าง PO ได้ กรุณาแนบและลงนาม "
-                        "รายงานผลการพิจารณา และมีประกาศผู้ชนะในแท็บเอกสาร e-GP ก่อน"
-                    )
-                )
-        elif self.state != "confirmed":
-            raise UserError(_("Please confirm the purchase agreement before creating RFQs."))
         winner = self.egp_bid_ids.filtered("is_winner")[:1]
         context = {
             "default_requisition_id": self.id,
