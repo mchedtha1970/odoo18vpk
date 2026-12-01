@@ -1,6 +1,6 @@
 {
     "name": "VPK Procurement Inbox Dashboard",
-    "version": "18.0.1.5.3",
+    "version": "18.0.1.5.4",
     "category": "Purchases",
     "summary": "กล่องรวมงานใบขอซื้อ ให้หัวหน้าตรวจสอบแล้วมอบหมายให้เจ้าหน้าที่",
     "description": """

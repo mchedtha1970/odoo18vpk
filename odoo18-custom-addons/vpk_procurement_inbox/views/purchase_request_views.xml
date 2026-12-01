@@ -305,7 +305,6 @@
                     class="oe_highlight"
                     icon="fa-check"
                     invisible="state != 'sent_to_procurement' or procurement_verified"
-                    groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer"
                 />
                 <button
                     name="action_open_return_for_revision_wizard"

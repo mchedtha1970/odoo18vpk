@@ -254,23 +254,14 @@ class PurchaseRequest(models.Model):
         return res
 
     def action_verify_procurement(self):
-        """เจ้าหน้าที่พัสดุตรวจสอบความถูกต้องของรายการใบขอซื้อก่อนส่งเข้า e-GP"""
+        """ผู้ทำรายการยืนยันว่าตรวจความถูกต้องของใบขอซื้อแล้วก่อนส่งเข้า e-GP"""
         user = self.env.user
         now = fields.Datetime.now()
         today = fields.Date.context_today(self)
-        is_dispatcher = self._user_is_procurement_dispatcher()
         for rec in self:
             if rec.state not in ("sent_to_procurement", "to_approve", "approved"):
                 raise UserError(
                     _("ยืนยันการตรวจสอบได้เฉพาะใบขอซื้อที่ส่งมาให้พัสดุแล้ว")
-                )
-            if rec.procurement_owner_id and rec.procurement_owner_id != user and not is_dispatcher:
-                raise UserError(
-                    _("ยืนยันการตรวจสอบได้เฉพาะผู้ที่ได้รับมอบหมาย หรือหัวหน้าพัสดุ")
-                )
-            if not rec.procurement_owner_id and not is_dispatcher:
-                raise UserError(
-                    _("ใบนี้ยังอยู่ในกล่องรวม กรุณารอหัวหน้าพัสดุมอบหมายงานก่อน")
                 )
             active_lines = rec.line_ids.filtered(
                 lambda line: not line.cancelled and line.product_qty
