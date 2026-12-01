@@ -74,6 +74,7 @@ odoo18vpk-docker/odoo18vpk-docker-infra-*.zip
 ~$*
 **/~$*
 scripts/playwright/reports/
+scripts/deploy/vpk-24erp.env
 
 # SSL private keys (never commit)
 ssl_24erp/*_key.txt
