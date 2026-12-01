@@ -1,6 +1,6 @@
 {
     "name": "VPK บทบาทการใช้งาน",
-    "version": "18.0.1.2.0",
+    "version": "18.0.1.2.1",
     "category": "Administration",
     "summary": "มอบสิทธิ์ตามบทบาทหน้าที่ เก้ากลุ่ม จากกฎ authorize-access-matrix",
     "author": "VPK",

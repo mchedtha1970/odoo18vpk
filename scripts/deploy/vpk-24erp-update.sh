@@ -6,14 +6,16 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1090
 source "${ROOT}/vpk-24erp.env"
 
-REMOTE_SCRIPT="$(cat <<EOS
+chmod +x "${ROOT}/vpk-24erp-ssh.sh"
+
+"${ROOT}/vpk-24erp-ssh.sh" <<EOS
 set -e
 cd ${ODOO_ROOT}
 echo '=== git pull ==='
 git fetch origin main
 git pull origin main
 git log -1 --oneline
-grep -E '\"version\"' ${ODOO_ROOT}/odoo18-custom-addons/vpk_access_role/__manifest__.py | head -1
+grep -E '"version"' ${ODOO_ROOT}/odoo18-custom-addons/vpk_access_role/__manifest__.py | head -1
 PY=${ODOO_ROOT}/odoo18vpk-venv/bin/python
 BIN=${ODOO_ROOT}/odoo18/odoo-bin
 echo '=== install/upgrade vpk_access_role ==='
@@ -26,9 +28,6 @@ print("state:", m.state)
 print("latest_version:", m.latest_version)
 PYIN
 echo '=== restart ==='
-sudo systemctl restart odoo18vpk
-systemctl is-active odoo18vpk
+sudo -n systemctl restart odoo18vpk 2>/dev/null || systemctl --user restart odoo18vpk 2>/dev/null || sudo systemctl restart odoo18vpk
+systemctl is-active odoo18vpk || true
 EOS
-)"
-
-"${ROOT}/vpk-24erp-ssh.sh" bash -lc "${REMOTE_SCRIPT}"

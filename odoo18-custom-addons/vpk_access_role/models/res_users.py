@@ -90,11 +90,15 @@ class ResUsers(models.Model):
 
     @api.depends("groups_id")
     def _compute_vpk_roles(self):
-        groups = {xmlid: self.env.ref(xmlid) for _field, xmlid, _label in ROLE_FLAGS}
+        groups = {
+            xmlid: self.env.ref(xmlid, raise_if_not_found=False)
+            for _field, xmlid, _label in ROLE_FLAGS
+        }
         for user in self:
             labels = []
             for field_name, xmlid, label in ROLE_FLAGS:
-                enabled = groups[xmlid] in user.groups_id
+                group = groups.get(xmlid)
+                enabled = bool(group) and group in user.groups_id
                 user[field_name] = enabled
                 if enabled:
                     labels.append(label)
@@ -103,7 +107,9 @@ class ResUsers(models.Model):
     def _vpk_set_role(self, field_name, xmlid):
         if self.env.context.get("vpk_setting_role"):
             return
-        group = self.env.ref(xmlid)
+        group = self.env.ref(xmlid, raise_if_not_found=False)
+        if not group:
+            return
         for user in self:
             user.with_context(vpk_setting_role=True).write(
                 {"groups_id": [(4 if user[field_name] else 3, group.id)]}
@@ -180,9 +186,12 @@ class ResUsers(models.Model):
 
     @api.model
     def _vpk_all_role_groups(self):
-        return self.env["res.groups"].browse(
-            [self.env.ref(xmlid).id for _field, xmlid, _label in ROLE_FLAGS]
-        )
+        groups = self.env["res.groups"]
+        for _field, xmlid, _label in ROLE_FLAGS:
+            group = self.env.ref(xmlid, raise_if_not_found=False)
+            if group:
+                groups |= group
+        return groups
 
     @api.model
     def _vpk_internal_users_domain(self, exclude_privileged=True):
