@@ -25,7 +25,9 @@
                 </page>
             </xpath>
             <button name="%(purchase_request.action_purchase_request_line_make_purchase_order)d" position="attributes">
-                <attribute name="invisible">state not in ('approved', 'in_progress') or to_create == 'purchase_agreement'</attribute>
+                <attribute name="string">สร้าง PO</attribute>
+                <attribute name="class">oe_highlight</attribute>
+                <attribute name="invisible">state not in ('approved', 'in_progress')</attribute>
             </button>
             <button name="%(purchase_request.action_purchase_request_line_make_purchase_order)d" position="after">
                 <button
@@ -39,7 +41,7 @@
                 <button
                     name="action_open_create_rfq_wizard"
                     type="object"
-                    string="สร้าง PO"
+                    string="สร้าง PO จาก e-GP"
                     invisible="not can_create_egp_rfq"
                 />
             </button>

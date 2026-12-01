@@ -5,16 +5,6 @@
         <field name="model">purchase.request</field>
         <field name="inherit_id" ref="purchase_request.view_purchase_request_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//header" position="inside">
-                <button
-                    name="%(purchase_request.action_purchase_request_line_make_purchase_order)d"
-                    type="action"
-                    string="สร้าง PO"
-                    class="oe_highlight"
-                    groups="purchase.group_purchase_user"
-                    invisible="not is_unlimited_contract or state not in ('approved', 'in_progress')"
-                />
-            </xpath>
             <button name="action_send_to_egp" position="attributes">
                 <attribute name="invisible">not can_send_to_egp or is_unlimited_contract</attribute>
             </button>
