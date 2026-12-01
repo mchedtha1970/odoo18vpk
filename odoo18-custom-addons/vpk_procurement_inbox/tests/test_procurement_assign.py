@@ -125,6 +125,12 @@ class TestProcurementAssign(TransactionCase):
         )
         self.assertTrue(activities)
 
+    def test_officer_can_assign(self):
+        request = self._create_inbox_request()
+        request.with_user(self.officer).action_assign_procurement(self.other_officer)
+        self.assertEqual(request.procurement_owner_id, self.other_officer)
+        self.assertEqual(request.procurement_assigned_by, self.officer)
+
     def test_manager_can_forward_to_another_officer(self):
         request = self._create_inbox_request()
         request.with_user(self.manager).action_assign_procurement(self.officer)

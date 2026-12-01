@@ -96,7 +96,6 @@
                                     name="action_open_assign_wizard"
                                     type="object"
                                     class="btn btn-outline-primary btn-sm"
-                                    groups="purchase_request.group_purchase_request_manager"
                                     invisible="procurement_owner_id"
                                 >
                                     มอบหมายงาน
@@ -105,7 +104,6 @@
                                     name="action_open_assign_wizard"
                                     type="object"
                                     class="btn btn-outline-primary btn-sm"
-                                    groups="purchase_request.group_purchase_request_manager"
                                     invisible="not procurement_owner_id"
                                 >
                                     ส่งต่องาน
@@ -168,7 +166,6 @@
                     string="มอบหมายงาน"
                     class="btn-link"
                     icon="fa-user-plus"
-                    groups="purchase_request.group_purchase_request_manager"
                     invisible="procurement_owner_id"
                 />
                 <button
@@ -177,7 +174,6 @@
                     string="ส่งต่องาน"
                     class="btn-link"
                     icon="fa-share"
-                    groups="purchase_request.group_purchase_request_manager"
                     invisible="not procurement_owner_id"
                 />
                 <button
@@ -286,7 +282,6 @@
                     string="มอบหมายงาน"
                     class="btn-primary"
                     invisible="state != 'sent_to_procurement' or procurement_owner_id"
-                    groups="purchase_request.group_purchase_request_manager"
                 />
                 <button
                     name="action_open_assign_wizard"
@@ -294,7 +289,6 @@
                     string="ส่งต่องาน"
                     class="btn-primary"
                     invisible="state not in ('sent_to_procurement', 'to_approve', 'approved', 'in_progress') or not procurement_owner_id"
-                    groups="purchase_request.group_purchase_request_manager"
                 />
                 <button
                     name="action_claim_procurement"

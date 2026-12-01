@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_picking_form_committee_wa" model="ir.ui.view">
+        <field name="name">stock.picking.form.committee.wa</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="wa_accepted" invisible="1"/>
+                <button
+                    name="action_open_committee_work_acceptance"
+                    type="object"
+                    string="รับมอบงานของกรรมการ"
+                    class="btn-primary"
+                    invisible="picking_type_code != 'incoming' or not purchase_id or wa_accepted or state == 'cancel'"
+                />
+            </xpath>
+        </field>
+    </record>
+</odoo>

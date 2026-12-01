@@ -3,4 +3,5 @@
 
 from . import work_acceptance
 from . import purchase_order
+from . import stock_picking
 from . import work_acceptance_dashboard

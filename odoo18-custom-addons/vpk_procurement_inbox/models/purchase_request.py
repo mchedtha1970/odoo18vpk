@@ -373,9 +373,7 @@ class PurchaseRequest(models.Model):
         return True
 
     def action_open_assign_wizard(self):
-        """เปิดหน้าต่างให้หัวหน้าพัสดุเลือกเจ้าหน้าที่ผู้รับงาน"""
-        if not self._user_is_procurement_dispatcher():
-            raise UserError(_("เฉพาะหัวหน้าพัสดุเท่านั้นที่มอบหมายหรือส่งต่องานได้"))
+        """เปิดหน้าต่างเลือกเจ้าหน้าที่ผู้รับงาน (ใช้ได้ทุกคนที่เข้าถึงใบขอซื้อ)"""
         for rec in self:
             if rec.state not in PROCUREMENT_INBOX_STATES:
                 raise UserError(
@@ -395,9 +393,7 @@ class PurchaseRequest(models.Model):
         }
 
     def action_assign_procurement(self, user, note=False):
-        """หัวหน้าพัสดุตรวจสอบแล้วมอบหมาย/ส่งต่องานให้เจ้าหน้าที่"""
-        if not self._user_is_procurement_dispatcher():
-            raise UserError(_("เฉพาะหัวหน้าพัสดุเท่านั้นที่มอบหมายหรือส่งต่องานได้"))
+        """มอบหมาย/ส่งต่องานให้เจ้าหน้าที่ (ใช้ได้ทุกคนที่เข้าถึงใบขอซื้อ)"""
         if not user:
             raise UserError(_("กรุณาเลือกเจ้าหน้าที่พัสดุผู้รับงาน"))
         if user.share:
