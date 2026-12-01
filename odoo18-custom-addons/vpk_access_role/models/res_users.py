@@ -1,4 +1,7 @@
 from odoo import api, fields, models
+from odoo.tools import str2bool
+
+from .constants import BOOTSTRAP_PARAM
 
 ROLE_FLAGS = (
     ("vpk_role_department", "vpk_access_role.group_role_department", "หน่วยงานผู้ขอ"),
@@ -166,10 +169,67 @@ class ResUsers(models.Model):
         if self.vpk_role_account_head:
             self.vpk_role_account = True
 
+    @api.model
+    def vpk_bootstrap_mode_enabled(self):
+        value = (
+            self.env["ir.config_parameter"]
+            .sudo()
+            .get_param(BOOTSTRAP_PARAM, "False")
+        )
+        return str2bool(value)
+
+    @api.model
+    def _vpk_all_role_groups(self):
+        return self.env["res.groups"].browse(
+            [self.env.ref(xmlid).id for _field, xmlid, _label in ROLE_FLAGS]
+        )
+
+    @api.model
+    def _vpk_internal_users_domain(self, exclude_privileged=True):
+        domain = [("share", "=", False), ("active", "=", True)]
+        if exclude_privileged:
+            skip = {
+                self.env.ref("base.user_root").id,
+                self.env.ref("base.public_user").id,
+            }
+            try:
+                skip.add(self.env.ref("base.user_admin").id)
+            except ValueError:
+                pass
+            domain.append(("id", "not in", list(skip)))
+        return domain
+
+    def _vpk_grant_all_role_groups(self):
+        groups = self._vpk_all_role_groups()
+        cmds = [(4, group.id) for group in groups]
+        for user in self:
+            user.write({"groups_id": cmds})
+
+    def _vpk_revoke_all_role_groups(self):
+        groups = self._vpk_all_role_groups()
+        cmds = [(3, group.id) for group in groups]
+        for user in self:
+            user.write({"groups_id": cmds})
+
+    @api.model
+    def vpk_grant_all_internal_users(self, exclude_privileged=True):
+        users = self.sudo().search(self._vpk_internal_users_domain(exclude_privileged))
+        users._vpk_grant_all_role_groups()
+        return len(users)
+
+    @api.model
+    def vpk_revoke_all_internal_users(self, exclude_privileged=True):
+        users = self.sudo().search(self._vpk_internal_users_domain(exclude_privileged))
+        users._vpk_revoke_all_role_groups()
+        return len(users)
+
     @api.model_create_multi
     def create(self, vals_list):
         users = super().create(vals_list)
         users.filtered("vpk_department_analytic_ids")._vpk_sync_inventory_departments()
+        if self.vpk_bootstrap_mode_enabled():
+            bootstrap_users = users.filtered(lambda u: not u.share and u.active)
+            bootstrap_users._vpk_grant_all_role_groups()
         return users
 
     def write(self, vals):

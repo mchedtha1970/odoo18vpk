@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="icp_vpk_access_role_bootstrap" model="ir.config_parameter">
+        <field name="key">vpk_access_role.bootstrap_all_roles</field>
+        <field name="value">False</field>
+    </record>
+
+    <record id="action_vpk_grant_all_internal_roles" model="ir.actions.server">
+        <field name="name">มอบบทบาท VPK ครบทุกคน</field>
+        <field name="model_id" ref="base.model_res_users"/>
+        <field name="state">code</field>
+        <field name="code">count = env["res.users"].vpk_grant_all_internal_users()
+action = {
+    "type": "ir.actions.client",
+    "tag": "display_notification",
+    "params": {
+        "title": "มอบบทบาท VPK",
+        "message": "อัปเดต %s ผู้ใช้" % count,
+        "type": "success",
+        "sticky": False,
+    },
+}</field>
+    </record>
+
+    <record id="action_vpk_revoke_all_internal_roles" model="ir.actions.server">
+        <field name="name">ถอนบทบาท VPK ทุกคน</field>
+        <field name="model_id" ref="base.model_res_users"/>
+        <field name="state">code</field>
+        <field name="code">count = env["res.users"].vpk_revoke_all_internal_users()
+action = {
+    "type": "ir.actions.client",
+    "tag": "display_notification",
+    "params": {
+        "title": "ถอนบทบาท VPK",
+        "message": "อัปเดต %s ผู้ใช้" % count,
+        "type": "warning",
+        "sticky": False,
+    },
+}</field>
+    </record>
+
+    <menuitem
+        id="menu_vpk_access_role_grant_all"
+        name="มอบบทบาท VPK ครบทุกคน"
+        parent="menu_vpk_access_role_root"
+        action="action_vpk_grant_all_internal_roles"
+        sequence="20"
+        groups="base.group_system"/>
+
+    <menuitem
+        id="menu_vpk_access_role_revoke_all"
+        name="ถอนบทบาท VPK ทุกคน"
+        parent="menu_vpk_access_role_root"
+        action="action_vpk_revoke_all_internal_roles"
+        sequence="30"
+        groups="base.group_system"/>
+</odoo>

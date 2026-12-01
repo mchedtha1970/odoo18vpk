@@ -1,0 +1,1 @@
+BOOTSTRAP_PARAM = "vpk_access_role.bootstrap_all_roles"

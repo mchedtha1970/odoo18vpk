@@ -1,6 +1,6 @@
 {
     "name": "VPK บทบาทการใช้งาน",
-    "version": "18.0.1.1.0",
+    "version": "18.0.1.2.0",
     "category": "Administration",
     "summary": "มอบสิทธิ์ตามบทบาทหน้าที่ เก้ากลุ่ม จากกฎ authorize-access-matrix",
     "author": "VPK",
@@ -27,6 +27,8 @@
         "security/vpk_access_role_rules.xml",
         "views/res_users_views.xml",
         "views/access_role_menu.xml",
+        "views/res_config_settings_views.xml",
+        "data/vpk_access_role_bootstrap.xml",
     ],
     "installable": True,
     "application": False,
