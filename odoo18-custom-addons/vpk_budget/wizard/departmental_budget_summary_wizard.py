@@ -1137,10 +1137,23 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
     _name = "departmental.budget.request.cover.wizard"
     _description = "Departmental Budget Request Cover Wizard"
 
+    annual_budget_id = fields.Many2one(
+        comodel_name="budget.budget",
+        string="งบประมาณ",
+        required=True,
+        domain="[('company_id', '=', company_id)]",
+        default=lambda self: self._default_annual_budget(),
+    )
     fiscal_year = fields.Char(
         string="ปีงบประมาณ",
-        required=True,
-        default=lambda self: str(fields.Date.context_today(self).year + 543),
+        compute="_compute_fiscal_year",
+        store=True,
+    )
+    form_type_id = fields.Many2one(
+        comodel_name="vpk.budget.request.form.type",
+        string="ประเภทพัสดุ",
+        help="ไม่เลือก = แสดงครุภัณฑ์ / สิ่งก่อสร้าง / โครงการทั้งหมด",
+        domain="[('line_type_ids.budget_type_id.section_key', 'in', ('asset', 'construction', 'project'))]",
     )
     company_id = fields.Many2one(
         comodel_name="res.company",
@@ -1170,12 +1183,43 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
     total_asset_above_amount = fields.Float(compute="_compute_totals", digits=0)
     total_asset_below_amount = fields.Float(compute="_compute_totals", digits=0)
     total_construction_amount = fields.Float(compute="_compute_totals", digits=0)
+    total_project_amount = fields.Float(compute="_compute_totals", digits=0)
     total_amount = fields.Float(compute="_compute_totals", digits=0)
+
+    @api.model
+    def _default_annual_budget(self):
+        today = fields.Date.context_today(self)
+        budget = self.env["budget.budget"].search(
+            [
+                ("company_id", "=", self.env.company.id),
+                ("date_from", "<=", today),
+                ("date_to", ">=", today),
+            ],
+            limit=1,
+            order="date_from desc, id desc",
+        )
+        if budget:
+            return budget
+        return self.env["budget.budget"].search(
+            [("company_id", "=", self.env.company.id)],
+            limit=1,
+            order="date_from desc, id desc",
+        )
+
+    @api.depends("annual_budget_id", "annual_budget_id.date_from", "annual_budget_id.date_to")
+    def _compute_fiscal_year(self):
+        request_model = self.env["departmental.budget.request"]
+        for wizard in self:
+            wizard.fiscal_year = (
+                request_model._fiscal_year_from_annual_budget(wizard.annual_budget_id)
+                or ""
+            )
 
     @api.depends(
         "line_ids.asset_above_amount",
         "line_ids.asset_below_amount",
         "line_ids.construction_amount",
+        "line_ids.project_amount",
     )
     def _compute_totals(self):
         for wizard in self:
@@ -1188,10 +1232,12 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
             wizard.total_construction_amount = sum(
                 wizard.line_ids.mapped("construction_amount")
             )
+            wizard.total_project_amount = sum(wizard.line_ids.mapped("project_amount"))
             wizard.total_amount = (
                 wizard.total_asset_above_amount
                 + wizard.total_asset_below_amount
                 + wizard.total_construction_amount
+                + wizard.total_project_amount
             )
 
     def _fiscal_year_search_values(self):
@@ -1206,12 +1252,35 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
             values.add(str(ce_year))
         return list(values)
 
+    def _cover_section_keys(self):
+        self.ensure_one()
+        if self.form_type_id:
+            section = self.form_type_id._get_primary_section()
+            if section in ("asset", "construction", "project"):
+                return (section,)
+        return ("asset", "construction", "project")
+
     def _base_line_domain(self):
         self.ensure_one()
-        domain = [
-            ("request_id.fiscal_year", "in", self._fiscal_year_search_values()),
-            ("request_id.state", "!=", "rejected"),
-        ]
+        if not self.annual_budget_id:
+            raise UserError(_("กรุณาเลือกงบประมาณ"))
+        fy_values = self._fiscal_year_search_values()
+        if fy_values:
+            domain = [
+                ("request_id.state", "!=", "rejected"),
+                "|",
+                ("request_id.annual_budget_id", "=", self.annual_budget_id.id),
+                "&",
+                ("request_id.annual_budget_id", "=", False),
+                ("request_id.fiscal_year", "in", fy_values),
+            ]
+        else:
+            domain = [
+                ("request_id.annual_budget_id", "=", self.annual_budget_id.id),
+                ("request_id.state", "!=", "rejected"),
+            ]
+        if self.form_type_id:
+            domain.append(("request_id.form_type_id", "=", self.form_type_id.id))
         if self.fund_source_id:
             domain.append(("request_id.fund_source_id", "=", self.fund_source_id.id))
         if self.plan_type:
@@ -1227,15 +1296,20 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
         normalized = label.replace(",", "").replace(" ", "")
         return "ต่ำกว่าแสน" in normalized or "100000" in normalized
 
+    @api.onchange("annual_budget_id", "form_type_id")
+    def _onchange_clear_cover_lines(self):
+        self.line_ids = [(5, 0, 0)]
+
     def action_load_cover(self):
         self.ensure_one()
-        if not self.fiscal_year:
-            raise UserError(_("กรุณาระบุปีงบประมาณ"))
+        if not self.annual_budget_id:
+            raise UserError(_("กรุณาเลือกงบประมาณ"))
 
         self.line_ids.unlink()
         grouped = {}
+        section_keys = self._cover_section_keys()
         line_domain = self._base_line_domain() + [
-            ("section_key", "in", ("asset", "construction")),
+            ("section_key", "in", section_keys),
         ]
         request_lines = self.env["departmental.budget.request.line"].search(
             line_domain,
@@ -1254,14 +1328,20 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
                     "asset_above_amount": 0.0,
                     "asset_below_amount": 0.0,
                     "construction_amount": 0.0,
+                    "project_amount": 0.0,
                 },
             )
+            amount = line.total_amount or 0.0
             if line.section_key == "construction":
-                vals["construction_amount"] += line.total_amount or 0.0
-            elif self._is_below_asset_form(line.request_id.form_type_id):
-                vals["asset_below_amount"] += line.total_amount or 0.0
-            else:
-                vals["asset_above_amount"] += line.total_amount or 0.0
+                vals["construction_amount"] += amount
+            elif line.section_key == "project":
+                vals["project_amount"] += amount
+            elif line.section_key == "asset" and self._is_below_asset_form(
+                line.request_id.form_type_id
+            ):
+                vals["asset_below_amount"] += amount
+            elif line.section_key == "asset":
+                vals["asset_above_amount"] += amount
 
         line_commands = []
         sequence = 10
@@ -1270,6 +1350,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
                 vals["asset_above_amount"]
                 or vals["asset_below_amount"]
                 or vals["construction_amount"]
+                or vals["project_amount"]
             ):
                 continue
             vals["sequence"] = sequence
@@ -1362,14 +1443,14 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
 
         worksheet.set_column(0, 0, 6)
         worksheet.set_column(1, 1, 42)
-        worksheet.set_column(2, 4, 18)
-        worksheet.set_column(5, 5, 18)
+        worksheet.set_column(2, 6, 18)
 
+        budget_name = self.annual_budget_id.display_name or self.fiscal_year or ""
         title = (
             "รายละเอียดคำขอตั้งแผนเงินบำรุง โรงพยาบาลวชิระภูเก็ต "
-            f"ปีงบประมาณ {self.fiscal_year}"
+            f"งบประมาณ {budget_name}"
         )
-        worksheet.merge_range(0, 0, 0, 5, title, title_fmt)
+        worksheet.merge_range(0, 0, 0, 6, title, title_fmt)
         worksheet.merge_range(1, 0, 3, 0, "ลำดับ", header_fmt)
         worksheet.merge_range(1, 1, 3, 1, "หน่วยงาน/กลุ่มงาน", header_fmt)
         worksheet.merge_range(1, 2, 1, 3, "ครุภัณฑ์", header_fmt)
@@ -1379,7 +1460,9 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
         worksheet.write(3, 3, "งบประมาณ", header_fmt)
         worksheet.merge_range(1, 4, 2, 4, "สิ่งก่อสร้าง", header_fmt)
         worksheet.write(3, 4, "งบประมาณ", header_fmt)
-        worksheet.merge_range(1, 5, 3, 5, "รวมทั้งหมด", total_header_fmt)
+        worksheet.merge_range(1, 5, 2, 5, "โครงการ", header_fmt)
+        worksheet.write(3, 5, "งบประมาณ", header_fmt)
+        worksheet.merge_range(1, 6, 3, 6, "รวมทั้งหมด", total_header_fmt)
 
         row = 4
         for index, line in enumerate(
@@ -1391,14 +1474,16 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
             worksheet.write_number(row, 2, line.asset_above_amount or 0.0, money_fmt)
             worksheet.write_number(row, 3, line.asset_below_amount or 0.0, money_fmt)
             worksheet.write_number(row, 4, line.construction_amount or 0.0, money_fmt)
-            worksheet.write_number(row, 5, line.total_amount or 0.0, money_fmt)
+            worksheet.write_number(row, 5, line.project_amount or 0.0, money_fmt)
+            worksheet.write_number(row, 6, line.total_amount or 0.0, money_fmt)
             row += 1
 
         worksheet.merge_range(row, 0, row, 1, "รวม", total_label_fmt)
         worksheet.write_number(row, 2, self.total_asset_above_amount or 0.0, total_money_fmt)
         worksheet.write_number(row, 3, self.total_asset_below_amount or 0.0, total_money_fmt)
         worksheet.write_number(row, 4, self.total_construction_amount or 0.0, total_money_fmt)
-        worksheet.write_number(row, 5, self.total_amount or 0.0, total_money_fmt)
+        worksheet.write_number(row, 5, self.total_project_amount or 0.0, total_money_fmt)
+        worksheet.write_number(row, 6, self.total_amount or 0.0, total_money_fmt)
 
         workbook.close()
         output.seek(0)
@@ -1407,7 +1492,9 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
     def action_export_excel(self):
         self.ensure_one()
         content = self._generate_cover_xlsx()
-        filename = "ใบปะหน้าคำของบ_%s.xlsx" % (self.fiscal_year or "budget")
+        filename = "ใบปะหน้าคำของบ_%s.xlsx" % (
+            self.fiscal_year or self.annual_budget_id.display_name or "budget"
+        )
         attachment = self.env["ir.attachment"].sudo().create(
             {
                 "name": filename,
@@ -1459,6 +1546,11 @@ class DepartmentalBudgetCoverLine(models.TransientModel):
         digits=0,
         readonly=True,
     )
+    project_amount = fields.Float(
+        string="โครงการ",
+        digits=0,
+        readonly=True,
+    )
     total_amount = fields.Float(
         string="รวม",
         compute="_compute_total_amount",
@@ -1466,11 +1558,17 @@ class DepartmentalBudgetCoverLine(models.TransientModel):
         readonly=True,
     )
 
-    @api.depends("asset_above_amount", "asset_below_amount", "construction_amount")
+    @api.depends(
+        "asset_above_amount",
+        "asset_below_amount",
+        "construction_amount",
+        "project_amount",
+    )
     def _compute_total_amount(self):
         for line in self:
             line.total_amount = (
                 line.asset_above_amount
                 + line.asset_below_amount
                 + line.construction_amount
+                + line.project_amount
             )

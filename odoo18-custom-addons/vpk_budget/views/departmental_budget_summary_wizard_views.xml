@@ -146,13 +146,22 @@
                         <h1>ใบปะหน้าคำของบประมาณ</h1>
                         <div class="text-muted">
                             สรุปยอดตามหน่วยงาน/กลุ่มงาน แยกครุภัณฑ์ 100,000 บาทขึ้นไป,
-                            ครุภัณฑ์ต่ำกว่า 100,000 บาท และสิ่งก่อสร้าง
+                            ครุภัณฑ์ต่ำกว่า 100,000 บาท สิ่งก่อสร้าง และโครงการ
                         </div>
                     </div>
                     <group>
                         <group>
                             <field name="company_id" invisible="1"/>
-                            <field name="fiscal_year" placeholder="เช่น 2569"/>
+                            <field name="fiscal_year" invisible="1"/>
+                            <field
+                                name="annual_budget_id"
+                                options="{'no_create': True, 'no_open': True}"
+                            />
+                            <field
+                                name="form_type_id"
+                                placeholder="ไม่เลือก แสดงทั้งหมด"
+                                options="{'no_create': True, 'no_open': True}"
+                            />
                             <field name="fund_source_id" options="{'no_create': True}"/>
                         </group>
                         <group>
@@ -182,6 +191,7 @@
                             <field name="asset_above_amount" sum="รวมครุภัณฑ์ 100,000 บาทขึ้นไป"/>
                             <field name="asset_below_amount" sum="รวมครุภัณฑ์ต่ำกว่า 100,000 บาท"/>
                             <field name="construction_amount" sum="รวมสิ่งก่อสร้าง"/>
+                            <field name="project_amount" sum="รวมโครงการ"/>
                             <field name="total_amount" sum="รวมทั้งหมด"/>
                         </list>
                     </field>
@@ -189,6 +199,7 @@
                         <field name="total_asset_above_amount"/>
                         <field name="total_asset_below_amount"/>
                         <field name="total_construction_amount"/>
+                        <field name="total_project_amount"/>
                         <field name="total_amount"/>
                     </group>
                 </sheet>
