@@ -371,6 +371,49 @@ class TestVpkPurchaseAgreementEgp(TransactionCase):
         )
         self.assertEqual(request.state, "approved")
 
+    def test_create_egp_copies_unit_price_and_total_from_pr(self):
+        request = self._vpk_make_egp_purchase_request()
+        line_vals = {
+            "product_qty": 2.0,
+            "estimated_cost": 5000.0,
+        }
+        if "budget_unit_price" in request.line_ids._fields:
+            line_vals["budget_unit_price"] = 2500.0
+        request.line_ids.write(line_vals)
+        request.write({"state": "approved", "procurement_verified": True})
+        wizard = (
+            self.env["purchase.request.line.make.purchase.requisition"]
+            .with_context(active_model="purchase.request", active_ids=request.ids)
+            .create({})
+        )
+        if not wizard.item_ids:
+            wizard = wizard.with_context(
+                active_model="purchase.request", active_ids=request.ids
+            ).create(
+                {
+                    "item_ids": [
+                        (
+                            0,
+                            0,
+                            {
+                                "line_id": request.line_ids.id,
+                                "request_id": request.id,
+                                "product_id": request.line_ids.product_id.id,
+                                "name": request.line_ids.name,
+                                "product_qty": request.line_ids.product_qty,
+                                "product_uom_id": request.line_ids.product_uom_id.id,
+                            },
+                        )
+                    ]
+                }
+            )
+        action = wizard.make_purchase_requisition()
+        requisition = self.env["purchase.requisition"].search(action["domain"], limit=1)
+        self.assertTrue(requisition)
+        egp_line = requisition.line_ids[:1]
+        self.assertAlmostEqual(egp_line.price_unit, 2500.0)
+        self.assertAlmostEqual(egp_line.budget_amount, 5000.0)
+
     def test_invitation_tab_pulls_products_from_referenced_pr(self):
         request = self._vpk_make_egp_purchase_request()
         request.line_ids.product_qty = 4.0

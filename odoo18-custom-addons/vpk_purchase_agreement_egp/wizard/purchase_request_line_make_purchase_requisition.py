@@ -43,6 +43,57 @@ class PurchaseRequestLineMakePurchaseRequisition(models.TransientModel):
         data["requisition_type"] = "egp_procurement"
         return data
 
+    @api.model
+    def _vpk_prices_from_purchase_request_line(self, request_line, product_qty=None):
+        """ดึงราคาต่อหน่วยและราคารวมจากรายการใบขอซื้อ"""
+        qty = product_qty if product_qty is not None else (request_line.product_qty or 0.0)
+        unit = 0.0
+        if "budget_unit_price" in request_line._fields and request_line.budget_unit_price:
+            unit = request_line.budget_unit_price
+        elif request_line.estimated_cost and qty:
+            unit = request_line.estimated_cost / qty
+        elif request_line.estimated_cost:
+            unit = request_line.estimated_cost
+        total = request_line.estimated_cost or ((unit or 0.0) * (qty or 0.0))
+        return unit or 0.0, total or 0.0
+
+    @api.model
+    def _prepare_purchase_requisition_line(self, pr, item):
+        data = super()._prepare_purchase_requisition_line(pr, item)
+        unit, total = self._vpk_prices_from_purchase_request_line(
+            item.line_id, item.product_qty
+        )
+        data["price_unit"] = unit
+        data["budget_amount"] = total
+        return data
+
+    def _vpk_sync_egp_line_prices_from_pr(self, requisitions):
+        """เติมราคาต่อหน่วย/ราคารวมจากใบขอซื้อ กรณีสร้างใหม่หรือรวมรายการเดิม"""
+        for line in requisitions.mapped("line_ids"):
+            request_lines = line.purchase_request_lines.filtered(
+                lambda request_line: not request_line.cancelled
+            )
+            if not request_lines:
+                continue
+            qty = line.product_qty or sum(request_lines.mapped("product_qty")) or 0.0
+            total = sum(request_lines.mapped("estimated_cost")) or 0.0
+            unit = 0.0
+            if len(request_lines) == 1:
+                unit, total = self._vpk_prices_from_purchase_request_line(
+                    request_lines, qty
+                )
+            elif total and qty:
+                unit = total / qty
+            vals = {}
+            if not line.price_unit and unit:
+                vals["price_unit"] = unit
+            if not line.budget_amount and total:
+                vals["budget_amount"] = total
+            elif line.price_unit and not line.budget_amount and line.product_qty:
+                vals["budget_amount"] = line.price_unit * line.product_qty
+            if vals:
+                line.write(vals)
+
     def make_purchase_requisition(self):
         result = super().make_purchase_requisition()
         requisitions = self.env["purchase.requisition.line"].search(
@@ -63,4 +114,5 @@ class PurchaseRequestLineMakePurchaseRequisition(models.TransientModel):
                     }
                 )
                 requisition._copy_committees_from_purchase_request()
+            self._vpk_sync_egp_line_prices_from_pr(requisition)
         return result
