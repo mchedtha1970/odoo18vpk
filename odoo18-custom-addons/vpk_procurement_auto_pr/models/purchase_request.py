@@ -69,7 +69,9 @@ class PurchaseRequest(models.Model):
     @api.model
     def _vpk_next_pr_name(self, vals=None):
         vals = vals or {}
-        sequence_date = vals.get("date_start") or fields.Date.context_today(self)
+        sequence_date = fields.Date.to_date(
+            vals.get("date_start") or fields.Date.context_today(self)
+        ) or fields.Date.context_today(self)
         company_id = vals.get("company_id") or self.env.company.id
         name = (
             self.env["ir.sequence"]

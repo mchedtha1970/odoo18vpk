@@ -1,6 +1,7 @@
 from . import procurement_annual_plan
 from . import procurement_plan_amendment
 from . import res_config_settings
+from . import ir_sequence
 from . import purchase_request
 from . import purchase_contract
 from . import procurement_classification

@@ -1,6 +1,6 @@
 {
     "name": "VPK Procurement Auto PR - แผนจัดซื้อและสร้าง PR อัตโนมัติ",
-    "version": "18.0.1.38.18",
+    "version": "18.0.1.38.19",
     "category": "Purchases",
     "summary": "แผนจัดซื้อจัดจ้างประจำปี + Auto Gen PR จากจุดสั่งซื้อและสัญญาใกล้หมดอายุ",
     "depends": [
@@ -10,6 +10,7 @@
         "account",
         "purchase_reception_status",
         "purchase_cancel_reason",
+        "sequence_reset_period",
         "vpk_purchase_contract",
         "vpk_purchase_portal_egp",
         "vpk_budget",
