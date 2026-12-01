@@ -191,11 +191,27 @@ class DepartmentalBudgetSummaryWizard(models.TransientModel):
         self.ensure_one()
         if not self.form_type_id:
             raise UserError(_("กรุณาเลือกแบบฟอร์มคำของบ"))
-        domain = [
-            ("request_id.form_type_id", "=", self.form_type_id.id),
-            ("request_id.fiscal_year", "in", self._fiscal_year_search_values()),
-            ("request_id.state", "!=", "rejected"),
-        ]
+        if not self.annual_budget_id:
+            raise UserError(_("กรุณาเลือกปีงบประมาณ"))
+        # กรองตามปีงบประมาณที่เลือก (annual_budget_id) เป็นหลัก
+        # คำของบเก่าที่ยังไม่มี annual_budget_id ให้จับด้วยปีงบ (พ.ศ./ค.ศ.)
+        fy_values = self._fiscal_year_search_values()
+        if fy_values:
+            domain = [
+                ("request_id.form_type_id", "=", self.form_type_id.id),
+                ("request_id.state", "!=", "rejected"),
+                "|",
+                ("request_id.annual_budget_id", "=", self.annual_budget_id.id),
+                "&",
+                ("request_id.annual_budget_id", "=", False),
+                ("request_id.fiscal_year", "in", fy_values),
+            ]
+        else:
+            domain = [
+                ("request_id.form_type_id", "=", self.form_type_id.id),
+                ("request_id.annual_budget_id", "=", self.annual_budget_id.id),
+                ("request_id.state", "!=", "rejected"),
+            ]
         if self.budget_post_id:
             domain.append(("budget_post_id", "=", self.budget_post_id.id))
         if self.fund_source_id:
@@ -209,6 +225,10 @@ class DepartmentalBudgetSummaryWizard(models.TransientModel):
                 ("request_id.analytic_account_id", "=", self.analytic_account_id.id)
             )
         return domain
+
+    @api.onchange("annual_budget_id", "form_type_id")
+    def _onchange_clear_summary_lines(self):
+        self.line_ids = [(5, 0, 0)]
 
     def _load_material_summary(self):
         self.ensure_one()
