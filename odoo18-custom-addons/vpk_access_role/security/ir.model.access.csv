@@ -1,0 +1,44 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_account_asset_inventory_user,account.asset inventory user,account_asset_management.model_account_asset,vpk_asset_inventory.group_asset_inventory_user,1,0,0,0
+access_account_asset_transfer_user,account.asset transfer user,account_asset_management.model_account_asset,vpk_asset_transfer.group_asset_transfer_user,1,0,0,0
+access_account_asset_disposal_user,account.asset disposal user,account_asset_management.model_account_asset,vpk_asset_disposal.group_asset_disposal_user,1,0,0,0
+access_account_asset_role_ast_clk,account.asset AST-CLK,account_asset_management.model_account_asset,group_role_ast_clk,1,1,1,0
+access_account_asset_role_ast_sup,account.asset AST-SUP,account_asset_management.model_account_asset,group_role_ast_sup,1,1,1,0
+access_account_asset_line_role_ast_clk,account.asset.line AST-CLK,account_asset_management.model_account_asset_line,group_role_ast_clk,1,0,0,0
+access_account_asset_line_role_ast_sup,account.asset.line AST-SUP,account_asset_management.model_account_asset_line,group_role_ast_sup,1,0,0,0
+access_account_asset_profile_inventory_user,account.asset.profile inventory user,account_asset_management.model_account_asset_profile,vpk_asset_inventory.group_asset_inventory_user,1,0,0,0
+access_account_asset_profile_transfer_user,account.asset.profile transfer user,account_asset_management.model_account_asset_profile,vpk_asset_transfer.group_asset_transfer_user,1,0,0,0
+access_account_asset_group_inventory_user,account.asset.group inventory user,account_asset_management.model_account_asset_group,vpk_asset_inventory.group_asset_inventory_user,1,0,0,0
+access_account_asset_group_transfer_user,account.asset.group transfer user,account_asset_management.model_account_asset_group,vpk_asset_transfer.group_asset_transfer_user,1,0,0,0
+access_product_template_role_inv_mst,product.template INV-MST,product.model_product_template,group_role_inv_mst,1,1,1,0
+access_product_product_role_inv_mst,product.product INV-MST,product.model_product_product,group_role_inv_mst,1,1,1,0
+access_product_template_role_pur_buy,product.template PUR-BUY,product.model_product_template,group_role_pur_buy,1,1,1,0
+access_product_product_role_pur_buy,product.product PUR-BUY,product.model_product_product,group_role_pur_buy,1,1,1,0
+access_vpk_product_import_wizard_role_inv_mst,vpk.product.import.wizard INV-MST,vpk_product_import.model_vpk_product_import_wizard,group_role_inv_mst,1,1,1,1
+access_vpk_product_uom_change_wizard_role_inv_mst,vpk.product.uom.change.wizard INV-MST,vpk_product.model_vpk_product_uom_change_wizard,group_role_inv_mst,1,1,1,1
+access_vpk_budget_fund_source_role_bud_mgr,vpk.budget.fund.source BUD-MGR,vpk_budget.model_vpk_budget_fund_source,group_role_bud_mgr,1,1,1,1
+access_vpk_budget_group_role_bud_mgr,vpk.budget.group BUD-MGR,vpk_budget.model_vpk_budget_group,group_role_bud_mgr,1,1,1,1
+access_vpk_budget_type_role_bud_mgr,vpk.budget.type BUD-MGR,vpk_budget.model_vpk_budget_type,group_role_bud_mgr,1,1,1,1
+access_vpk_budget_strategy_role_bud_mgr,vpk.budget.strategy BUD-MGR,vpk_budget.model_vpk_budget_strategy,group_role_bud_mgr,1,1,1,1
+access_vpk_budget_notify_rule_role_bud_mgr,vpk.budget.notify.rule BUD-MGR,vpk_budget.model_vpk_budget_notify_rule,group_role_bud_mgr,1,1,1,1
+access_vpk_budget_asset_type_role_bud_mgr,vpk.budget.asset.type BUD-MGR,vpk_budget.model_vpk_budget_asset_type,group_role_bud_mgr,1,1,1,1
+access_vpk_budget_asset_category_role_bud_mgr,vpk.budget.asset.category BUD-MGR,vpk_budget.model_vpk_budget_asset_category,group_role_bud_mgr,1,1,1,1
+access_budget_budget_role_bud_off,budget.budget BUD-OFF,base_account_budget.model_budget_budget,group_role_bud_off,1,1,1,0
+access_budget_lines_role_bud_off,budget.lines BUD-OFF,base_account_budget.model_budget_lines,group_role_bud_off,1,1,1,1
+access_budget_budget_role_bud_mgr,budget.budget BUD-MGR,base_account_budget.model_budget_budget,group_role_bud_mgr,1,1,1,0
+access_budget_lines_role_bud_mgr,budget.lines BUD-MGR,base_account_budget.model_budget_lines,group_role_bud_mgr,1,1,1,1
+access_account_budget_post_role_bud_mgr,account.budget.post BUD-MGR,base_account_budget.model_account_budget_post,group_role_bud_mgr,1,1,1,0
+access_budget_budget_role_bud_app,budget.budget BUD-APP,base_account_budget.model_budget_budget,group_role_bud_app,1,1,0,0
+access_budget_lines_role_bud_app,budget.lines BUD-APP,base_account_budget.model_budget_lines,group_role_bud_app,1,0,0,0
+access_budget_budget_role_bud_view,budget.budget BUD-VIEW,base_account_budget.model_budget_budget,group_role_bud_view,1,0,0,0
+access_budget_lines_role_bud_view,budget.lines BUD-VIEW,base_account_budget.model_budget_lines,group_role_bud_view,1,0,0,0
+access_res_users_log_role_sys_aud,res.users.log SYS-AUD,base.model_res_users_log,group_role_sys_aud,1,0,0,0
+access_res_users_log_role_all_aud,res.users.log ALL-AUD,base.model_res_users_log,group_role_all_aud,1,0,0,0
+access_vpk_stock_qc_role_inv_clk,vpk.stock.qc INV-CLK,vpk_stock_qc.model_vpk_stock_qc,group_role_inv_clk,1,1,1,0
+access_vpk_stock_qc_line_role_inv_clk,vpk.stock.qc.line INV-CLK,vpk_stock_qc.model_vpk_stock_qc_line,group_role_inv_clk,1,1,1,0
+access_vpk_stock_qc_check_role_inv_clk,vpk.stock.qc.check INV-CLK,vpk_stock_qc.model_vpk_stock_qc_check,group_role_inv_clk,1,1,1,0
+access_vpk_stock_qc_check_wizard_role_inv_clk,vpk.stock.qc.check.wizard INV-CLK,vpk_stock_qc.model_vpk_stock_qc_check_wizard,group_role_inv_clk,1,1,1,1
+access_vpk_stock_qc_role_inv_sup,vpk.stock.qc INV-SUP,vpk_stock_qc.model_vpk_stock_qc,group_role_inv_sup,1,1,1,0
+access_vpk_stock_qc_line_role_inv_sup,vpk.stock.qc.line INV-SUP,vpk_stock_qc.model_vpk_stock_qc_line,group_role_inv_sup,1,1,1,0
+access_vpk_stock_qc_check_role_inv_sup,vpk.stock.qc.check INV-SUP,vpk_stock_qc.model_vpk_stock_qc_check,group_role_inv_sup,1,1,1,0
+access_vpk_stock_qc_check_wizard_role_inv_sup,vpk.stock.qc.check.wizard INV-SUP,vpk_stock_qc.model_vpk_stock_qc_check_wizard,group_role_inv_sup,1,1,1,1

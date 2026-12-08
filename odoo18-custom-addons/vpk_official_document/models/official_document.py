@@ -56,8 +56,9 @@ class OfficialDocument(models.Model):
     _description = "หนังสือราชการ"
     _inherit = ["mail.thread", "mail.activity.mixin", "tier.validation"]
     _order = "id desc"
-    _state_from = ["draft", "generated", "to_approve"]
+    _state_from = ["draft", "generated", "to_approve", "sent_for_sign"]
     _state_to = ["approved"]
+    _VPK_SIGNING_STATES = ("to_approve", "sent_for_sign")
     _cancel_state = "cancelled"
     _tier_validation_manual_config = False
 
@@ -220,6 +221,7 @@ class OfficialDocument(models.Model):
             ("draft", "ร่าง"),
             ("generated", "สร้างไฟล์แล้ว"),
             ("to_approve", "รออนุมัติ"),
+            ("sent_for_sign", "ส่งลงนามแล้ว"),
             ("approved", "อนุมัติแล้ว"),
             ("cancelled", "ยกเลิก"),
         ],
@@ -366,7 +368,7 @@ class OfficialDocument(models.Model):
         for rec in self:
             if rec.state == "approved":
                 rec.signature_state = "signed"
-            elif rec.state == "to_approve":
+            elif rec.state in self._VPK_SIGNING_STATES:
                 rec.signature_state = "waiting"
             else:
                 rec.signature_state = "not_sent"
@@ -390,6 +392,11 @@ class OfficialDocument(models.Model):
             ],
             limit=1,
         )
+
+    def action_get_pdf_attachment_id(self):
+        """Return the current PDF attachment id for the sign viewer reload."""
+        self.ensure_one()
+        return self._get_pdf_attachment().id or False
 
     def _get_pdf_attachment(self):
         self.ensure_one()
@@ -1464,7 +1471,7 @@ class OfficialDocument(models.Model):
 
     def action_delete_from_request(self):
         self.ensure_one()
-        if self.state in ("to_approve", "approved"):
+        if self.state in (*self._VPK_SIGNING_STATES, "approved"):
             raise UserError(
                 _("ไม่สามารถลบเอกสารที่ส่งลงนามหรืออนุมัติแล้ว")
             )
@@ -2126,7 +2133,7 @@ class OfficialDocument(models.Model):
             }
         )
         next_state = (
-            self.state if self.state in ("to_approve", "approved") else "generated"
+            self.state if self.state in (*self._VPK_SIGNING_STATES, "approved") else "generated"
         )
         self.write(
             {
@@ -2597,7 +2604,7 @@ class OfficialDocument(models.Model):
         attachment = self._get_pdf_attachment()
         if not attachment:
             raise UserError(_("ยังไม่มีไฟล์ PDF กรุณากดพิมพ์ PDF ก่อน"))
-        can_sign = self.state == "to_approve" and bool(
+        can_sign = self.state in self._VPK_SIGNING_STATES and bool(
             "can_review" in self._fields and self.can_review
         )
         return {
@@ -2918,7 +2925,7 @@ class OfficialDocument(models.Model):
 
     def action_apply_signature(self, signature, signature_box=None):
         self.ensure_one()
-        if self.state != "to_approve":
+        if self.state not in self._VPK_SIGNING_STATES:
             raise UserError(_("เอกสารถึงขั้นตอนลงนามแล้วเท่านั้น"))
         if "can_review" in self._fields and not self.can_review:
             self._compute_can_review()
@@ -2940,6 +2947,34 @@ class OfficialDocument(models.Model):
             return
         return super()._tier_validation_check_state_on_write(vals)
 
+    def _vpk_mark_sent_for_sign_if_ready(self):
+        """After secretary/check step, show statusbar as ส่งลงนามแล้ว while waiting for sign."""
+        for rec in self.filtered(lambda doc: doc.state == "to_approve"):
+            check_done = rec.review_ids.filtered(
+                lambda review: review.status == "approved"
+                and (
+                    review.vpk_approval_role == "check"
+                    or (
+                        self._vpk_director_secretary_user()
+                        and self._vpk_director_secretary_user() in review.reviewer_ids
+                    )
+                )
+            )
+            waiting_sign = rec.review_ids.filtered(
+                lambda review: review.status in ("pending", "waiting")
+            )
+            if check_done and waiting_sign:
+                rec.sudo().with_context(
+                    skip_validation_check=True,
+                    skip_check_state_condition=True,
+                    vpk_skip_tier_gate=True,
+                ).write(
+                    {
+                        "state": "sent_for_sign",
+                        "vpk_secretary_screen_state": False,
+                    }
+                )
+
     def _validate_tier(self, tiers=False):
         res = super()._validate_tier(tiers)
         for rec in self:
@@ -2954,6 +2989,8 @@ class OfficialDocument(models.Model):
                         "signed_on": rec.signed_on or fields.Datetime.now(),
                     }
                 )
+            else:
+                rec._vpk_mark_sent_for_sign_if_ready()
             if rec.validation_status == "validated":
                 egp_docs = rec.env["purchase.requisition.egp.document"].sudo().search(
                     [("official_document_id", "=", rec.id)]
@@ -2983,7 +3020,7 @@ class OfficialDocument(models.Model):
         secretary = self._vpk_director_secretary_user()
         returned = self.browse()
         if secretary:
-            for rec in self.filtered(lambda doc: doc.state == "to_approve"):
+            for rec in self.filtered(lambda doc: doc.state in doc._VPK_SIGNING_STATES):
                 secretary_rejected = rec.review_ids.filtered(
                     lambda review: review.status == "rejected"
                     and secretary in review.reviewer_ids
@@ -3111,7 +3148,13 @@ class OfficialDocument(models.Model):
                 raise UserError(_("เฉพาะเลขาผู้อำนวยการที่กำลังกลั่นกรองเอกสารนี้"))
             if rec.vpk_secretary_screen_state != "checked":
                 raise UserError(_("กรุณากดตรวจสอบแล้ว ก่อนส่งผู้อำนวยการ"))
-        return self.validate_tier()
+        res = self.validate_tier()
+        self._vpk_mark_sent_for_sign_if_ready()
+        for rec in self.filtered(lambda doc: doc.state == "sent_for_sign"):
+            rec.sudo().message_post(
+                body=_("เลขาผู้อำนวยการส่งเอกสารให้ผู้อำนวยการลงนามแล้ว")
+            )
+        return res
 
     def _vpk_director_secretary_user(self):
         return self.env.ref(
@@ -3126,7 +3169,9 @@ class OfficialDocument(models.Model):
             return self.env["tier.review"]
         Review = self.env["tier.review"].sudo()
         created = Review.browse()
-        for doc in self.filtered(lambda item: item.state == "to_approve" and item.signer_id):
+        for doc in self.filtered(
+            lambda item: item.state in item._VPK_SIGNING_STATES and item.signer_id
+        ):
             if doc.signer_id == secretary:
                 continue
             reviews = doc.review_ids

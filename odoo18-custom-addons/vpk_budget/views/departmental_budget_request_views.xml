@@ -145,6 +145,7 @@
                                     type="object"
                                     string="สร้างตัวอย่างปริมาณ/ราคา"
                                     class="btn-secondary"
+                                    groups="vpk_budget.group_vpk_budget_manager"
                                     invisible="not can_edit_request_content or not has_material_details"
                                     confirm="ระบบจะใส่ปริมาณที่ขอและราคาต่อหน่วยแบบตัวอย่างให้รายการสินค้าทั้งหมดในคำของบนี้ ต้องการดำเนินการต่อหรือไม่?"
                                 />

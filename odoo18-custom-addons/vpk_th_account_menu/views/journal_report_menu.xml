@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_vpk_journal_reports"
+              name="สมุดรายวัน"
+              parent="account.menu_finance_entries"
+              sequence="12"
+              groups="account.group_account_readonly"/>
+
+    <menuitem id="menu_vpk_journal_sales"
+              name="สมุดรายวันขาย"
+              parent="menu_vpk_journal_reports"
+              action="account.action_account_moves_journal_sales"
+              sequence="10"/>
+    <menuitem id="menu_vpk_journal_purchase"
+              name="สมุดรายวันซื้อ"
+              parent="menu_vpk_journal_reports"
+              action="account.action_account_moves_journal_purchase"
+              sequence="20"/>
+    <menuitem id="menu_vpk_journal_bank_cash"
+              name="สมุดรายวันรับ-จ่ายเงิน"
+              parent="menu_vpk_journal_reports"
+              action="account.action_account_moves_journal_bank_cash"
+              sequence="30"/>
+    <menuitem id="menu_vpk_journal_misc"
+              name="สมุดรายวันทั่วไป"
+              parent="menu_vpk_journal_reports"
+              action="account.action_account_moves_journal_misc"
+              sequence="40"/>
+</odoo>

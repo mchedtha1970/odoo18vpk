@@ -376,7 +376,7 @@ class PurchaseRequestBudgetProductWizard(models.TransientModel):
             extras.append(_("ข้ามสินค้าที่งบหมดแล้ว %s รายการ") % skipped_no_budget)
         if extras:
             message += " (%s)" % " / ".join(extras)
-        request.message_post(body=message)
+        request._vpk_log_note(message)
         return {"type": "ir.actions.act_window_close"}
 
 

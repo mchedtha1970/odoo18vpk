@@ -2000,11 +2000,20 @@ class DepartmentalBudgetRequest(models.Model):
 
     @api.model
     def _user_sees_all_budget_requests(self):
-        """Budget Unit and Manager see every department and every form type."""
+        """Budget Unit, Budget Manager and executives see every department.
+
+        BUD-OFF and BUD-MGR carry group_budget_request_budget_unit, ALL-EXE carries
+        group_role_all_exe. Everyone else is limited to their own department.
+        """
         user = self.env.user
-        return user.has_group(
+        sees_all = user.has_group(
             "vpk_budget.group_vpk_budget_manager"
         ) or user.has_group("vpk_budget.group_budget_request_budget_unit")
+        if not sees_all and self.env.ref(
+            "vpk_access_role.group_role_all_exe", raise_if_not_found=False
+        ):
+            sees_all = user.has_group("vpk_access_role.group_role_all_exe")
+        return sees_all
 
     @api.model
     def action_open_budget_requests(self, form_type_id=False):

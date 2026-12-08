@@ -400,12 +400,12 @@ class PurchaseRequest(models.Model):
                 request.with_context(skip_budget_check_reset=True).write(
                     {"budget_reservation_active": True}
                 )
-                request.message_post(
-                    body=_("คืนสถานะจองงบ PR หลังยกเลิก/ลดใบสั่งซื้อที่เกี่ยวข้อง")
+                request._vpk_log_note(
+                    _("คืนสถานะจองงบ PR หลังยกเลิก/ลดใบสั่งซื้อที่เกี่ยวข้อง")
                 )
             elif line_vals_needed:
-                request.message_post(
-                    body=_("ปรับรายการงบที่จองของ PR หลังเปลี่ยนแปลงใบสั่งซื้อ")
+                request._vpk_log_note(
+                    _("ปรับรายการงบที่จองของ PR หลังเปลี่ยนแปลงใบสั่งซื้อ")
                 )
     def _uses_product_allocation_check(self):
         """วัสดุ/ครุภัณฑ์ เช็คงบจากยอดจัดสรรของสินค้า ไม่ใช้ก้อนหมวดทั้งก้อน."""
@@ -1077,15 +1077,15 @@ class PurchaseRequest(models.Model):
             new_amount = request.budget_requested_amount
             if abs((old_amount or 0.0) - (new_amount or 0.0)) < 1e-6:
                 # No real change in reserved total — still log briefly
-                request.message_post(
-                    body=_(
+                request._vpk_log_note(
+                    _(
                         "ตรวจการจองงบประมาณหลังแก้ไขรายการ — ยอดจองยังเป็น %(amount)s"
                     )
                     % {"amount": request._format_budget_amount(new_amount)}
                 )
             else:
-                request.message_post(
-                    body=_(
+                request._vpk_log_note(
+                    _(
                         "ปรับปรุงการจองงบประมาณหลังแก้ไขจำนวน/ราคา\n"
                         "คืนจองเดิม: %(old)s\n"
                         "กันงบใหม่: %(new)s"
@@ -1133,6 +1133,24 @@ class PurchaseRequest(models.Model):
             },
         }
 
+    def _vpk_log_note(self, body):
+        """บันทึกในแชทได้แม้ผู้ใช้ไม่มีอีเมล ไม่ให้การโหลดรายการถูกยกเลิกทั้งก้อน."""
+        for request in self:
+            partner = request.env.user.partner_id
+            company = request.company_id or request.env.company
+            email_from = (
+                partner.email_formatted
+                or company.email_formatted
+                or "noreply@localhost"
+            )
+            request.message_post(
+                body=body,
+                author_id=partner.id,
+                email_from=email_from,
+                subtype_xmlid="mail.mt_note",
+            )
+        return True
+
     def action_open_budget_product_wizard(self):
         self.ensure_one()
         if self.state != "draft":
@@ -1177,7 +1195,7 @@ class PurchaseRequest(models.Model):
             raise UserError(_("ไม่มีรายการสินค้าให้ล้าง"))
         count = len(lines)
         lines.unlink()
-        self.message_post(body=_("ล้างรายการสินค้า %s รายการ") % count)
+        self._vpk_log_note(_("ล้างรายการสินค้า %s รายการ") % count)
         return True
 
     def action_check_budget_status(self):

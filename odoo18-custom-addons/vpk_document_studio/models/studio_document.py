@@ -154,6 +154,15 @@ class DocumentStudioDocument(models.Model):
     docx_filename = fields.Char(string="ชื่อไฟล์ Word", copy=False)
     pdf_file = fields.Binary(string="ไฟล์ PDF", attachment=True, copy=False)
     pdf_filename = fields.Char(string="ชื่อไฟล์ PDF", copy=False)
+    has_pdf = fields.Boolean(
+        string="มีไฟล์ PDF",
+        compute="_compute_has_pdf",
+    )
+
+    @api.depends("pdf_file", "pdf_filename")
+    def _compute_has_pdf(self):
+        for rec in self:
+            rec.has_pdf = bool(rec.pdf_filename or rec.pdf_file)
     user_id = fields.Many2one(
         comodel_name="res.users",
         string="ผู้สร้าง",
@@ -194,7 +203,7 @@ class DocumentStudioDocument(models.Model):
     def _compute_field_schema_json(self):
         for rec in self:
             rec.field_schema_json = (
-                rec.template_id._field_schema() if rec.template_id else []
+                rec.template_id.sudo()._field_schema() if rec.template_id else []
             )
 
     @api.model
@@ -402,14 +411,29 @@ class DocumentStudioDocument(models.Model):
                 )
         return result
 
+    def _vpk_log_note(self, body):
+        """บันทึกในแชทได้แม้ผู้ใช้ไม่มีอีเมล ไม่ให้การสร้างไฟล์ถูกยกเลิก."""
+        for document in self:
+            partner = document.env.user.partner_id
+            company = document.company_id or document.env.company
+            email_from = (
+                partner.email_formatted
+                or company.email_formatted
+                or "noreply@localhost"
+            )
+            document.message_post(
+                body=body,
+                author_id=partner.id,
+                email_from=email_from,
+                subtype_xmlid="mail.mt_note",
+            )
+        return True
+
     def action_save_body(self):
         self.ensure_one()
         if not (self.body or "").strip():
             raise UserError(_("ยังไม่มีเนื้อหาให้บันทึก"))
-        self.message_post(
-            body=_("บันทึกเนื้อหาเอกสารแล้ว"),
-            subtype_xmlid="mail.mt_note",
-        )
+        self._vpk_log_note(_("บันทึกเนื้อหาเอกสารแล้ว"))
         return True
 
     def _values(self):
@@ -575,10 +599,7 @@ class DocumentStudioDocument(models.Model):
                 field_name: filename,
             }
         )
-        self.message_post(
-            body=_("สร้างไฟล์ %s แล้ว") % filename,
-            subtype_xmlid="mail.mt_note",
-        )
+        self._vpk_log_note(_("สร้างไฟล์ %s แล้ว") % filename)
 
     def action_generate_docx(self):
         self.ensure_one()

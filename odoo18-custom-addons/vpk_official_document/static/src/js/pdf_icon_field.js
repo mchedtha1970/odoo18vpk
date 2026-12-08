@@ -84,9 +84,10 @@ const vpkPdfIconField = {
     additionalClasses: ["o_vpk_pdf_icon_field"],
     listViewWidth: 56,
     fieldDependencies: [
+        // Keep only fields shared by studio + official documents.
+        // Do not depend on pdf_attachment_id: studio documents use pdf_file instead.
         { name: "has_pdf", type: "boolean" },
         { name: "pdf_filename", type: "char" },
-        { name: "pdf_attachment_id", type: "many2one" },
     ],
     isEmpty: () => false,
 };

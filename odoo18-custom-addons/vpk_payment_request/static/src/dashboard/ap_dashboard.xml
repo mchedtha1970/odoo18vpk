@@ -47,6 +47,7 @@
                                     <tr>
                                         <th>ใบขออนุมัติเบิกจ่าย</th>
                                         <th>PO</th>
+                                        <th>วิธีเบิกจ่าย</th>
                                         <th>ผู้ขาย</th>
                                         <th>ใบตรวจรับ</th>
                                         <th class="num">จำนวนเงิน (บาท)</th>
@@ -62,6 +63,12 @@
                                         <tr>
                                             <td><a href="#" t-on-click.prevent="() => this.openDocument(row)"><strong t-esc="row.name"/></a></td>
                                             <td><a href="#" t-if="row.po_id" t-on-click.prevent="() => this.openPurchaseOrder(row)" t-esc="row.po_name"/></td>
+                                            <td>
+                                                <span t-if="row.po_disbursement_label"
+                                                      t-att-class="'o_vpk_ap_pill pay-' + row.po_disbursement_type"
+                                                      t-esc="row.po_disbursement_label"/>
+                                                <span t-else="" class="text-muted">—</span>
+                                            </td>
                                             <td t-esc="row.vendor"/>
                                             <td t-esc="row.wa"/>
                                             <td class="num" t-esc="formatMoney(row.amount)"/>
@@ -95,7 +102,7 @@
                                         </tr>
                                     </t>
                                     <tr t-if="!visibleRows.length">
-                                        <td colspan="10" class="empty">ไม่มีรายการในสถานะนี้</td>
+                                        <td colspan="11" class="empty">ไม่มีรายการในสถานะนี้</td>
                                     </tr>
                                 </tbody>
                             </table>

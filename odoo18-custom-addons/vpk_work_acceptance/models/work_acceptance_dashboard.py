@@ -21,12 +21,24 @@ class WorkAcceptance(models.Model):
         now = fields.Datetime.now()
         goods_rows, goods_count = self._dashboard_goods_rows(company)
         service_rows, service_count = self._dashboard_service_rows(company)
+        waiting_qc = self._dashboard_waiting_qc_pickings(company)
         draft_was = self.search(
             [
                 ("state", "=", "draft"),
                 ("company_id", "=", company.id),
             ]
         )
+        blocked_drafts = draft_was.filtered(
+            lambda wa: wa.qc_status not in ("passed", "not_required")
+        )
+        waiting_qc_action = {
+            "type": "ir.actions.act_window",
+            "name": _("ใบรับสินค้ารอ QC"),
+            "res_model": "stock.picking",
+            "view_mode": "list,form",
+            "views": [(False, "list"), (False, "form")],
+            "domain": [("id", "in", waiting_qc.ids)],
+        }
         accepted_domain = [
             ("state", "=", "accept"),
             ("company_id", "=", company.id),
@@ -49,23 +61,35 @@ class WorkAcceptance(models.Model):
             "all_action": all_action,
             "kpis": [
                 {
+                    "id": "waiting_qc",
+                    "label": "รอ QC",
+                    "hint": "ใบรับสินค้าที่ยังไม่ผ่าน QC ยังตรวจรับไม่ได้",
+                    "value": str(len(waiting_qc)),
+                    "tone": "warn" if waiting_qc else "muted",
+                    "action": waiting_qc_action if waiting_qc else False,
+                },
+                {
                     "id": "goods",
                     "label": "สินค้าพร้อมตรวจรับ",
-                    "hint": "คลัง QC และรับเข้าคลังแล้ว รอกรรมการตรวจรับ",
+                    "hint": "QC ผ่านแล้ว รอกรรมการตรวจรับ",
                     "value": str(goods_count),
                     "tone": "navy" if goods_count else "muted",
                 },
                 {
                     "id": "services",
                     "label": "บริการพร้อมตรวจรับ",
-                    "hint": "มีใบแจ้งหนี้จากผู้ขายแล้ว รอกรรมการตรวจรับ",
+                    "hint": "งานบริการ (ไม่ต้อง QC) มีใบแจ้งหนี้แล้ว",
                     "value": str(service_count),
                     "tone": "gold" if service_count else "muted",
                 },
                 {
                     "id": "draft",
                     "label": "ใบตรวจรับฉบับร่าง",
-                    "hint": "สร้างแล้ว ยังไม่กดตรวจรับ",
+                    "hint": (
+                        _("สร้างแล้ว ยังไม่ตรวจรับ · รอ QC %s ใบ") % len(blocked_drafts)
+                        if blocked_drafts
+                        else _("สร้างแล้ว ยังไม่ตรวจรับ")
+                    ),
                     "value": str(len(draft_was)),
                     "tone": "warn" if draft_was else "muted",
                     "action": draft_action,
@@ -80,8 +104,8 @@ class WorkAcceptance(models.Model):
                 },
             ],
             "goods": {
-                "title": "สินค้าที่รับเข้าคลังแล้ว",
-                "empty": "ยังไม่มีสินค้าที่คลังรับเข้าและรอตรวจรับ",
+                "title": "สินค้าที่ QC ผ่านแล้ว",
+                "empty": "ยังไม่มีสินค้าที่ QC ผ่านและรอตรวจรับ",
                 "rows": goods_rows,
             },
             "services": {
@@ -113,6 +137,8 @@ class WorkAcceptance(models.Model):
             return self._dashboard_form_action("account.move", rec_id)
         if kind == "qc":
             return self._dashboard_form_action("vpk.stock.qc", rec_id)
+        if kind == "contract":
+            return self._dashboard_form_action("purchase.contract", rec_id)
         if kind == "po":
             order = self.env["purchase.order"].browse(rec_id).exists()
             if not order:
@@ -156,46 +182,54 @@ class WorkAcceptance(models.Model):
         }
 
     def _dashboard_goods_rows(self, company):
-        Picking = self.env["stock.picking"]
-        pickings = Picking.search(
+        """สินค้าที่ QC ผ่านแล้ว และยังตรวจรับไม่ครบ."""
+        qcs = self.env["vpk.stock.qc"].search(
             [
-                ("state", "=", "done"),
-                ("picking_type_code", "=", "incoming"),
+                ("state", "=", "passed"),
                 ("purchase_id", "!=", False),
+                ("purchase_id.state", "in", _PO_STATES),
+                ("picking_id.state", "!=", "cancel"),
                 ("company_id", "=", company.id),
             ],
-            order="date_done desc",
+            order="date_done desc, id desc",
             limit=400,
         )
         latest = {}
-        for picking in pickings:
-            order = picking.purchase_id
-            if order.id not in latest:
-                latest[order.id] = picking
+        for qc in qcs:
+            latest.setdefault(qc.purchase_id.id, qc)
         rows = []
-        for order_id, picking in latest.items():
-            order = picking.purchase_id
-            if order.state not in _PO_STATES:
-                continue
+        for qc in latest.values():
+            order = qc.purchase_id
             pending_qty, pending_amount = self._dashboard_goods_pending(order)
-            if (
-                float_compare(pending_qty, 0.0, precision_rounding=0.0001) <= 0
-            ):
+            if float_compare(pending_qty, 0.0, precision_rounding=0.0001) <= 0:
                 continue
-            qc = order._vpk_latest_receipt_qc()
             rows.append(
                 self._dashboard_po_row(
                     order,
                     source="goods",
-                    source_label=picking.name,
-                    source_key=f"picking:{picking.id}",
-                    when=self._dashboard_format_dt(picking.date_done),
+                    source_label=qc.picking_id.name,
+                    source_key=f"picking:{qc.picking_id.id}",
+                    when=self._dashboard_format_dt(qc.date_done),
                     pending_qty=pending_qty,
                     pending_amount=pending_amount,
                     qc=qc,
                 )
             )
         return rows[:20], len(rows)
+
+    def _dashboard_waiting_qc_pickings(self, company):
+        """ใบรับสินค้าที่ยังไม่ผ่าน QC จึงยังตรวจรับไม่ได้."""
+        pickings = self.env["stock.picking"].search(
+            [
+                ("picking_type_code", "=", "incoming"),
+                ("state", "not in", ("draft", "done", "cancel")),
+                ("purchase_id.state", "in", _PO_STATES),
+                ("company_id", "=", company.id),
+            ]
+        )
+        return pickings.filtered(
+            lambda picking: not picking.qc_ids.filtered(lambda qc: qc.state == "passed")
+        )
 
     def _dashboard_service_rows(self, company):
         Move = self.env["account.move"]
@@ -239,12 +273,24 @@ class WorkAcceptance(models.Model):
         return rows[:20], len(rows)
 
     def _dashboard_goods_pending(self, order):
+        """จำนวนที่ QC ผ่านแล้ว หักที่ตรวจรับไปแล้ว."""
+        passed = {}
+        for qc in order.qc_ids.filtered(
+            lambda qc: qc.state == "passed" and qc.picking_id.state != "cancel"
+        ):
+            for move in qc.picking_id.move_ids.filtered(
+                lambda move: move.state != "cancel" and move.purchase_line_id
+            ):
+                line = move.purchase_line_id
+                passed[line.id] = passed.get(line.id, 0.0) + move.product_uom._compute_quantity(
+                    move.quantity or move.product_uom_qty, line.product_uom
+                )
         qty = 0.0
         amount = 0.0
         for line in order.order_line:
             if line.display_type or self._dashboard_is_service_line(line):
                 continue
-            pending = max((line.qty_received or 0.0) - (line.qty_accepted or 0.0), 0.0)
+            pending = max(passed.get(line.id, 0.0) - (line.qty_accepted or 0.0), 0.0)
             if float_compare(pending, 0.0, precision_rounding=line.product_uom.rounding or 0.01) <= 0:
                 continue
             qty += pending
@@ -310,12 +356,14 @@ class WorkAcceptance(models.Model):
             "wa_name": wa.name if wa else False,
         }
         row.update(self._dashboard_qc_fields(qc))
+        row.update(self._dashboard_project_fields(order))
         return row
 
     def _dashboard_wa_row(self, wa):
         qc = wa.qc_id or (
             wa.purchase_id._vpk_latest_receipt_qc() if wa.purchase_id else False
         )
+        ready = wa.qc_status in ("passed", "not_required")
         row = {
             "key": f"wa:{wa.id}",
             "source": "draft",
@@ -326,14 +374,41 @@ class WorkAcceptance(models.Model):
             "source_key": f"wa:{wa.id}",
             "when": self._dashboard_format_dt(wa.date_due or wa.date_receive),
             "qty": self._dashboard_format_qty(sum(wa.wa_line_ids.mapped("product_qty"))),
-            "amount": "",
-            "status": "draft",
-            "status_label": _("ฉบับร่าง"),
+            "amount": self._dashboard_format_money(
+                sum(wa.wa_line_ids.mapped("price_subtotal")),
+                wa.currency_id or wa.purchase_id.currency_id,
+            ),
+            "status": "accept_ready" if ready else "blocked",
+            "status_label": dict(
+                passed=_("พร้อมตรวจรับ"),
+                not_required=_("พร้อมตรวจรับ"),
+                failed=_("QC ไม่ผ่าน"),
+            ).get(wa.qc_status, _("รอ QC")),
             "wa_key": f"wa:{wa.id}",
             "wa_name": wa.name,
         }
         row.update(self._dashboard_qc_fields(qc))
+        row.update(self._dashboard_project_fields(wa.purchase_id))
         return row
+
+    def _dashboard_project_fields(self, order):
+        if not order:
+            return {"project_ref": "", "project_name": "", "contract_label": "", "contract_key": False}
+        requisition = order._vpk_linked_requisitions()[:1]
+        request = order._vpk_linked_purchase_requests()[:1]
+        project_ref = requisition.egp_reference or (
+            request.egp_project_reference if "egp_project_reference" in request._fields else ""
+        )
+        project_name = requisition.egp_project_name or (
+            request.egp_project_name if "egp_project_name" in request._fields else ""
+        )
+        contract = order.sudo().contract_id
+        return {
+            "project_ref": project_ref or "",
+            "project_name": project_name or "",
+            "contract_label": contract.name if contract else "",
+            "contract_key": f"contract:{contract.id}" if contract else False,
+        }
 
     def _dashboard_qc_fields(self, qc):
         if not qc:

@@ -20,6 +20,7 @@ class CommitteeConfirmWizard(models.TransientModel):
     )
     summary = fields.Html(compute="_compute_summary")
     decline_reason = fields.Char(string="เหตุผลที่ไม่สามารถรับได้")
+    decline_only = fields.Boolean()
 
     @api.model
     def default_get(self, fields_list):

@@ -22,6 +22,7 @@ CONFIG_FIELDS = [
     'badge_style',
     'sidebar_width',
     'sidebar_collapsed_width',
+    'chatter_width',
 ]
 
 

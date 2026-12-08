@@ -44,4 +44,14 @@ class StockPicking(models.Model):
                 "context": {"default_purchase_id": order.id},
                 "target": "current",
             }
+        if not self.env["work.acceptance"]._vpk_is_procurement_user():
+            if self.company_id.vpk_wa_create_mode == "auto_qc":
+                raise UserError(
+                    _("ยังไม่มีใบตรวจรับของ %s ระบบจะสร้างให้อัตโนมัติเมื่อตรวจ QC ผ่าน")
+                    % order.name
+                )
+            raise UserError(
+                _("ยังไม่มีใบตรวจรับของ %s กรุณารอเจ้าหน้าที่จัดซื้อสร้างใบตรวจรับ")
+                % order.name
+            )
         return order.with_context(create_wa=True).action_view_wa()

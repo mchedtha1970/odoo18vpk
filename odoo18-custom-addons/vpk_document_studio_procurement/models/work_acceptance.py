@@ -44,6 +44,9 @@ class WorkAcceptance(models.Model):
         }
 
     def action_create_inspection_report(self):
+        return self.action_create_studio_inspection_report()
+
+    def action_create_studio_inspection_report(self):
         """ออกใบตรวจรับจากแบบฟอร์ม Document Studio (ถ้าออกแล้วเปิดฉบับเดิม)."""
         self.ensure_one()
         Document = self.env["vpk.document.studio.document"]

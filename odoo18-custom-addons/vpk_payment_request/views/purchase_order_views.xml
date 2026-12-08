@@ -37,4 +37,30 @@
             </xpath>
         </field>
     </record>
+
+    <record id="purchase_order_view_tree_payment_request" model="ir.ui.view">
+        <field name="name">purchase.order.list.payment.request</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_view_tree"/>
+        <field name="arch" type="xml">
+            <field name="invoice_status" position="before">
+                <field name="payment_request_sign_status" string="อนุมัติเบิกจ่าย" widget="badge" optional="show"
+                       decoration-warning="payment_request_sign_status == 'waiting'"
+                       decoration-success="payment_request_sign_status == 'signed'"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="purchase_order_kpis_tree_payment_request" model="ir.ui.view">
+        <field name="name">purchase.order.kpis.list.payment.request</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_kpis_tree"/>
+        <field name="arch" type="xml">
+            <field name="invoice_status" position="before">
+                <field name="payment_request_sign_status" string="อนุมัติเบิกจ่าย" widget="badge" optional="show"
+                       decoration-warning="payment_request_sign_status == 'waiting'"
+                       decoration-success="payment_request_sign_status == 'signed'"/>
+            </field>
+        </field>
+    </record>
 </odoo>

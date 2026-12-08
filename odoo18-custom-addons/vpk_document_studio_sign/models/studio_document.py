@@ -9,7 +9,7 @@ from odoo.exceptions import UserError
 from .pdf_stamp import SignatureStampError, stamp_signature_on_pdf
 
 THAI_DIGITS = str.maketrans("0123456789", "๐๑๒๓๔๕๖๗๘๙")
-SIGN_LOCKED_STATES = ("to_approve", "approved")
+SIGN_LOCKED_STATES = ("to_approve", "sent_for_sign", "approved")
 
 _logger = logging.getLogger(__name__)
 
@@ -17,19 +17,22 @@ _logger = logging.getLogger(__name__)
 class DocumentStudioDocument(models.Model):
     _name = "vpk.document.studio.document"
     _inherit = ["vpk.document.studio.document", "tier.validation"]
-    _state_from = ["draft", "generated", "to_approve"]
+    _state_from = ["draft", "generated", "to_approve", "sent_for_sign"]
     _state_to = ["approved"]
     _cancel_state = "cancelled"
     _tier_validation_manual_config = True
+    _VPK_SIGNING_STATES = ("to_approve", "sent_for_sign")
 
     state = fields.Selection(
         selection_add=[
             ("to_approve", "รออนุมัติ"),
+            ("sent_for_sign", "ส่งลงนามแล้ว"),
             ("approved", "อนุมัติแล้ว"),
             ("cancelled", "ยกเลิก"),
         ],
         ondelete={
             "to_approve": "set default",
+            "sent_for_sign": "set default",
             "approved": "set default",
             "cancelled": "set default",
         },
@@ -86,7 +89,7 @@ class DocumentStudioDocument(models.Model):
         for rec in self:
             if rec.state == "approved":
                 rec.signature_state = "signed"
-            elif rec.state == "to_approve":
+            elif rec.state in self._VPK_SIGNING_STATES:
                 rec.signature_state = "waiting"
             else:
                 rec.signature_state = "not_sent"
@@ -239,6 +242,11 @@ class DocumentStudioDocument(models.Model):
             limit=1,
         )
 
+    def action_get_pdf_attachment_id(self):
+        """Return the current PDF attachment id for the sign viewer reload."""
+        self.ensure_one()
+        return self._get_pdf_attachment().id or False
+
     def _vpk_check_can_send(self):
         self.ensure_one()
         if not self._vpk_signing_enabled():
@@ -252,7 +260,7 @@ class DocumentStudioDocument(models.Model):
         """Let the user choose between signing in the system and signing on paper."""
         self.ensure_one()
         self._vpk_check_can_send()
-        if self.state == "to_approve":
+        if self.state in self._VPK_SIGNING_STATES:
             raise UserError(_("เอกสารถูกส่งลงนามแล้ว กำลังรอลงนาม"))
         return {
             "type": "ir.actions.act_window",
@@ -266,7 +274,7 @@ class DocumentStudioDocument(models.Model):
     def action_send_for_signature(self):
         for rec in self:
             rec._vpk_check_can_send()
-            if rec.state == "to_approve":
+            if rec.state in rec._VPK_SIGNING_STATES:
                 continue
             rec._vpk_check_approver_table()
             if not rec.pdf_file:
@@ -285,7 +293,7 @@ class DocumentStudioDocument(models.Model):
         """Wait for a signature on the printed document; nothing goes to the approvers' inbox."""
         for rec in self:
             rec._vpk_check_can_send()
-            if rec.state == "to_approve":
+            if rec.state in rec._VPK_SIGNING_STATES:
                 continue
             if not rec.pdf_file:
                 rec.action_generate_pdf()
@@ -303,7 +311,7 @@ class DocumentStudioDocument(models.Model):
 
     def _vpk_check_waiting_paper(self):
         self.ensure_one()
-        if self.state != "to_approve" or self.sign_method != "paper":
+        if self.state not in self._VPK_SIGNING_STATES or self.sign_method != "paper":
             raise UserError(_("เอกสาร %s ไม่ได้รอลงนามบนเอกสารกระดาษ") % self.display_name)
 
     def action_open_paper_signed_wizard(self):
@@ -366,6 +374,28 @@ class DocumentStudioDocument(models.Model):
         self.with_context(skip_validation_check=True).write({"state": "cancelled"})
         return True
 
+    def _vpk_mark_sent_for_sign_if_ready(self):
+        """After secretary/check step, show statusbar as ส่งลงนามแล้ว while waiting for sign."""
+        for rec in self.filtered(lambda doc: doc.state == "to_approve"):
+            check_done = rec.review_ids.filtered(
+                lambda review: review.status == "approved"
+                and review.vpk_approval_role == "check"
+            )
+            waiting_sign = rec.review_ids.filtered(
+                lambda review: review.status in ("pending", "waiting")
+                and (review.vpk_approval_role == "sign" or not review.vpk_approval_role)
+            )
+            if check_done and waiting_sign:
+                rec.sudo().with_context(
+                    skip_validation_check=True,
+                    skip_check_state_condition=True,
+                ).write(
+                    {
+                        "state": "sent_for_sign",
+                        "vpk_secretary_screen_state": False,
+                    }
+                )
+
     def _validate_tier(self, tiers=False):
         res = super()._validate_tier(tiers)
         for rec in self:
@@ -376,11 +406,13 @@ class DocumentStudioDocument(models.Model):
                     skip_check_state_condition=True,
                 ).write({"state": "approved", "signed_on": fields.Datetime.now()})
                 rec.sudo().message_post(body=_("ลงนามครบทุกลำดับแล้ว"))
+            else:
+                rec._vpk_mark_sent_for_sign_if_ready()
         return res
 
     def _rejected_tier(self, tiers=False):
         res = super()._rejected_tier(tiers)
-        for rec in self.filtered(lambda doc: doc.state == "to_approve"):
+        for rec in self.filtered(lambda doc: doc.state in doc._VPK_SIGNING_STATES):
             partners = rec.review_ids.mapped("requested_by.partner_id")
             rec.sudo().with_context(skip_validation_check=True).write(
                 {"state": "generated", "vpk_secretary_screen_state": False}
@@ -413,7 +445,7 @@ class DocumentStudioDocument(models.Model):
             "type_key": "%s:%s" % (self._name, self.document_type_id.code or ""),
             "context": self._vpk_review_card_context(),
             "signer_id": signer.id,
-            "hide_on_board": self.state not in ("to_approve", "approved"),
+            "hide_on_board": self.state not in (*self._VPK_SIGNING_STATES, "approved"),
         }
 
     # ------------------------------------------------------------------
@@ -437,7 +469,7 @@ class DocumentStudioDocument(models.Model):
         if not attachment:
             raise UserError(_("ยังไม่มีไฟล์ PDF กรุณากดพิมพ์ PDF ก่อน"))
         if can_sign is None:
-            can_sign = self.state == "to_approve" and bool(self.can_review)
+            can_sign = self.state in self._VPK_SIGNING_STATES and bool(self.can_review)
         secretary_screen = bool(self.vpk_secretary_can_screen)
         return {
             "type": "ir.actions.client",
@@ -464,7 +496,7 @@ class DocumentStudioDocument(models.Model):
 
     def action_apply_signature(self, signature, signature_box=None):
         self.ensure_one()
-        if self.state != "to_approve":
+        if self.state not in self._VPK_SIGNING_STATES:
             raise UserError(_("เอกสารต้องอยู่ในสถานะรออนุมัติจึงจะลงนามได้"))
         self.invalidate_recordset(["can_review"])
         if not self.can_review:
@@ -525,9 +557,12 @@ class DocumentStudioDocument(models.Model):
             if rec.vpk_secretary_screen_state != "checked":
                 raise UserError(_("กรุณากดตรวจสอบแล้วก่อนส่งต่อ"))
         res = self.sudo().validate_tier()
-        self.sudo().with_context(skip_validation_check=True).write(
-            {"vpk_secretary_screen_state": False}
-        )
+        self._vpk_mark_sent_for_sign_if_ready()
+        for rec in self.filtered(lambda doc: doc.state == "sent_for_sign"):
+            rec.sudo().message_post(
+                body=_("%s ส่งเอกสารให้ผู้อำนวยการลงนามแล้ว")
+                % self.env.user.display_name
+            )
         return res
 
     # ------------------------------------------------------------------

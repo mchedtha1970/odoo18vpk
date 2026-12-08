@@ -70,6 +70,25 @@ body.o_web_client.o_vpk_sidebar_menu {
         height: auto !important;
     }
 
+    // Narrow usable width: never pin a fixed aside width (overrides below)
+    &.vpk_chatter_force_bottom,
+    &.vpk_chatter_bottom {
+        .o-mail-Form-chatter,
+        .o-mail-Form-chatter.o-aside,
+        .o-mail-ChatterContainer,
+        .o-mail-ChatterContainer.o-aside {
+            flex: 0 0 auto !important;
+            flex-shrink: 1 !important;
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
+
+        .o_vpk_chatter_resizer {
+            display: none !important;
+        }
+    }
+
     // Wide tables: horizontal scroll via Odoo's table-responsive (avoid extra overflow clipping)
     .o_field_x2many_list,
     .o_field_widget.o_field_one2many {
@@ -110,14 +129,39 @@ body.o_web_client.o_vpk_sidebar_menu {
         }
     }
 
-    .o-mail-Form-chatter.o-aside,
-    .o-mail-ChatterContainer.o-aside {
-        flex: 0 1 34% !important;
-        flex-shrink: 1 !important;
-        min-width: 0 !important;
-        max-width: 34% !important;
-        width: auto !important;
+    &:not(.vpk_chatter_force_bottom):not(.vpk_chatter_bottom) {
+        .o-mail-Form-chatter.o-aside,
+        .o-mail-ChatterContainer.o-aside {
+            position: relative;
+            flex: 0 0 var(--vpk-chatter-width, 420px) !important;
+            flex-shrink: 0 !important;
+            width: var(--vpk-chatter-width, 420px) !important;
+            min-width: 280px !important;
+            max-width: 72% !important;
+        }
     }
+
+    .o_vpk_chatter_resizer {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 8px;
+        cursor: col-resize;
+        z-index: 5;
+        touch-action: none;
+
+        &:hover,
+        &.o_dragging {
+            background: color-mix(in srgb, var(--vpk-primary, #15803d) 28%, transparent);
+        }
+    }
+}
+
+body.o_vpk_chatter_resizing,
+body.o_vpk_chatter_resizing * {
+    cursor: col-resize !important;
+    user-select: none !important;
 }
 
 html body.o_web_client.o_vpk_sidebar_menu > .o_action_manager {

@@ -3,7 +3,7 @@
 
     <t t-name="vpk_procurement_inbox.ProcurementInboxDashboard">
         <Layout display="display">
-            <div class="o_vpk_procurement_inbox_dashboard h-100 d-flex flex-column">
+            <div class="o_vpk_procurement_inbox_dashboard">
                 <div class="o_vpk_dashboard_header">
                     <div class="o_vpk_dashboard_header_text">
                         <h2 class="mb-1">กล่องรวมงานใบขอซื้อ</h2>
@@ -76,6 +76,9 @@
                         t-att-class="state.activeFilter === 'total' ? 'active' : ''"
                         t-on-click="() => this.selectFilter('total')"
                     >
+                        <span class="o_vpk_inbox_kpi_icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+                        </span>
                         <div class="o_vpk_inbox_kpi_value"><t t-esc="state.stats.total"/></div>
                         <div class="o_vpk_inbox_kpi_label">ทั้งหมด</div>
                         <div class="o_vpk_inbox_kpi_amount">฿ <t t-esc="formatAmount(state.stats.amount_total)"/></div>
@@ -86,6 +89,9 @@
                         t-att-class="state.activeFilter === 'in_progress' ? 'active' : ''"
                         t-on-click="() => this.selectFilter('in_progress')"
                     >
+                        <span class="o_vpk_inbox_kpi_icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M8 6v12l10-6z"/></svg>
+                        </span>
                         <div class="o_vpk_inbox_kpi_value"><t t-esc="state.stats.in_progress"/></div>
                         <div class="o_vpk_inbox_kpi_label">กำลังดำเนินการ</div>
                     </button>
@@ -95,6 +101,9 @@
                         t-att-class="state.activeFilter === 'unassigned' ? 'active' : ''"
                         t-on-click="() => this.selectFilter('unassigned')"
                     >
+                        <span class="o_vpk_inbox_kpi_icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M7 4h10M7 20h10M8 4c0 4 4 5 4 8s-4 4-4 8M16 4c0 4-4 5-4 8s4 4 4 8"/></svg>
+                        </span>
                         <div class="o_vpk_inbox_kpi_value"><t t-esc="state.stats.unassigned"/></div>
                         <div class="o_vpk_inbox_kpi_label">รอมอบหมาย</div>
                     </button>
@@ -104,6 +113,9 @@
                         t-att-class="state.activeFilter === 'claimed' ? 'active' : ''"
                         t-on-click="() => this.selectFilter('claimed')"
                     >
+                        <span class="o_vpk_inbox_kpi_icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M8 12l3 3 5-6"/><circle cx="12" cy="12" r="8"/></svg>
+                        </span>
                         <div class="o_vpk_inbox_kpi_value"><t t-esc="state.stats.claimed"/></div>
                         <div class="o_vpk_inbox_kpi_label">มอบหมายแล้ว</div>
                     </button>
@@ -113,6 +125,9 @@
                         t-att-class="state.activeFilter === 'mine' ? 'active' : ''"
                         t-on-click="() => this.selectFilter('mine')"
                     >
+                        <span class="o_vpk_inbox_kpi_icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 19a7 7 0 0 1 14 0"/></svg>
+                        </span>
                         <div class="o_vpk_inbox_kpi_value"><t t-esc="state.stats.mine"/></div>
                         <div class="o_vpk_inbox_kpi_label">ของฉัน</div>
                     </button>
@@ -122,6 +137,9 @@
                         t-att-class="state.activeFilter === 'overdue' ? 'active' : ''"
                         t-on-click="() => this.selectFilter('overdue')"
                     >
+                        <span class="o_vpk_inbox_kpi_icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>
+                        </span>
                         <div class="o_vpk_inbox_kpi_value"><t t-esc="state.stats.overdue"/></div>
                         <div class="o_vpk_inbox_kpi_label">ค้างเกิน 3 วัน</div>
                     </button>
@@ -132,6 +150,9 @@
                         t-on-click="() => this.selectFilter('urgent')"
                         t-if="state.stats.has_urgency"
                     >
+                        <span class="o_vpk_inbox_kpi_icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M13 3L6 13h6l-1 8 8-12h-6z"/></svg>
+                        </span>
                         <div class="o_vpk_inbox_kpi_value"><t t-esc="state.stats.urgent"/></div>
                         <div class="o_vpk_inbox_kpi_label">เร่งด่วน</div>
                     </button>
@@ -225,7 +246,7 @@
                     <button type="button" class="btn btn-link btn-sm" t-on-click="clearExtraFilter">ล้างตัวกรอง</button>
                 </div>
 
-                <div class="o_vpk_dashboard_body flex-grow-1" t-if="state.ready and viewProps">
+                <div class="o_vpk_dashboard_body" t-if="state.ready and viewProps">
                     <t t-if="state.stats.total">
                         <View t-props="viewProps" t-key="viewKey"/>
                     </t>

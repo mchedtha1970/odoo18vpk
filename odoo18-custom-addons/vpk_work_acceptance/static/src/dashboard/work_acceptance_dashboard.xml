@@ -8,7 +8,7 @@
                         <div class="o_vpk_wa_dash_kicker">คณะกรรมการตรวจรับ</div>
                         <h1>แดชบอร์ดตรวจรับมอบงาน</h1>
                         <p class="o_vpk_wa_dash_updated">
-                            ติดตามงานหลังคลังรับสินค้า และบริการที่มีใบแจ้งหนี้ส่งมา
+                            สินค้าต้องผ่าน QC ก่อนจึงตรวจรับได้ · บริการตรวจรับเมื่อมีใบแจ้งหนี้ส่งมา
                             <span> · อัปเดต </span>
                             <t t-esc="state.data.updated_at"/>
                         </p>
@@ -81,7 +81,15 @@
                             t-on-click="() => this.openItem(row.key)">
                         <span>
                             <strong t-esc="row.po_name"/>
-                            <small t-if="row.amount" t-esc="row.amount"/>
+                            <small t-if="row.project_ref">โครงการ <t t-esc="row.project_ref"/></small>
+                            <small t-if="row.project_name" class="o_vpk_wa_dash_project" t-att-title="row.project_name" t-esc="row.project_name"/>
+                            <button t-if="row.contract_key"
+                                    type="button"
+                                    class="o_vpk_wa_dash_doc"
+                                    t-on-click.stop="() => this.openItem(row.contract_key)">
+                                สัญญา <t t-esc="row.contract_label"/>
+                            </button>
+                            <small t-if="row.amount" class="o_vpk_wa_dash_amount">มูลค่าที่จะรับ <t t-esc="row.amount"/></small>
                         </span>
                         <span>
                             <em t-esc="row.source_label"/>

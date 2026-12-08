@@ -51,12 +51,12 @@
                             class="btn-primary"
                             icon="fa-paper-plane"
                             groups="purchase.group_purchase_user,purchase_request.group_purchase_request_user"
-                            invisible="state in ('to_approve', 'approved', 'cancelled')"/>
+                            invisible="state in ('to_approve', 'sent_for_sign', 'approved', 'cancelled')"/>
                     <button name="action_open_sign_viewer" type="object"
                             string="เปิดไฟล์เพื่อลงนาม"
                             class="btn-success"
                             icon="fa-pencil"
-                            invisible="state != 'to_approve' or not can_review"/>
+                            invisible="state not in ('to_approve', 'sent_for_sign') or not can_review"/>
                     <button name="action_request_saraban_number" type="object"
                             string="ขอเลขจากระบบสารบรรณ"
                             class="btn-primary"
@@ -76,7 +76,7 @@
                             string="กลับเป็นร่าง"
                             invisible="state == 'draft'"/>
                     <field name="state" widget="statusbar"
-                           statusbar_visible="draft,generated,to_approve,approved"/>
+                           statusbar_visible="draft,generated,to_approve,sent_for_sign,approved"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
@@ -281,7 +281,7 @@
                 <field name="state" widget="badge"
                        decoration-info="state == 'draft'"
                        decoration-success="state in ('generated', 'approved')"
-                       decoration-warning="state == 'to_approve'"
+                       decoration-warning="state in ('to_approve', 'sent_for_sign')"
                        decoration-muted="state == 'cancelled'"/>
             </list>
         </field>
@@ -423,7 +423,7 @@
                     class="btn-primary"
                     icon="fa-paper-plane"
                     groups="purchase.group_purchase_user,purchase_request.group_purchase_request_user"
-                    invisible="not official_document_id or official_state in ('to_approve', 'approved', 'cancelled') or signature_state in ('waiting', 'signed')"
+                    invisible="not official_document_id or official_state in ('to_approve', 'sent_for_sign', 'approved', 'cancelled') or signature_state in ('waiting', 'signed')"
                 />
                 <button
                     name="action_open_purchase_request"

@@ -131,6 +131,11 @@ class VpkThemeConfig(models.Model):
     )
     sidebar_width = fields.Integer(default=256)
     sidebar_collapsed_width = fields.Integer(default=80)
+    chatter_width = fields.Integer(
+        string="Side Chatter Width",
+        default=420,
+        help="ความกว้างของช่องแชทเมื่ออยู่ด้านข้าง หน่วยเป็นพิกเซล",
+    )
 
     @staticmethod
     def _clamp_sidebar_vals(vals):
@@ -140,6 +145,8 @@ class VpkThemeConfig(models.Model):
             vals["sidebar_collapsed_width"] = min(
                 120, max(56, int(vals["sidebar_collapsed_width"] or 80))
             )
+        if "chatter_width" in vals:
+            vals["chatter_width"] = min(800, max(280, int(vals["chatter_width"] or 420)))
         return vals
 
     @api.model_create_multi
@@ -185,6 +192,7 @@ class VpkThemeConfig(models.Model):
             "badge_style": self.badge_style,
             "sidebar_width": self.sidebar_width,
             "sidebar_collapsed_width": self.sidebar_collapsed_width,
+            "chatter_width": self.chatter_width,
         }
 
     @api.model

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- กลุ่มเทคนิคของครุภัณฑ์ต้องไม่พาสิทธิ์บัญชีมาด้วย ไม่เช่นนั้น AST-CUS ทุกหน่วยงานจะได้สิทธิ์บัญชีเต็ม
+         ถ้าอัปเกรดโมดูลครุภัณฑ์เดี่ยว ๆ ต้องอัปเกรด vpk_access_role ตามด้วย -->
+    <record id="vpk_asset_transfer.group_asset_transfer_user" model="res.groups">
+        <field name="implied_ids" eval="[(3, ref('account.group_account_user'))]"/>
+    </record>
+    <record id="vpk_asset_transfer.group_asset_transfer_manager" model="res.groups">
+        <field name="implied_ids" eval="[(3, ref('account.group_account_manager'))]"/>
+    </record>
+    <record id="vpk_asset_disposal.group_asset_disposal_user" model="res.groups">
+        <field name="implied_ids" eval="[(3, ref('account.group_account_user'))]"/>
+    </record>
+    <record id="vpk_asset_disposal.group_asset_disposal_manager" model="res.groups">
+        <field name="implied_ids" eval="[(3, ref('account.group_account_manager'))]"/>
+    </record>
+    <record id="vpk_asset_inventory.group_asset_inventory_officer" model="res.groups">
+        <field name="implied_ids" eval="[(3, ref('account.group_account_user'))]"/>
+    </record>
+
+    <!-- เมนูตั้งค่างบประมาณสำหรับ BUD-MGR -->
+    <record id="vpk_budget.menu_vpk_budget_configuration" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+    <record id="vpk_budget.menu_budget_fund_source" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+    <record id="vpk_budget.menu_budget_type" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+    <record id="vpk_budget.menu_budget_request_form_type" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+    <record id="vpk_budget.menu_budget_asset_category" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+    <record id="vpk_budget.menu_budget_group" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+    <record id="vpk_budget.menu_budget_group_list" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+    <record id="vpk_budget.menu_budget_material_sub_type" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+    <record id="vpk_budget.menu_vpk_budget_notify_rule" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+    <record id="vpk_budget.menu_budget_strategy" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_bud_mgr'))]"/>
+    </record>
+
+    <!-- ข้อมูลหลักสินค้าสำหรับ INV-MST -->
+    <record id="vpk_product_import.menu_vpk_product_import" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_inv_mst'))]"/>
+    </record>
+    <record id="vpk_product.menu_vpk_product_uom_change" model="ir.ui.menu">
+        <field name="groups_id" eval="[(4, ref('group_role_inv_mst'))]"/>
+    </record>
+
+    <!-- ตรวจนับแบบไม่เห็นยอด: INV-CNT ไม่เห็นยอดในระบบ -->
+    <record id="view_stock_quant_count_sheet_form_blind" model="ir.ui.view">
+        <field name="name">stock.quant.count.sheet.form.vpk.blind.count</field>
+        <field name="model">stock.quant.count.sheet</field>
+        <field name="inherit_id" ref="vpk_stock_location.view_stock_quant_count_sheet_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='line_ids']/list/field[@name='system_qty']" position="attributes">
+                <attribute name="groups">stock.group_stock_manager,vpk_access_role.group_role_inv_clk,vpk_access_role.group_role_inv_sup,vpk_access_role.group_role_warehouse,vpk_access_role.group_role_all_aud</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- เจ้าหน้าที่คลัง / หัวหน้าคลัง บันทึก QC ได้ (ไม่ต้องถือบทบาท INV-QC) -->
+    <record id="view_stock_qc_form_inv_roles" model="ir.ui.view">
+        <field name="name">vpk.stock.qc.form.inv.roles</field>
+        <field name="model">vpk.stock.qc</field>
+        <field name="inherit_id" ref="vpk_stock_qc.view_stock_qc_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_change_result']" position="attributes">
+                <attribute name="groups">vpk_stock_qc.group_qc_user,vpk_access_role.group_role_inv_clk,vpk_access_role.group_role_inv_sup</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_picking_form_qc_inv_roles" model="ir.ui.view">
+        <field name="name">stock.picking.form.qc.inv.roles</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="vpk_stock_qc.view_picking_form_receipt_qc"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_receipt_qc'][@groups]" position="attributes">
+                <attribute name="groups">vpk_stock_qc.group_qc_user,vpk_access_role.group_role_inv_clk,vpk_access_role.group_role_inv_sup</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

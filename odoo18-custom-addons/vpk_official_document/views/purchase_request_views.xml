@@ -67,7 +67,7 @@
                             <field name="state" widget="badge"
                                    decoration-info="state == 'draft'"
                                    decoration-success="state in ('generated', 'approved')"
-                                   decoration-warning="state == 'to_approve'"
+                                   decoration-warning="state in ('to_approve', 'sent_for_sign')"
                                    decoration-muted="state == 'cancelled'"/>
                             <button name="action_open_form" type="object" string="เปิด" icon="fa-external-link"/>
                             <button
@@ -78,7 +78,7 @@
                                 class="text-danger"
                                 confirm="ต้องการลบเอกสารนี้หรือไม่?"
                                 groups="purchase_request.group_purchase_request_user"
-                                invisible="state in ('to_approve', 'approved', 'cancelled')"
+                                invisible="state in ('to_approve', 'sent_for_sign', 'approved', 'cancelled')"
                             />
                         </list>
                     </field>

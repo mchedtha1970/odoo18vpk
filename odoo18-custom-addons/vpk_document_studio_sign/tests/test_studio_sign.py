@@ -129,6 +129,8 @@ class TestStudioSign(TransactionCase):
         self.assertTrue(action["params"]["secretary_screen"])
         as_checker.action_secretary_mark_checked()
         as_checker.action_secretary_send_director()
+        document.invalidate_recordset()
+        self.assertEqual(document.state, "sent_for_sign")
 
         as_director = document.with_user(self.director)
         as_director.invalidate_recordset()

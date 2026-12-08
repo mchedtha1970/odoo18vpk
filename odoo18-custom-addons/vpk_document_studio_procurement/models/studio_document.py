@@ -47,6 +47,18 @@ class DocumentStudioDocument(models.Model):
         store=True,
         index=True,
     )
+    vpk_signer_summary = fields.Char(
+        string="ลงนาม/อนุมัติ",
+        compute="_compute_vpk_signer_summary",
+    )
+
+    @api.depends("vpk_approver_line_ids.user_id", "vpk_approver_line_ids.sequence")
+    def _compute_vpk_signer_summary(self):
+        for rec in self:
+            lines = rec.vpk_approver_line_ids.filtered("user_id").sorted(
+                key=lambda line: (line.sequence, line.id)
+            )
+            rec.vpk_signer_summary = " → ".join(lines.mapped("user_id.name")) if lines else False
 
     # ------------------------------------------------------------------
     # Links and values
@@ -97,6 +109,9 @@ class DocumentStudioDocument(models.Model):
             if rec.wa_id:
                 if not rec.purchase_id and rec.wa_id.purchase_id:
                     vals["purchase_id"] = rec.wa_id.purchase_id.id
+                requisition = rec.wa_id.purchase_id.requisition_id
+                if not rec.requisition_id and requisition:
+                    vals["requisition_id"] = requisition.id
                 if not rec.request_id:
                     request = Values.request_from_acceptance(rec.wa_id)
                     if request:

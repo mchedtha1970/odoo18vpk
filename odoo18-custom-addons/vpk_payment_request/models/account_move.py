@@ -17,6 +17,61 @@ class AccountMove(models.Model):
         index=True,
         ondelete="set null",
     )
+    vpk_ref_purchase_id = fields.Many2one(
+        comodel_name="purchase.order",
+        string="ใบสั่งซื้ออ้างอิง",
+        compute="_compute_vpk_ref_documents",
+    )
+    vpk_ref_contract_id = fields.Many2one(
+        comodel_name="purchase.contract",
+        string="สัญญาอ้างอิง",
+        compute="_compute_vpk_ref_documents",
+    )
+    vpk_ref_wa_id = fields.Many2one(
+        comodel_name="work.acceptance",
+        string="ใบตรวจรับอ้างอิง",
+        compute="_compute_vpk_ref_documents",
+    )
+
+    @api.depends(
+        "payment_request_id",
+        "wa_id",
+        "contract_id",
+        "invoice_line_ids.purchase_line_id",
+    )
+    def _compute_vpk_ref_documents(self):
+        for move in self:
+            rec = move.sudo()
+            req = rec.payment_request_id
+            po = req.purchase_id or rec.invoice_line_ids.purchase_line_id.order_id[:1]
+            wa = req.wa_id or rec.wa_id
+            contract = rec.contract_id or po.contract_id or wa.contract_id
+            move.vpk_ref_purchase_id = po.id
+            move.vpk_ref_contract_id = contract.id
+            move.vpk_ref_wa_id = wa.id
+
+    def _vpk_open_ref_form(self, record):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": record.display_name,
+            "res_model": record._name,
+            "res_id": record.id,
+            "view_mode": "form",
+            "target": "current",
+        }
+
+    def action_vpk_open_ref_purchase(self):
+        return self._vpk_open_ref_form(self.vpk_ref_purchase_id)
+
+    def action_vpk_open_ref_contract(self):
+        return self._vpk_open_ref_form(self.vpk_ref_contract_id)
+
+    def action_vpk_open_ref_wa(self):
+        return self._vpk_open_ref_form(self.vpk_ref_wa_id)
+
+    def action_vpk_open_ref_payment_request(self):
+        return self._vpk_open_ref_form(self.payment_request_id)
 
     @api.model
     def get_ap_bill_approval_dashboard(self):

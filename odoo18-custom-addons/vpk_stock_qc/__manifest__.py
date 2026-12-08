@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "VPK Stock Receipt QC",
-    "version": "18.0.1.5.1",
+    "version": "18.0.1.5.2",
     "category": "Inventory",
     "summary": "ตรวจคุณภาพสินค้าขาเข้าก่อนรับเข้าคลัง",
     "author": "VPK",

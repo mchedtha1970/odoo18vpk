@@ -73,6 +73,7 @@ class PurchaseContract(models.Model):
         selection=[
             ("once", "จ่ายครั้งเดียว"),
             ("installment", "จ่ายตามงวดเงินที่กำหนด"),
+            ("invoice", "จ่ายตามใบแจ้งหนี้ (สร้างงวดเมื่อตรวจรับ)"),
         ],
         string="ประเภทการจ่ายเงิน",
         default="installment",
@@ -666,8 +667,13 @@ class PurchaseContract(models.Model):
                     )
             elif not contract.amount_total:
                 raise UserError(_("กรุณาระบุมูลค่ารวมสัญญาก่อนยืนยัน"))
-            if contract.quantity_policy != "unlimited" and contract.installment_ids:
-                installment_total = sum(contract.installment_ids.mapped("amount"))
+            planned = contract.installment_ids.filtered(lambda inst: not inst.auto_from_wa)
+            if (
+                contract.quantity_policy != "unlimited"
+                and contract.payment_type != "invoice"
+                and planned
+            ):
+                installment_total = sum(planned.mapped("amount"))
                 if abs(installment_total - contract.amount_total) > 0.01:
                     raise UserError(
                         _(
@@ -900,6 +906,12 @@ class PurchaseContractInstallment(models.Model):
     )
     date_planned = fields.Date(string="กำหนดจ่าย/เบิก")
     note = fields.Char(string="หมายเหตุ")
+    auto_from_wa = fields.Boolean(
+        string="สร้างจากใบตรวจรับ",
+        readonly=True,
+        copy=False,
+        help="งวดที่ระบบสร้างตอนสร้างใบตรวจรับ สำหรับสัญญาที่ไม่ได้กำหนดงวดไว้ล่วงหน้า",
+    )
     currency_id = fields.Many2one(
         related="contract_id.currency_id",
         store=True,

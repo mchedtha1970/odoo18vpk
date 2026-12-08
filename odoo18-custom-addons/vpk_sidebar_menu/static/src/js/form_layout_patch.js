@@ -12,10 +12,10 @@ import {
     lockNotebookMinHeight,
     normalizeNotebookListMargins,
 } from "./theme_utils";
+import { canUseSideChatter } from "./layout_utils";
 
 const BODY_CLASS = "o_vpk_sidebar_menu";
 const NOTEBOOK_MIN_HEIGHT = 400;
-const SIDE_CHATTER_MIN_MAIN = 900;
 
 function getEffectiveMainWidth() {
     const styles = getComputedStyle(document.documentElement);
@@ -127,17 +127,21 @@ patch(FormRenderer.prototype, {
         const mainWidth = getEffectiveMainWidth();
         const wantsBottom = body.classList.contains("vpk_chatter_bottom");
         const wantsRight = body.classList.contains("vpk_chatter_right");
+        // Prefer usable content width (viewport − sidebar), not raw window XXL.
+        const sideOk = canUseSideChatter(mainWidth);
 
-        if (wantsBottom || mainWidth < SIDE_CHATTER_MIN_MAIN) {
-            if (layout === "SIDE_CHATTER" || layout === "EXTERNAL_COMBO_XXL") {
+        if (wantsBottom || !sideOk) {
+            if (layout === "SIDE_CHATTER") {
                 return "BOTTOM_CHATTER";
             }
+            if (layout === "EXTERNAL_COMBO_XXL") {
+                return "EXTERNAL_COMBO";
+            }
+            return layout;
         }
 
-        if (wantsRight && !wantsBottom && mainWidth >= SIDE_CHATTER_MIN_MAIN) {
-            if (layout === "BOTTOM_CHATTER") {
-                return "SIDE_CHATTER";
-            }
+        if (wantsRight && sideOk && layout === "BOTTOM_CHATTER") {
+            return "SIDE_CHATTER";
         }
 
         return layout;

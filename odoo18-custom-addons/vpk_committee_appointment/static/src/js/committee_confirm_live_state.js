@@ -35,6 +35,30 @@ patch(FormController.prototype, {
             },
             () => [this.model.root.resId]
         );
+        useEffect(
+            (replyOnly) => {
+                if (!replyOnly) {
+                    return;
+                }
+                this.canEdit = false;
+                const root = this.model.root;
+                if (root.isInEdition && !root.isNew) {
+                    root.switchMode("readonly");
+                }
+            },
+            () => [this.model.root.data.committee_reply_only]
+        );
+    },
+
+    get className() {
+        const result = super.className;
+        if (
+            this.props.resModel === MODEL &&
+            this.model.root.data.committee_reply_only
+        ) {
+            result.o_vpk_committee_reply_only = true;
+        }
+        return result;
     },
 
     vpkOnCommitteeConfirm(payload) {

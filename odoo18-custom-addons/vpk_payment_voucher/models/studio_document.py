@@ -103,7 +103,7 @@ class DocumentStudioDocument(models.Model):
             for bill in voucher.bill_ids:
                 by_bill.setdefault(bill.id, voucher)
 
-        state_labels = dict(Voucher._fields["state"].selection)
+        state_labels = dict(Voucher._fields["state"].selection, to_approve=_("รอลงนาม"))
         for row in rows:
             voucher = by_bill.get(row.get("bill_id") or 0)
             if voucher:

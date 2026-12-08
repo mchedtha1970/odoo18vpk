@@ -1,6 +1,6 @@
 {
     "name": "VPK Budget",
-    "version": "18.0.3.4.2",
+    "version": "18.0.3.4.6",
     "category": "Accounting",
     "summary": "งบประมาณ แหล่งเงิน กลุ่มงบประมาณ คำของบ และบัญชีวิเคราะห์",
     "author": "VPK",

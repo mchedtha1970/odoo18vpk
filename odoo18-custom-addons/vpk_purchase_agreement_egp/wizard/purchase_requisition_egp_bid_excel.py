@@ -3,6 +3,8 @@
 
 import base64
 import io
+import re
+from string import ascii_uppercase
 
 from markupsafe import Markup
 
@@ -11,10 +13,13 @@ from odoo.exceptions import UserError
 
 try:
     import openpyxl
-    from openpyxl.styles import Alignment, Border, Font, PatternFill, Protection, Side
-    from openpyxl.utils import get_column_letter
 except ImportError:  # pragma: no cover
     openpyxl = None
+
+try:
+    import xlsxwriter
+except ImportError:  # pragma: no cover
+    xlsxwriter = None
 
 SHEET_NAME = "ราคาเสนอ"
 META_SHEET = "_vpk"
@@ -35,9 +40,30 @@ COLUMNS = [
 COL_ID, COL_QTY, COL_UNIT_PRICE, COL_SUBTOTAL = 1, 6, 10, 11
 
 
+def _col_letter(index):
+    """1-based column index -> Excel letter (supports >26)."""
+    result = []
+    while index:
+        index, rem = divmod(index - 1, 26)
+        result.append(ascii_uppercase[rem])
+    return "".join(reversed(result))
+
+
 def _require_openpyxl():
     if openpyxl is None:
         raise UserError(_("เซิร์ฟเวอร์ยังไม่ได้ติดตั้ง openpyxl"))
+
+
+def _require_xlsxwriter():
+    if xlsxwriter is None:
+        raise UserError(_("เซิร์ฟเวอร์ยังไม่ได้ติดตั้ง xlsxwriter"))
+
+
+def _safe_xlsx_filename(name):
+    """Replace characters illegal in download/file names (e.g. / in EGP/2026/0206)."""
+    cleaned = re.sub(r'[\\/:*?"<>|]+', "_", (name or "").strip())
+    cleaned = re.sub(r"_+", "_", cleaned).strip(" ._")
+    return cleaned or "export"
 
 
 class PurchaseRequisition(models.Model):
@@ -51,38 +77,64 @@ class PurchaseRequisition(models.Model):
 
     def action_export_egp_bid_excel(self):
         self.ensure_one()
-        _require_openpyxl()
+        # Use xlsxwriter: openpyxl 3.1 emits invalid OOXML that Excel for Mac repairs
+        # (+00:00Z timestamps, absolute /xl/ rels, empty patternFill, empty formula <v>).
+        _require_xlsxwriter()
         lines = self._egp_bid_excel_lines()
         if not lines:
             raise UserError(_("ยังไม่มีผู้เสนอราคาในตาราง กดเพิ่มผู้เสนอราคาก่อน"))
 
-        wb = openpyxl.Workbook()
-        ws = wb.active
-        ws.title = SHEET_NAME
-        bold = Font(bold=True)
-        thin = Side(style="thin", color="999999")
-        border = Border(left=thin, right=thin, top=thin, bottom=thin)
-        header_fill = PatternFill("solid", fgColor="D9E1F2")
-        input_fill = PatternFill("solid", fgColor="FFF2CC")
-        locked_fill = PatternFill("solid", fgColor="F2F2F2")
-        money = "#,##0.00"
+        buffer = io.BytesIO()
+        workbook = xlsxwriter.Workbook(buffer, {"in_memory": True, "strings_to_urls": False})
+        ws = workbook.add_worksheet(SHEET_NAME)
+        meta = workbook.add_worksheet(META_SHEET)
+        meta.hide()
 
-        ws["A1"] = _("ตารางราคาผู้เสนอราคา: %s") % (self.name or "")
-        ws["A1"].font = Font(bold=True, size=14)
-        ws["A2"] = _(
-            "กรอกราคาในช่องสีเหลือง (ราคาต่อหน่วย หรือราคารวม อย่างใดอย่างหนึ่ง) "
-            "แล้วอัปโหลดกลับด้วยปุ่ม Upload ราคาจาก Excel ห้ามแก้รหัสบรรทัด"
+        border = {"border": 1, "border_color": "#999999"}
+        title_fmt = workbook.add_format({"bold": True, "font_size": 14})
+        note_fmt = workbook.add_format({"text_wrap": True})
+        header_fmt = workbook.add_format(
+            {
+                **border,
+                "bold": True,
+                "bg_color": "#D9E1F2",
+                "align": "center",
+                "valign": "vcenter",
+                "text_wrap": True,
+            }
         )
-        for col, (title, width) in enumerate(COLUMNS, start=1):
-            cell = ws.cell(row=HEADER_ROW, column=col, value=title)
-            cell.font = bold
-            cell.fill = header_fill
-            cell.border = border
-            cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-            ws.column_dimensions[get_column_letter(col)].width = width
+        locked_fmt = workbook.add_format({**border, "bg_color": "#F2F2F2", "valign": "top"})
+        locked_wrap_fmt = workbook.add_format(
+            {**border, "bg_color": "#F2F2F2", "valign": "top", "text_wrap": True}
+        )
+        locked_qty_fmt = workbook.add_format(
+            {**border, "bg_color": "#F2F2F2", "num_format": "#,##0.##"}
+        )
+        locked_money_fmt = workbook.add_format(
+            {**border, "bg_color": "#F2F2F2", "num_format": "#,##0.00"}
+        )
+        input_fmt = workbook.add_format(
+            {**border, "bg_color": "#FFF2CC", "num_format": "#,##0.00"}
+        )
 
-        unlocked = Protection(locked=False)
-        for row, line in enumerate(lines, start=HEADER_ROW + 1):
+        ws.write(0, 0, _("ตารางราคาผู้เสนอราคา: %s") % (self.name or ""), title_fmt)
+        ws.write(
+            1,
+            0,
+            _(
+                "กรอกราคาในช่องสีเหลือง (ราคาต่อหน่วย หรือราคารวม อย่างใดอย่างหนึ่ง) "
+                "แล้วอัปโหลดกลับด้วยปุ่ม Upload ราคาจาก Excel ห้ามแก้รหัสบรรทัด"
+            ),
+            note_fmt,
+        )
+        for col, (title, width) in enumerate(COLUMNS):
+            ws.write(HEADER_ROW - 1, col, title, header_fmt)
+            ws.set_column(col, col, width)
+
+        unit_col = _col_letter(COL_UNIT_PRICE)
+        qty_col = _col_letter(COL_QTY)
+        for row_idx, line in enumerate(lines):
+            excel_row = HEADER_ROW + row_idx  # 0-based write row
             values = [
                 line.id,
                 line.partner_id.display_name or "",
@@ -94,39 +146,32 @@ class PurchaseRequisition(models.Model):
                 line.budget_unit_price,
                 line.budget_amount,
                 line.price_unit or None,
-                f"=IF({get_column_letter(COL_UNIT_PRICE)}{row}=\"\",\"\","
-                f"{get_column_letter(COL_QTY)}{row}*{get_column_letter(COL_UNIT_PRICE)}{row})",
+                f'=IF({unit_col}{excel_row + 1}="","",{qty_col}{excel_row + 1}*{unit_col}{excel_row + 1})',
             ]
-            for col, value in enumerate(values, start=1):
-                cell = ws.cell(row=row, column=col, value=value)
-                cell.border = border
-                if col in (COL_UNIT_PRICE, COL_SUBTOTAL):
-                    cell.fill = input_fill
-                    cell.protection = unlocked
+            for col, value in enumerate(values):
+                if col + 1 in (COL_UNIT_PRICE, COL_SUBTOTAL):
+                    fmt = input_fmt
+                elif col + 1 == COL_QTY:
+                    fmt = locked_qty_fmt
+                elif col + 1 in (8, 9):
+                    fmt = locked_money_fmt
+                elif col + 1 in (4, 5):
+                    fmt = locked_wrap_fmt
                 else:
-                    cell.fill = locked_fill
-                if col in (8, 9, COL_UNIT_PRICE, COL_SUBTOTAL):
-                    cell.number_format = money
-                elif col == COL_QTY:
-                    cell.number_format = "#,##0.##"
-                if col in (4, 5):
-                    cell.alignment = Alignment(wrap_text=True, vertical="top")
+                    fmt = locked_fmt
+                if value is None:
+                    ws.write_blank(excel_row, col, fmt)
+                elif isinstance(value, str) and value.startswith("="):
+                    ws.write_formula(excel_row, col, value, fmt)
+                else:
+                    ws.write(excel_row, col, value, fmt)
 
-        ws.freeze_panes = ws.cell(row=HEADER_ROW + 1, column=3)
-        ws.protection.sheet = True
-        ws.protection.formatColumns = False
-        ws.protection.formatRows = False
-        ws.protection.autoFilter = False
-        ws.protection.sort = False
+        ws.freeze_panes(HEADER_ROW, 2)
+        meta.write(0, 0, "requisition_id")
+        meta.write(0, 1, self.id)
+        workbook.close()
 
-        meta = wb.create_sheet(META_SHEET)
-        meta["A1"] = "requisition_id"
-        meta["B1"] = self.id
-        meta.sheet_state = "hidden"
-
-        buffer = io.BytesIO()
-        wb.save(buffer)
-        filename = "ราคาผู้เสนอราคา-%s.xlsx" % (self.name or self.id)
+        filename = "ราคาผู้เสนอราคา-%s.xlsx" % _safe_xlsx_filename(self.name or self.id)
         attachment = self.env["ir.attachment"].create(
             {
                 "name": filename,

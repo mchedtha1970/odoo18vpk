@@ -172,7 +172,11 @@
                             </field>
                         </page>
                         <page string="เงื่อนไขแบ่งงวด" name="installments">
-                            <div class="mb-2" invisible="state != 'draft'">
+                            <div class="alert alert-info" role="alert" invisible="payment_type != 'invoice'">
+                                สัญญาจ่ายตามใบแจ้งหนี้ ไม่ต้องกำหนดงวดล่วงหน้า
+                                ระบบจะสร้างงวดให้อัตโนมัติเมื่อสร้างใบตรวจรับ ตามมูลค่าที่ตรวจรับแต่ละครั้ง
+                            </div>
+                            <div class="mb-2" invisible="state != 'draft' or payment_type == 'invoice'">
                                 <button
                                     name="action_open_generate_installments"
                                     type="object"
@@ -192,6 +196,7 @@
                                     <field name="percent"/>
                                     <field name="date_planned"/>
                                     <field name="is_used" string="ใช้แล้ว" optional="show"/>
+                                    <field name="auto_from_wa" optional="show"/>
                                     <field name="note"/>
                                     <field name="currency_id" column_invisible="1"/>
                                 </list>

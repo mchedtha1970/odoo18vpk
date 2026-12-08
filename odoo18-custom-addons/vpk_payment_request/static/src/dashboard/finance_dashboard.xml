@@ -107,6 +107,8 @@
                                                         <span t-if="row.memo_voucher_state === 'approved'"
                                                               class="o_vpk_ap_pill st-approved"
                                                               t-esc="row.memo_voucher_state_label || 'อนุมัติแล้ว'"/>
+                                                        <span t-elif="row.memo_voucher_state === 'to_approve'"
+                                                              class="o_vpk_ap_pill st-wait_acc">รอลงนาม</span>
                                                     </div>
                                                 </t>
                                                 <span t-else="" class="text-muted">—</span>

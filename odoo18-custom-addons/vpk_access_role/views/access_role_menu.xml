@@ -9,6 +9,7 @@
                 <field name="login"/>
                 <field name="vpk_department_analytic_ids" widget="many2many_tags"/>
                 <field name="vpk_role_labels"/>
+                <field name="vpk_role_codes"/>
             </list>
         </field>
     </record>
@@ -53,6 +54,32 @@
                             <field name="vpk_role_account_head"/>
                         </group>
                     </group>
+                    <notebook>
+                        <page string="บทบาท RBAC (50 บทบาท)" name="vpk_rbac">
+                            <div class="alert alert-warning" role="alert" invisible="not vpk_sod_conflicts">
+                                บทบาทที่ขัดกัน: <field name="vpk_sod_conflicts" class="d-inline"/>
+                            </div>
+                            <group>
+                                <field name="vpk_role_codes" readonly="1"/>
+                                <field
+                                    name="vpk_stock_location_ids"
+                                    widget="many2many_tags"
+                                    options="{'no_create': True}"
+                                />
+                            </group>
+                            <field name="vpk_role_group_ids" widget="many2many_checkboxes" nolabel="1"/>
+                        </page>
+                        <page string="ยกเว้นการแบ่งแยกหน้าที่" name="vpk_sod">
+                            <group>
+                                <field name="vpk_sod_exception"/>
+                                <field
+                                    name="vpk_sod_exception_reason"
+                                    invisible="not vpk_sod_exception"
+                                    required="vpk_sod_exception"
+                                />
+                            </group>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
@@ -66,6 +93,7 @@
                 <field name="name"/>
                 <field name="login"/>
                 <field name="vpk_role_labels"/>
+                <field name="vpk_role_codes"/>
                 <field name="vpk_department_analytic_ids"/>
                 <filter name="filter_active" string="ใช้งาน" domain="[('active', '=', True)]"/>
             </search>
@@ -88,7 +116,7 @@
         id="menu_vpk_access_role_root"
         name="กำหนดสิทธิ์"
         sequence="6"
-        groups="base.group_system"
+        groups="base.group_erp_manager"
         web_icon="base,static/description/icon.png"/>
 
     <menuitem
@@ -97,7 +125,7 @@
         parent="menu_vpk_access_role_root"
         action="action_vpk_access_role_users"
         sequence="10"
-        groups="base.group_system"/>
+        groups="base.group_erp_manager"/>
 
     <menuitem
         id="menu_vpk_access_role_settings"

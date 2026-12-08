@@ -3,7 +3,7 @@
 
 {
     "name": "VPK e-GP Vendor Portal",
-    "version": "18.0.1.3.0",
+    "version": "18.0.1.3.1",
     "category": "Purchases",
     "summary": "Vendor Portal: login, list own POs, and confirm online",
     "author": "VPK",

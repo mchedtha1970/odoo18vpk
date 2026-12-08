@@ -233,10 +233,8 @@ class PurchaseOrder(models.Model):
         """After confirm: PR จองของบรรทัดที่ถูกเปิด PO ถูกหัก และงบไปอยู่ที่ PO ผูกพัน."""
         requests = self.mapped("order_line.purchase_request_lines.request_id")
         for request in requests:
-            request.message_post(
-                body=_(
-                    "ย้ายงบประมาณจากจอง PR ไปผูกพันที่ PO: %s"
-                )
+            request._vpk_log_note(
+                _("ย้ายงบประมาณจากจอง PR ไปผูกพันที่ PO: %s")
                 % ", ".join(self.mapped("name"))
             )
             # If nothing left to reserve on this PR, clear reservation flag
@@ -248,8 +246,8 @@ class PurchaseOrder(models.Model):
                 request.with_context(skip_budget_check_reset=True).write(
                     {"budget_reservation_active": False}
                 )
-                request.message_post(
-                    body=_("คืนค่าจอง PR ครบแล้ว (ย้ายไปผูกพันที่ใบสั่งซื้อทั้งหมด)")
+                request._vpk_log_note(
+                    _("คืนค่าจอง PR ครบแล้ว (ย้ายไปผูกพันที่ใบสั่งซื้อทั้งหมด)")
                 )
 
 

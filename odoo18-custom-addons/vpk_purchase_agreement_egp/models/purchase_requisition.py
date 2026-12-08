@@ -178,16 +178,16 @@ class PurchaseRequisition(models.Model):
     @api.model
     def _selection_egp_flow_stage(self):
         return [
-            ("pr_submit", "Submit PR"),
-            ("pr_approved", "PR Approved"),
-            ("draft", "Draft PA"),
-            ("confirmed", "Confirm PA"),
-            ("egp_docs", "e-GP Documents"),
-            ("rfq", "เชิญและรับข้อเสนอ"),
-            ("compare", "Compare Prices"),
-            ("awarded", "Award Vendor"),
-            ("done", "Closed"),
-            ("cancel", "Cancelled"),
+            ("pr_submit", _("Submit PR")),
+            ("pr_approved", _("PR Approved")),
+            ("draft", _("Draft PA")),
+            ("confirmed", _("Confirm PA")),
+            ("egp_docs", _("e-GP Documents")),
+            ("rfq", _("เชิญและรับข้อเสนอ")),
+            ("compare", _("Compare Prices")),
+            ("awarded", _("Award Vendor")),
+            ("done", _("Closed")),
+            ("cancel", _("Cancelled")),
         ]
 
     @api.model

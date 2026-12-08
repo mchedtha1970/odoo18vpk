@@ -208,6 +208,55 @@ class PurchaseOrder(models.Model):
             )
         return commands
 
+    def _vpk_prepare_wa_lines_from_picking(self, picking):
+        """บรรทัดใบตรวจรับเฉพาะสินค้าในใบรับ ไม่เกินจำนวนที่ยังตรวจรับไม่ครบ."""
+        self.ensure_one()
+        received = {}
+        for move in picking.move_ids.filtered(
+            lambda move: move.state != "cancel" and move.purchase_line_id in self.order_line
+        ):
+            line = move.purchase_line_id
+            qty = move.product_uom._compute_quantity(
+                move.quantity or move.product_uom_qty, line.product_uom
+            )
+            received[line.id] = received.get(line.id, 0.0) + qty
+        commands = []
+        for command in self._prepare_work_acceptance_lines():
+            if command[0] != Command.CREATE:
+                continue
+            vals = command[2]
+            qty = received.get(vals["purchase_line_id"], 0.0)
+            line = self.env["purchase.order.line"].browse(vals["purchase_line_id"])
+            if float_compare(qty, 0.0, precision_rounding=line.product_uom.rounding) <= 0:
+                continue
+            vals["product_qty"] = min(vals["product_qty"], qty)
+            commands.append(Command.create(vals))
+        return commands
+
+    def _vpk_create_work_acceptance_from_picking(self, picking, user=None):
+        self.ensure_one()
+        lines = self._vpk_prepare_wa_lines_from_picking(picking)
+        if not lines:
+            return self.env["work.acceptance"]
+        user = user or self.env.user
+        return (
+            self.env["work.acceptance"]
+            .with_company(self.company_id)
+            .create(
+                {
+                    "purchase_id": self.id,
+                    "partner_id": self.partner_id.id,
+                    "company_id": self.company_id.id,
+                    "currency_id": self.currency_id.id,
+                    "wa_line_ids": lines,
+                    "date_receive": fields.Datetime.now(),
+                    "date_due": self.date_planned or fields.Datetime.now(),
+                    "user_id": (self.user_id or user).id,
+                    "responsible_id": (self.user_id or user).id,
+                }
+            )
+        )
+
     def _prepare_work_acceptance_values(self, acceptance=None):
         """ค่าที่จะใส่ในใบตรวจรับเมื่อเลือกใบสั่งซื้อนี้."""
         self.ensure_one()

@@ -27,6 +27,34 @@ function measureSidebarWidth(collapsed) {
 }
 
 let lastMainWidth = 0;
+let lastForceBottom = null;
+
+/** Odoo form sheet soft floor + side chatter + gutter must fit before aside layout. */
+export const FORM_SHEET_SOFT_MIN = 900;
+export const SIDE_CHATTER_GUTTER = 48;
+
+export function getConfiguredChatterWidth() {
+    const styles = getComputedStyle(document.documentElement);
+    const live = parseFloat(styles.getPropertyValue("--vpk-chatter-width"));
+    if (Number.isFinite(live) && live > 0) {
+        return live;
+    }
+    const cfg = parseFloat(styles.getPropertyValue("--vpk-chatter-width-config"));
+    return Number.isFinite(cfg) && cfg > 0 ? cfg : 420;
+}
+
+export function getSideChatterMinMainWidth(chatterWidth = getConfiguredChatterWidth()) {
+    return FORM_SHEET_SOFT_MIN + chatterWidth + SIDE_CHATTER_GUTTER;
+}
+
+export function canUseSideChatter(mainWidth = null) {
+    const width =
+        mainWidth == null
+            ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--vpk-main-width")) ||
+              getViewportWidth()
+            : mainWidth;
+    return width >= getSideChatterMinMainWidth();
+}
 
 export function syncVpkViewportLayout() {
     const body = document.body;
@@ -51,9 +79,19 @@ export function syncVpkViewportLayout() {
     root.style.setProperty("--vpk-main-offset", `${sidebarOffset}px`);
     root.style.setProperty("--vpk-main-width", `${mainWidth}px`);
 
-    // Re-evaluate form chatter layout (mailLayout) when usable width changes
-    if (Math.abs(mainWidth - lastMainWidth) >= 1) {
+    // Theme "chatter right" must fall back to bottom on notebook/usable-narrow widths.
+    const forceBottom =
+        body.classList.contains("vpk_chatter_bottom") || !canUseSideChatter(mainWidth);
+    body.classList.toggle("vpk_chatter_force_bottom", forceBottom);
+    root.style.setProperty(
+        "--vpk-side-chatter-min-main",
+        `${getSideChatterMinMainWidth()}px`
+    );
+
+    // Re-evaluate form chatter layout (mailLayout) when usable width / mode changes
+    if (Math.abs(mainWidth - lastMainWidth) >= 1 || forceBottom !== lastForceBottom) {
         lastMainWidth = mainWidth;
+        lastForceBottom = forceBottom;
         browser.dispatchEvent(new Event("resize"));
     }
     applyZoomToDom(readStoredUiZoom());
@@ -384,4 +422,128 @@ export function canZoomIn(level = readStoredUiZoom()) {
 
 export function canZoomOut(level = readStoredUiZoom()) {
     return level - UI_ZOOM_STEP >= UI_ZOOM_MIN - 0.001;
+}
+
+// --- Side chatter width ------------------------------------------------------
+export const CHATTER_WIDTH_STORAGE_KEY = "vpk_chatter_aside_width";
+const CHATTER_WIDTH_MIN = 280;
+const CHATTER_WIDTH_MAX = 800;
+const CHATTER_ASIDE_SELECTOR =
+    ".o-mail-Form-chatter.o-aside, .o-mail-ChatterContainer.o-aside";
+
+export function clampChatterWidth(px, parentWidth) {
+    const maxByParent = parentWidth
+        ? Math.max(CHATTER_WIDTH_MIN, parentWidth * 0.72)
+        : CHATTER_WIDTH_MAX;
+    const max = Math.min(CHATTER_WIDTH_MAX, maxByParent);
+    const value = Number(px);
+    if (!Number.isFinite(value)) {
+        return 420;
+    }
+    return Math.round(Math.min(max, Math.max(CHATTER_WIDTH_MIN, value)));
+}
+
+export function readStoredChatterWidth() {
+    const raw = browser.localStorage.getItem(CHATTER_WIDTH_STORAGE_KEY);
+    if (!raw) {
+        return null;
+    }
+    const value = Number(raw);
+    return Number.isFinite(value) ? clampChatterWidth(value) : null;
+}
+
+export function applyChatterWidth(px, { persist = false, parentWidth } = {}) {
+    const width = clampChatterWidth(px, parentWidth);
+    document.documentElement.style.setProperty("--vpk-chatter-width", `${width}px`);
+    if (persist) {
+        browser.localStorage.setItem(CHATTER_WIDTH_STORAGE_KEY, String(width));
+    }
+    return width;
+}
+
+export function applyStoredChatterWidth() {
+    const stored = readStoredChatterWidth();
+    if (stored) {
+        document.documentElement.style.setProperty("--vpk-chatter-width", `${stored}px`);
+    }
+    return stored;
+}
+
+export function clearStoredChatterWidth() {
+    browser.localStorage.removeItem(CHATTER_WIDTH_STORAGE_KEY);
+    const config = getComputedStyle(document.documentElement)
+        .getPropertyValue("--vpk-chatter-width-config")
+        .trim();
+    const width = clampChatterWidth(parseFloat(config) || 420);
+    document.documentElement.style.setProperty("--vpk-chatter-width", `${width}px`);
+    return width;
+}
+
+function ensureChatterHandles() {
+    for (const chatter of document.querySelectorAll(CHATTER_ASIDE_SELECTOR)) {
+        if (chatter.querySelector(":scope > .o_vpk_chatter_resizer")) {
+            continue;
+        }
+        const handle = document.createElement("div");
+        handle.className = "o_vpk_chatter_resizer";
+        handle.title = "ลากเพื่อปรับความกว้าง ดับเบิลคลิกเพื่อคืนค่าที่ตั้งไว้";
+        chatter.appendChild(handle);
+    }
+}
+
+let chatterResizeBound = false;
+
+export function bindVpkChatterResize() {
+    if (chatterResizeBound) {
+        return;
+    }
+    chatterResizeBound = true;
+    ensureChatterHandles();
+    let handleRaf = 0;
+    new MutationObserver(() => {
+        if (handleRaf) {
+            return;
+        }
+        handleRaf = requestAnimationFrame(() => {
+            handleRaf = 0;
+            ensureChatterHandles();
+        });
+    }).observe(document.body, { childList: true, subtree: true });
+
+    document.addEventListener("pointerdown", (ev) => {
+        const handle = ev.target.closest?.(".o_vpk_chatter_resizer");
+        if (!handle || ev.button !== 0) {
+            return;
+        }
+        ev.preventDefault();
+        const chatter = handle.parentElement;
+        const parentWidth = chatter.parentElement?.getBoundingClientRect().width;
+        const startX = ev.clientX;
+        const startWidth = chatter.getBoundingClientRect().width;
+        handle.classList.add("o_dragging");
+        document.body.classList.add("o_vpk_chatter_resizing");
+        const onMove = (moveEv) => {
+            applyChatterWidth(startWidth + (startX - moveEv.clientX), { parentWidth });
+        };
+        const onUp = (upEv) => {
+            handle.classList.remove("o_dragging");
+            document.body.classList.remove("o_vpk_chatter_resizing");
+            document.removeEventListener("pointermove", onMove);
+            document.removeEventListener("pointerup", onUp);
+            applyChatterWidth(startWidth + (startX - upEv.clientX), {
+                persist: true,
+                parentWidth,
+            });
+        };
+        document.addEventListener("pointermove", onMove);
+        document.addEventListener("pointerup", onUp);
+    });
+
+    document.addEventListener("dblclick", (ev) => {
+        if (!ev.target.closest?.(".o_vpk_chatter_resizer")) {
+            return;
+        }
+        ev.preventDefault();
+        clearStoredChatterWidth();
+    });
 }

@@ -17,6 +17,23 @@ class DocumentStudioDocumentType(models.Model):
         string="ประเภทเอกสาร e-GP",
         help="เมื่อเพิ่มเอกสารในกระบวนการ e-GP ด้วยประเภทเหล่านี้ จะแสดงแบบฟอร์มของประเภทนี้ให้เลือก",
     )
+    use_in_work_acceptance = fields.Boolean(
+        string="เอกสารรับมอบงาน",
+        help="แสดงให้เลือกตอนเพิ่มเอกสารในแท็บเอกสารที่เกี่ยวข้องของใบตรวจรับมอบงาน",
+    )
+
+    @api.model
+    def _vpk_init_work_acceptance_types(self):
+        if self.search_count([("use_in_work_acceptance", "=", True)]):
+            return
+        wa_model = self.env["ir.model"]._get("work.acceptance")
+        self.search(
+            [
+                "|",
+                ("code", "in", ["inspection_report", "เอกสารตรวจรับ"]),
+                ("template_ids.source_model_id", "=", wa_model.id),
+            ]
+        ).write({"use_in_work_acceptance": True})
 
 
 class DocumentStudioTemplate(models.Model):

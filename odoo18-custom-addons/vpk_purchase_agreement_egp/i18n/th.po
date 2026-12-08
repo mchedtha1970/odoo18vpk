@@ -37,16 +37,14 @@ msgid "งบประมาณโครงการ"
 msgstr "งบประมาณโครงการ"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:185
 msgid "e-GP Documents"
 msgstr "เอกสาร e-GP"
 
 #. module: vpk_purchase_agreement_egp
 msgid "Title"
 msgstr "หัวข้อ"
-
-#. module: vpk_purchase_agreement_egp
-msgid "e-GP Documents"
-msgstr "เอกสาร e-GP"
 
 #. module: vpk_purchase_agreement_egp
 msgid "ประกาศร่าง"
@@ -101,18 +99,26 @@ msgid "Purchase requests configured for Purchase Agreement must create an e-GP P
 msgstr "ใบขอซื้อประเภท Purchase Agreement ต้องสร้าง Purchase Agreement e-GP ก่อน กรุณาใช้ Create Purchase Agreements แทน Create RFQ"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:181
 msgid "Submit PR"
 msgstr "ส่ง PR"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:182
 msgid "PR Approved"
 msgstr "PR อนุมัติ"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:183
 msgid "Draft PA"
 msgstr "ร่าง PA"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:184
 msgid "Confirm PA"
 msgstr "ยืนยัน PA"
 
@@ -121,38 +127,56 @@ msgid "Collect RFQs"
 msgstr "รับ RFQ"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:187
 msgid "Compare Prices"
 msgstr "เปรียบเทียบราคา"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:188
 msgid "Award Vendor"
 msgstr "เลือกผู้ชนะ"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:189
 msgid "Closed"
 msgstr "ปิดงาน"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:190
 msgid "Cancelled"
 msgstr "ยกเลิก"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:196
 msgid "1. Submit PR"
 msgstr "1. ส่ง PR"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:197
 msgid "2. PR Approved"
 msgstr "2. PR อนุมัติ"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:198
 msgid "3. Draft PA"
 msgstr "3. ร่าง PA"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:199
 msgid "4. Confirm PA"
 msgstr "4. ยืนยัน PA"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:200
 msgid "5. e-GP Documents"
 msgstr "5. เอกสาร e-GP"
 
@@ -161,14 +185,20 @@ msgid "6. Collect RFQs"
 msgstr "6. รับ RFQ"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:206
 msgid "7. Compare Prices"
 msgstr "7. เปรียบเทียบราคา"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:207
 msgid "8. Award Vendor"
 msgstr "8. เลือกผู้ชนะ"
 
 #. module: vpk_purchase_agreement_egp
+#. odoo-python
+#: code:addons/vpk_purchase_agreement_egp/models/purchase_requisition.py:208
 msgid "9. Closed"
 msgstr "9. ปิดงาน"
 

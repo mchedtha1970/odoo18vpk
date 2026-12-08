@@ -1,18 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="purchase_requisition_pr_user_own_rule" model="ir.rule">
-        <field name="name">e-GP: หน่วยงานดูได้เฉพาะของใบขอซื้อตนเอง</field>
+        <field name="name">e-GP: หน่วยงานดูใบขอซื้อของหน่วยงานตนหรือที่ตนเป็นกรรมการ</field>
         <field name="model_id" ref="purchase_requisition.model_purchase_requisition"/>
         <field name="groups" eval="[(4, ref('purchase_request.group_purchase_request_user'))]"/>
         <field name="perm_read" eval="True"/>
         <field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
-        <field name="domain_force">
-            ['|',
-             ('purchase_request_id.requested_by', '=', user.id),
-             ('line_ids.purchase_request_lines.request_id.requested_by', '=', user.id)]
-        </field>
+        <field name="domain_force">[
+            '|', '|', '|', '|', '|', '|', '|', '|', '|',
+            ('purchase_request_id.requested_by', '=', user.id),
+            ('line_ids.purchase_request_lines.request_id.requested_by', '=', user.id),
+            ('purchase_request_id.department_id', 'in', user.employee_ids.department_id.ids),
+            ('line_ids.purchase_request_lines.request_id.department_id', 'in', user.employee_ids.department_id.ids),
+            ('price_mid_committee_ids.employee_id.user_id', '=', user.id),
+            ('procurement_committee_ids.employee_id.user_id', '=', user.id),
+            ('work_acceptance_committee_ids.employee_id.user_id', '=', user.id),
+            ('purchase_request_id.price_mid_committee_ids.employee_id.user_id', '=', user.id),
+            ('purchase_request_id.procurement_committee_ids.employee_id.user_id', '=', user.id),
+            ('purchase_request_id.work_acceptance_committee_ids.employee_id.user_id', '=', user.id)
+        ]</field>
     </record>
     <record id="purchase_requisition_pr_manager_all_rule" model="ir.rule">
         <field name="name">e-GP: หัวหน้าพัสดุดูได้ทั้งหมด</field>

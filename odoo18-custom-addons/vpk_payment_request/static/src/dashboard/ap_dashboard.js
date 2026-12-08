@@ -52,7 +52,7 @@ export class PaymentRequestApDashboard extends Component {
             if (!query) {
                 return true;
             }
-            return [row.name, row.po_name, row.vendor, row.wa, row.bill_name, row.state_label]
+            return [row.name, row.po_name, row.po_disbursement_label, row.vendor, row.wa, row.bill_name, row.state_label]
                 .join(" ")
                 .toLowerCase()
                 .includes(query);

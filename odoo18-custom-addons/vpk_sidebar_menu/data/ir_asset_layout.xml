@@ -71,4 +71,12 @@
         <field name="directive">append</field>
         <field name="sequence">120</field>
     </record>
+    <!-- Reload FA→Remix mappings after theme_fonts so smart-button icons stay correct -->
+    <record id="ir_asset_vpk_font_icons_last" model="ir.asset">
+        <field name="name">VPK Font Icons Remix Map (load last)</field>
+        <field name="bundle">web.assets_backend</field>
+        <field name="path">vpk_sidebar_menu/static/src/scss/font_icons.scss</field>
+        <field name="directive">append</field>
+        <field name="sequence">125</field>
+    </record>
 </odoo>

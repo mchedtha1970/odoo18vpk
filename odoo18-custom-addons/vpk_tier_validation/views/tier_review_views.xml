@@ -26,10 +26,12 @@
                 <field name="res_display_name"/>
                 <field name="model_display_name"/>
                 <field name="vpk_card_title"/>
+                <field name="vpk_card_badge"/>
                 <field name="vpk_card_number"/>
                 <field name="vpk_card_department"/>
                 <field name="vpk_card_project_number"/>
                 <field name="vpk_card_project_name"/>
+                <field name="vpk_approval_role"/>
                 <field name="model"/>
                 <field name="res_id"/>
                 <field name="can_review"/>
@@ -38,13 +40,14 @@
                         <div class="oe_kanban_global_click o_vpk_review_card">
                             <div class="o_vpk_review_card_header">
                                 <span
-                                    t-attf-class="badge #{record.status.raw_value === 'approved' ? 'text-bg-success' : (record.status.raw_value === 'rejected' ? 'text-bg-danger' : 'text-bg-warning')}"
+                                    t-attf-class="badge #{record.status.raw_value === 'approved' ? (record.vpk_approval_role.raw_value === 'check' ? 'text-bg-primary' : 'text-bg-success') : (record.status.raw_value === 'rejected' ? 'text-bg-danger' : 'text-bg-warning')}"
                                 >
                                     <t t-if="record.status.raw_value === 'approved'">
-                                        <i class="fa fa-check-circle me-1" title="อนุมัติแล้ว"/>อนุมัติแล้ว
+                                        <span class="vpk-li vpk-li-circle-check me-1" t-att-title="record.vpk_card_badge.value"/>
+                                        <t t-esc="record.vpk_card_badge.value"/>
                                     </t>
                                     <t t-else="">
-                                        <t t-esc="record.display_status.value"/>
+                                        <t t-esc="record.vpk_card_badge.value"/>
                                     </t>
                                 </span>
                                 <span class="o_vpk_review_tier">
@@ -55,37 +58,39 @@
                                 <strong t-esc="record.vpk_card_title.value"/>
                             </div>
                             <div class="o_vpk_review_card_meta">
-                                <div t-if="record.model_display_name.value">
-                                    <i class="fa fa-tag me-1" title="Document type"/>
-                                    ประเภทเอกสาร
-                                    <t t-esc="record.model_display_name.value"/>
+                                <div t-if="record.model_display_name.value" class="o_vpk_review_meta_row">
+                                    <span class="vpk-li vpk-li-tags o_vpk_review_meta_icon" title="ประเภทเอกสาร"/>
+                                    <span class="o_vpk_review_meta_label">ประเภทเอกสาร</span>
+                                    <span class="o_vpk_review_meta_value" t-esc="record.model_display_name.value"/>
                                 </div>
-                                <div t-if="record.vpk_card_number.value">
-                                    <i class="fa fa-file-text-o me-1" title="Document number"/>
-                                    เลขที่เอกสาร
-                                    <t t-esc="record.vpk_card_number.value"/>
+                                <div t-if="record.vpk_card_project_number.value" class="o_vpk_review_meta_row">
+                                    <span class="vpk-li vpk-li-hash o_vpk_review_meta_icon" title="เลขที่โครงการ"/>
+                                    <span class="o_vpk_review_meta_label">เลขที่โครงการ</span>
+                                    <span class="o_vpk_review_meta_value" t-esc="record.vpk_card_project_number.value"/>
                                 </div>
-                                <div t-if="record.vpk_card_project_number.value">
-                                    <i class="fa fa-hashtag me-1" title="Project number"/>
-                                    เลขที่โครงการ
-                                    <t t-esc="record.vpk_card_project_number.value"/>
+                                <div t-if="record.vpk_card_project_name.value" class="o_vpk_review_meta_row">
+                                    <span class="vpk-li vpk-li-folder-open o_vpk_review_meta_icon" title="ชื่อโครงการ"/>
+                                    <span class="o_vpk_review_meta_label">ชื่อโครงการ</span>
+                                    <span class="o_vpk_review_meta_value" t-esc="record.vpk_card_project_name.value"/>
                                 </div>
-                                <div t-if="record.vpk_card_project_name.value">
-                                    <i class="fa fa-folder-open-o me-1" title="Project name"/>
-                                    ชื่อโครงการ
-                                    <t t-esc="record.vpk_card_project_name.value"/>
+                                <div t-if="record.vpk_card_department.value" class="o_vpk_review_meta_row">
+                                    <span class="vpk-li vpk-li-building-2 o_vpk_review_meta_icon" title="หน่วยงาน"/>
+                                    <span class="o_vpk_review_meta_label">เอกสารจากหน่วยงาน</span>
+                                    <span class="o_vpk_review_meta_value" t-esc="record.vpk_card_department.value"/>
                                 </div>
-                                <div t-if="record.vpk_card_department.value">
-                                    <i class="fa fa-building-o me-1" title="Department"/>
-                                    เอกสารจากหน่วยงาน
-                                    <t t-esc="record.vpk_card_department.value"/>
+                                <div
+                                    t-if="record.status.raw_value === 'approved' and record.reviewed_date.value"
+                                    class="o_vpk_review_meta_row text-success fw-semibold"
+                                >
+                                    <span class="vpk-li vpk-li-circle-check o_vpk_review_meta_icon" t-att-title="record.vpk_approval_role.raw_value === 'check' ? 'วันที่ส่งลงนาม' : 'วันที่อนุมัติ'"/>
+                                    <span class="o_vpk_review_meta_label">
+                                        <t t-if="record.vpk_approval_role.raw_value === 'check'">ส่งลงนามเมื่อ</t>
+                                        <t t-else="">อนุมัติเมื่อ</t>
+                                    </span>
+                                    <span class="o_vpk_review_meta_value" t-esc="record.reviewed_date.value"/>
                                 </div>
-                                <div t-if="record.status.raw_value === 'approved' and record.reviewed_date.value" class="text-success fw-semibold">
-                                    <i class="fa fa-check me-1" title="วันที่อนุมัติ"/>
-                                    อนุมัติเมื่อ <t t-esc="record.reviewed_date.value"/>
-                                </div>
-                                <div t-if="record.requested_by.value">
-                                    <i class="fa fa-user me-1" title="Requested by"/>
+                                <div t-if="record.requested_by.value" class="o_vpk_review_meta_row o_vpk_review_meta_user">
+                                    <span class="vpk-li vpk-li-users o_vpk_review_meta_icon" title="ผู้ขออนุมัติ"/>
                                     <field name="requested_by" widget="many2one_avatar_user"/>
                                 </div>
                                 <button
@@ -93,7 +98,7 @@
                                     type="object"
                                     t-attf-class="btn #{record.status.raw_value === 'approved' ? 'btn-outline-success' : 'btn-primary'} btn-sm o_vpk_open_pdf_btn mt-1"
                                 >
-                                    <i class="fa fa-file-pdf-o me-1"/>
+                                    <span class="vpk-li vpk-li-file me-1"/>
                                     <t t-if="record.status.raw_value === 'approved'">เปิดดู PDF ที่อนุมัติแล้ว</t>
                                     <t t-else="">เปิด PDF</t>
                                 </button>

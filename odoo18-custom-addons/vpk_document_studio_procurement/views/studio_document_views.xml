@@ -42,7 +42,7 @@
                 <field name="state" widget="badge"
                        decoration-info="state == 'draft'"
                        decoration-success="state in ('generated', 'approved')"
-                       decoration-warning="state == 'to_approve'"
+                       decoration-warning="state in ('to_approve', 'sent_for_sign')"
                        decoration-muted="state == 'cancelled'"/>
                 <field name="sign_method" column_invisible="1"/>
                 <button name="action_open_send_wizard" type="object"
@@ -52,12 +52,12 @@
                 <button name="action_open_paper_signed_wizard" type="object"
                         string="บันทึกว่าลงนามแล้ว" icon="fa-check"
                         title="บันทึกว่าลงนามบนเอกสารกระดาษแล้ว"
-                        invisible="state != 'to_approve' or sign_method != 'paper'"/>
+                        invisible="state not in ('to_approve', 'sent_for_sign') or sign_method != 'paper'"/>
                 <button name="action_open_form" type="object" string="เปิด" icon="fa-external-link"/>
                 <button name="action_delete_from_source" type="object" string="ลบ"
                         icon="fa-trash-o" class="text-danger"
                         confirm="ต้องการลบเอกสารนี้หรือไม่?"
-                        invisible="state in ('to_approve', 'approved', 'cancelled')"/>
+                        invisible="state in ('to_approve', 'sent_for_sign', 'approved', 'cancelled')"/>
             </list>
         </field>
     </record>

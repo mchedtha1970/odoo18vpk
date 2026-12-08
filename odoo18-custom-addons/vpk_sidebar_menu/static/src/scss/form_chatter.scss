@@ -13,8 +13,8 @@ body.o_web_client.o_vpk_sidebar_menu {
         }
     }
 
-    // Theme: chatter below the form (force column layout — overrides Odoo XXL flex-nowrap h-100)
-    &.vpk_chatter_bottom {
+    // Shared bottom-chatter rules (theme bottom OR auto-fallback on narrow main width)
+    @mixin vpk-chatter-bottom-layout {
         .o_form_view:not(.o_form_nosheet) {
             flex-flow: column nowrap !important;
 
@@ -50,14 +50,15 @@ body.o_web_client.o_vpk_sidebar_menu {
                 overflow: visible;
             }
 
-            .o-mail-Form-chatter:not(.o-aside),
-            .o-mail-ChatterContainer:not(.o-aside) {
+            .o-mail-Form-chatter,
+            .o-mail-ChatterContainer {
                 order: 2;
                 position: relative !important;
                 display: flex !important;
                 flex: 0 0 auto !important;
                 width: 100% !important;
                 max-width: 100% !important;
+                min-width: 0 !important;
                 height: auto !important;
                 padding-left: 0 !important;
                 margin-top: 1rem;
@@ -73,8 +74,18 @@ body.o_web_client.o_vpk_sidebar_menu {
         }
     }
 
-    // Theme: chatter on the right (when mailLayout returns SIDE_CHATTER)
-    &.vpk_chatter_right:not(.vpk_chatter_bottom) {
+    // Theme: chatter below the form
+    &.vpk_chatter_bottom {
+        @include vpk-chatter-bottom-layout;
+    }
+
+    // Auto: usable main width too narrow for sheet + side chatter (notebook etc.)
+    &.vpk_chatter_force_bottom {
+        @include vpk-chatter-bottom-layout;
+    }
+
+    // Theme: chatter on the right — only when there is enough main width
+    &.vpk_chatter_right:not(.vpk_chatter_bottom):not(.vpk_chatter_force_bottom) {
         .o_form_view:not(.o_form_nosheet) .o_form_renderer:has(.o-mail-Form-chatter.o-aside),
         .o_form_view:not(.o_form_nosheet) .o_form_renderer:has(.o-mail-ChatterContainer.o-aside) {
             display: flex;
@@ -96,10 +107,11 @@ body.o_web_client.o_vpk_sidebar_menu {
 
             .o-mail-Form-chatter.o-aside,
             .o-mail-ChatterContainer.o-aside {
-                flex: 0 1 34% !important;
-                min-width: 0 !important;
-                max-width: 34% !important;
-                width: auto !important;
+                position: relative;
+                flex: 0 0 var(--vpk-chatter-width, 420px) !important;
+                width: var(--vpk-chatter-width, 420px) !important;
+                min-width: 280px !important;
+                max-width: 72% !important;
                 overflow-x: hidden;
                 overflow-y: auto;
                 padding-left: 1rem;
@@ -109,18 +121,8 @@ body.o_web_client.o_vpk_sidebar_menu {
         }
     }
 
-    // Side chatter only — skip when theme forces bottom
-    &.vpk_chatter_bottom {
-        @media (min-width: 992px) {
-            .o_form_view:not(.o_form_nosheet) .o_form_renderer:has(.o-mail-Form-chatter.o-aside),
-            .o_form_view:not(.o_form_nosheet) .o_form_renderer:has(.o-mail-ChatterContainer.o-aside) {
-                display: block;
-            }
-        }
-    }
-
-    // Default side chatter (Odoo XXL) — flexible widths
-    &:not(.vpk_chatter_bottom) {
+    // Default side chatter (Odoo XXL) — flexible widths, skip when forced bottom
+    &:not(.vpk_chatter_bottom):not(.vpk_chatter_force_bottom) {
         @media (min-width: 992px) {
             .o_form_view:not(.o_form_nosheet) .o_form_renderer:has(.o-mail-Form-chatter.o-aside),
             .o_form_view:not(.o_form_nosheet) .o_form_renderer:has(.o-mail-ChatterContainer.o-aside) {
@@ -142,10 +144,11 @@ body.o_web_client.o_vpk_sidebar_menu {
 
                 .o-mail-Form-chatter.o-aside,
                 .o-mail-ChatterContainer.o-aside {
-                    flex: 0 1 34% !important;
-                    min-width: 0 !important;
-                    max-width: 34% !important;
-                    width: auto !important;
+                    position: relative;
+                    flex: 0 0 var(--vpk-chatter-width, 420px) !important;
+                    width: var(--vpk-chatter-width, 420px) !important;
+                    min-width: 280px !important;
+                    max-width: 72% !important;
                     overflow-x: hidden;
                     overflow-y: auto;
                     padding-left: 1rem;

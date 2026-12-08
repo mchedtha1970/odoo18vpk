@@ -14,7 +14,7 @@ class PurchaseRequestAssignWizard(models.TransientModel):
     )
     user_id = fields.Many2one(
         "res.users",
-        string="เจ้าหน้าที่พัสดุผู้รับงาน",
+        string="เจ้าหน้าที่จัดซื้อผู้รับงาน",
         required=True,
         domain=lambda self: self.env["purchase.request"]._procurement_assignee_domain(),
     )
@@ -45,7 +45,7 @@ class PurchaseRequestAssignWizard(models.TransientModel):
         if not self.request_ids:
             raise UserError(_("ไม่พบใบขอซื้อที่ต้องการมอบหมาย"))
         if not self.user_id:
-            raise UserError(_("กรุณาเลือกเจ้าหน้าที่พัสดุผู้รับงาน"))
+            raise UserError(_("กรุณาเลือกเจ้าหน้าที่จัดซื้อผู้รับงาน"))
         self.request_ids.action_assign_procurement(
             self.user_id, note=(self.note or "").strip() or False
         )

@@ -207,7 +207,7 @@
                             <section class="o_vpk_pay_panel">
                                 <header>
                                     <h2>ใบสั่งซื้อที่ยืนยันแล้ว รอสร้างใบเบิกเงิน</h2>
-                                    <small>กดแถวเพื่อเปิดใบสั่งซื้อ แล้วใช้ปุ่มขอเบิกเงิน</small>
+                                    <small>กดแถวเพื่อสร้าง/เปิดใบขอเบิกเงิน กดเลข PO เพื่อเปิดใบสั่งซื้อ</small>
                                 </header>
                                 <div class="o_vpk_pay_table_wrap">
                                     <table>
@@ -222,7 +222,7 @@
                                         </thead>
                                         <tbody>
                                             <t t-foreach="state.data.waiting" t-as="order" t-key="order.id">
-                                                <tr t-on-click="() => this.openPurchaseOrder(order.id)">
+                                                <tr t-on-click="() => this.requestPayment(order.id)">
                                                     <td>
                                                         <a href="#" class="o_vpk_pay_po_link" t-on-click.stop.prevent="() => this.openPurchaseOrder(order.id)">
                                                             <t t-esc="order.name"/>

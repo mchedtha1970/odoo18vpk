@@ -84,6 +84,17 @@ class ProcurementCommittee(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         """Reuse an existing row when the form resends a saved member as a new line."""
+        if not self.env.su and not self.env.context.get("vpk_committee_reply_bypass"):
+            request_ids = [
+                vals.get("request_id")
+                for vals in vals_list
+                if isinstance(vals, dict) and vals.get("request_id")
+            ]
+            requests = self.env["purchase.request"].browse(request_ids).exists()
+            if any(request.committee_reply_only for request in requests):
+                raise UserError(
+                    _("กรรมการตอบได้เฉพาะยินยอมหรือปฏิเสธ ไม่สามารถแก้ไขใบขอซื้อได้")
+                )
         last_by_key = {}
         key_order = []
         incomplete = []
@@ -123,7 +134,17 @@ class ProcurementCommittee(models.Model):
             records |= super().create(to_create)
         return records
 
+    def _check_committee_reply_only(self):
+        if self.env.su or self.env.context.get("vpk_committee_reply_bypass"):
+            return
+        locked = self.filtered(lambda line: line.request_id.committee_reply_only)
+        if locked:
+            raise UserError(
+                _("กรรมการตอบได้เฉพาะยินยอมหรือปฏิเสธ ไม่สามารถแก้ไขใบขอซื้อได้")
+            )
+
     def write(self, vals):
+        self._check_committee_reply_only()
         if "employee_id" in vals and "confirm_state" not in vals:
             vals = dict(
                 vals,
@@ -140,6 +161,10 @@ class ProcurementCommittee(models.Model):
             changed = self.filtered(lambda rec: rec.request_id and rec.confirm_state != old_states.get(rec.id))
             changed._send_confirm_state_changed()
         return result
+
+    def unlink(self):
+        self._check_committee_reply_only()
+        return super().unlink()
 
     def _send_confirm_state_changed(self):
         labels = dict(self._fields["confirm_state"]._description_selection(self.env))

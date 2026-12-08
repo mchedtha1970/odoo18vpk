@@ -68,6 +68,7 @@ export class VpkBudgetMonitorDashboard extends Component {
             tab: "overview",
             filters: {
                 fiscal_year: false,
+                budget_id: 0,
                 quarter: 0,
                 department_id: 0,
                 section: "",
@@ -93,6 +94,7 @@ export class VpkBudgetMonitorDashboard extends Component {
         });
         this.state.data = data;
         this.state.filters.fiscal_year = data.fiscal_year;
+        this.state.filters.budget_id = data.budget_id;
         this.state.ready = true;
         this.state.loading = false;
         if (this.state.selectedDept) {
@@ -114,6 +116,8 @@ export class VpkBudgetMonitorDashboard extends Component {
         this.state.filters[name] = value;
         this.state.focus = null;
         if (name === "fiscal_year") {
+            // Each year has its own budget books, so the book choice starts over.
+            this.state.filters.budget_id = 0;
             this.state.selectedDept = null;
         }
         await this.load();
@@ -126,6 +130,7 @@ export class VpkBudgetMonitorDashboard extends Component {
 
     async resetFilters() {
         Object.assign(this.state.filters, {
+            budget_id: 0,
             quarter: 0,
             department_id: 0,
             section: "",
@@ -202,7 +207,7 @@ export class VpkBudgetMonitorDashboard extends Component {
 
     get hasActiveFilter() {
         const f = this.state.filters;
-        return Boolean(f.quarter || f.department_id || f.section || f.fund_source_id || f.stage);
+        return Boolean(f.budget_id || f.quarter || f.department_id || f.section || f.fund_source_id || f.stage);
     }
 
     toggleStage(stage) {

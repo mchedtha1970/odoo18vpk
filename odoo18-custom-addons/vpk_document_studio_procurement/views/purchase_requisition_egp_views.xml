@@ -8,6 +8,7 @@
             <xpath expr="//form//field[@name='code']" position="after">
                 <field name="egp_document_type_ids" widget="many2many_tags"
                        options="{'no_create': True}"/>
+                <field name="use_in_work_acceptance"/>
             </xpath>
         </field>
     </record>

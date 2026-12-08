@@ -3,7 +3,7 @@
 
 {
     "name": "VPK Purchase Contract Documents",
-    "version": "18.0.1.1.0",
+    "version": "18.0.1.1.1",
     "category": "Purchases",
     "summary": "แท็บเอกสารสัญญา: ดึงจาก Document Studio หรือแนบไฟล์ แล้วส่งลงนามตามลำดับผู้อนุมัติ",
     "author": "VPK",

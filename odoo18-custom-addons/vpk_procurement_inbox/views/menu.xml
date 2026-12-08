@@ -12,7 +12,7 @@
         parent="vpk_th_purchase_menu.menu_purchase_request_data_root"
         action="action_procurement_inbox_dashboard"
         sequence="3"
-        groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer"
+        groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer,vpk_procurement_inbox.group_vpk_procurement_admin"
     />
 
     <menuitem
@@ -21,7 +21,7 @@
         parent="purchase_request.menu_purchase_request"
         action="action_procurement_inbox_dashboard"
         sequence="3"
-        groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer"
+        groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer,vpk_procurement_inbox.group_vpk_procurement_admin"
     />
 
     <!-- ชี้เมนูเดิมไป action ใหม่ที่มี kanban/รับงาน

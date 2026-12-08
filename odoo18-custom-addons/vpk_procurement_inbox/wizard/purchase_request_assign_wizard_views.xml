@@ -16,7 +16,7 @@
                     <field
                         name="user_id"
                         options="{'no_create': True, 'no_open': True}"
-                        placeholder="เลือกเจ้าหน้าที่พัสดุที่เกี่ยวข้อง..."
+                        placeholder="เลือกเจ้าหน้าที่จัดซื้อที่เกี่ยวข้อง..."
                     />
                     <field
                         name="note"

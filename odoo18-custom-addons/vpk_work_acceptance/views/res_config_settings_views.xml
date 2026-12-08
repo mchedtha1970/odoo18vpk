@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_vpk_wa_mode" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.vpk.wa.mode</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="purchase_work_acceptance.res_config_settings_view_form_purchase"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@name='purchase_work_acceptance_setting_container']" position="inside">
+                <setting id="vpk_wa_create_mode"
+                         string="วิธีสร้างใบตรวจรับ"
+                         help="ใบตรวจรับต้องผ่าน QC ก่อนตรวจรับเสมอ คณะกรรมการตรวจรับของโครงการจะได้รับงานให้บันทึกผลและลงนาม">
+                    <field name="vpk_wa_create_mode" widget="radio"/>
+                </setting>
+            </xpath>
+        </field>
+    </record>
+</odoo>

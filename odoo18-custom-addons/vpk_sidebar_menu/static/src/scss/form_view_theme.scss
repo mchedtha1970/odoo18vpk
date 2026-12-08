@@ -31,8 +31,10 @@ body.o_web_client.o_vpk_sidebar_menu {
             }
 
             .o_button_icon {
-                color: var(--vpk-text-faint);
+                color: var(--vpk-primary, #15803d);
                 line-height: unset;
+                font-size: 1.35rem;
+                opacity: 0.92;
             }
 
             .o_stat_value {

@@ -16,12 +16,24 @@
                         invisible="state not in ('approved', 'in_progress')"/>
             </xpath>
             <field name="contract_id" position="after">
-                <field name="procurement_nature"
-                       string="กำหนดการจัดหา"
-                       readonly="is_editable == False"/>
                 <field name="procurement_document"
                        readonly="is_editable == False"/>
                 <field name="procurement_category" readonly="1"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="view_purchase_request_form_nature_under_method"
+            model="ir.ui.view">
+        <field name="name">purchase.request.form.nature.under.method</field>
+        <field name="model">purchase.request</field>
+        <field name="inherit_id"
+               ref="vpk_tier_validation.view_purchase_request_form_official_memo"/>
+        <field name="arch" type="xml">
+            <field name="procurement_method_id" position="after">
+                <field name="procurement_nature"
+                       string="กำหนดการจัดหา"
+                       readonly="is_editable == False"/>
             </field>
         </field>
     </record>
@@ -81,41 +93,41 @@
                 <field name="contract_po_number" readonly="1" invisible="not contract_id"/>
                 <field name="contract_amount_remaining" readonly="1" invisible="not contract_id"/>
             </xpath>
-            <xpath expr="//sheet/group[.//field[@name='partner_id']][1]"
-                   position="after">
-                <group name="vpk_procurement_information"
-                       string="ข้อมูลการจัดซื้อจัดจ้าง">
-                    <group name="vpk_request_fields" string="ใบขอซื้อ">
-                        <field name="source_request_ids" readonly="1" widget="many2many_tags" options="{'no_create': True}"/>
-                        <field name="procurement_urgency"/>
-                        <field name="urgency_reason"
-                               invisible="procurement_urgency == 'normal'"
-                               required="procurement_urgency == 'emergency'"
-                               placeholder="ระบุเหตุผลและความจำเป็น..."/>
-                        <field name="procurement_nature" readonly="1"/>
-                        <field name="procurement_document" readonly="1"/>
-                        <field name="procurement_category" readonly="1"/>
-                        <field name="pr_purchase_type_id"/>
-                        <field name="pr_procurement_type_id"/>
-                        <field name="pr_procurement_method_id"/>
+            <xpath expr="//notebook" position="inside">
+                <page string="ข้อมูลการขอซื้อ" name="vpk_pr_info">
+                    <group>
+                        <group name="vpk_request_fields" string="ใบขอซื้อ">
+                            <field name="source_request_ids" readonly="1" widget="many2many_tags" options="{'no_create': True}"/>
+                            <field name="procurement_urgency"/>
+                            <field name="urgency_reason"
+                                   invisible="procurement_urgency == 'normal'"
+                                   required="procurement_urgency == 'emergency'"
+                                   placeholder="ระบุเหตุผลและความจำเป็น..."/>
+                            <field name="procurement_nature" readonly="1"/>
+                            <field name="procurement_document" readonly="1"/>
+                            <field name="procurement_category" readonly="1"/>
+                            <field name="pr_purchase_type_id"/>
+                            <field name="pr_procurement_type_id"/>
+                            <field name="pr_procurement_method_id"/>
+                        </group>
+                        <group name="vpk_order_conditions"
+                               string="กำหนดการและเงื่อนไขคำสั่งซื้อ">
+                            <field name="procurement_fulfillment_status"
+                                   widget="badge"
+                                   decoration-info="procurement_fulfillment_status == 'awaiting_receipt'"
+                                   decoration-warning="procurement_fulfillment_status in ('partial_receipt', 'awaiting_payment')"
+                                   decoration-success="procurement_fulfillment_status in ('received', 'paid')"
+                                   decoration-muted="procurement_fulfillment_status in ('preparing', 'cancelled')"/>
+                            <field name="hospital_item_type_summary" readonly="1"/>
+                            <field name="free_item_count" readonly="1"/>
+                            <field name="total_discount_amount" readonly="1"/>
+                            <field name="procurement_term_days"
+                                   readonly="state in ('purchase', 'done', 'cancel')"/>
+                            <field name="procurement_confirmed_date"/>
+                            <field name="procurement_due_date"/>
+                        </group>
                     </group>
-                    <group name="vpk_order_conditions"
-                           string="กำหนดการและเงื่อนไขคำสั่งซื้อ">
-                        <field name="procurement_fulfillment_status"
-                               widget="badge"
-                               decoration-info="procurement_fulfillment_status == 'awaiting_receipt'"
-                               decoration-warning="procurement_fulfillment_status in ('partial_receipt', 'awaiting_payment')"
-                               decoration-success="procurement_fulfillment_status in ('received', 'paid')"
-                               decoration-muted="procurement_fulfillment_status in ('preparing', 'cancelled')"/>
-                        <field name="hospital_item_type_summary" readonly="1"/>
-                        <field name="free_item_count" readonly="1"/>
-                        <field name="total_discount_amount" readonly="1"/>
-                        <field name="procurement_term_days"
-                               readonly="state in ('purchase', 'done', 'cancel')"/>
-                        <field name="procurement_confirmed_date"/>
-                        <field name="procurement_due_date"/>
-                    </group>
-                </group>
+                </page>
             </xpath>
             <xpath expr="//field[@name='order_line']/list/field[@name='product_id']"
                    position="after">

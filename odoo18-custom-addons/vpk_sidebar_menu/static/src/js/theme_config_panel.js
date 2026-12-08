@@ -3,6 +3,11 @@
 import { Component, onWillStart, useState } from "@odoo/owl";
 import { rpc } from "@web/core/network/rpc";
 import { applyThemeConfig, DEFAULT_THEME_CONFIG } from "./theme_utils";
+import {
+    applyChatterWidth,
+    applyStoredChatterWidth,
+    readStoredChatterWidth,
+} from "./layout_utils";
 
 export const SIDEBAR_WIDTH_PRESETS = [
     { id: "compact", label: "Compact", width: 224 },
@@ -42,7 +47,12 @@ export class ThemeConfigPanel extends Component {
                 this.state.draft.sidebar_collapsed_width = Number(
                     this.state.draft.sidebar_collapsed_width
                 );
+                this.state.draft.chatter_width = Number(this.state.draft.chatter_width) || 420;
                 this.state.saved = { ...this.state.draft };
+                const storedWidth = readStoredChatterWidth();
+                if (storedWidth) {
+                    this.state.draft.chatter_width = storedWidth;
+                }
             } catch (e) {
                 console.error("VPK Theme: failed to load config", e);
             } finally {
@@ -128,6 +138,7 @@ export class ThemeConfigPanel extends Component {
     onDiscard() {
         this.state.draft = { ...this.state.saved };
         applyThemeConfig(this.state.saved);
+        applyStoredChatterWidth();
         this.props.close();
     }
 
@@ -137,6 +148,7 @@ export class ThemeConfigPanel extends Component {
             this.state.saved = { ...DEFAULT_THEME_CONFIG, ...saved };
             this.state.draft = { ...this.state.saved };
             applyThemeConfig(this.state.saved);
+            applyChatterWidth(this.state.saved.chatter_width, { persist: true });
             this.props.close();
         } catch (e) {
             console.error("VPK Theme: failed to save config", e);

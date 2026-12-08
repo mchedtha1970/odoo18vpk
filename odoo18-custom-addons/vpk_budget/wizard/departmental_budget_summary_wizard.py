@@ -1152,8 +1152,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
     form_type_id = fields.Many2one(
         comodel_name="vpk.budget.request.form.type",
         string="ประเภทพัสดุ",
-        help="ไม่เลือก = แสดงครุภัณฑ์ / สิ่งก่อสร้าง / โครงการทั้งหมด",
-        domain="[('line_type_ids.budget_type_id.section_key', 'in', ('asset', 'construction', 'project'))]",
+        help="ไม่เลือก = แสดงวัสดุ ครุภัณฑ์ สิ่งก่อสร้าง และโครงการทั้งหมด",
     )
     company_id = fields.Many2one(
         comodel_name="res.company",
@@ -1180,6 +1179,8 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
         inverse_name="wizard_id",
         string="รายการใบปะหน้า",
     )
+    total_material_amount = fields.Float(compute="_compute_totals", digits=0)
+    total_asset_amount = fields.Float(compute="_compute_totals", digits=0)
     total_asset_above_amount = fields.Float(compute="_compute_totals", digits=0)
     total_asset_below_amount = fields.Float(compute="_compute_totals", digits=0)
     total_construction_amount = fields.Float(compute="_compute_totals", digits=0)
@@ -1216,6 +1217,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
             )
 
     @api.depends(
+        "line_ids.material_amount",
         "line_ids.asset_above_amount",
         "line_ids.asset_below_amount",
         "line_ids.construction_amount",
@@ -1223,6 +1225,8 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
     )
     def _compute_totals(self):
         for wizard in self:
+            wizard.total_material_amount = sum(wizard.line_ids.mapped("material_amount"))
+            wizard.total_asset_amount = sum(wizard.line_ids.mapped("asset_amount"))
             wizard.total_asset_above_amount = sum(
                 wizard.line_ids.mapped("asset_above_amount")
             )
@@ -1234,7 +1238,8 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
             )
             wizard.total_project_amount = sum(wizard.line_ids.mapped("project_amount"))
             wizard.total_amount = (
-                wizard.total_asset_above_amount
+                wizard.total_material_amount
+                + wizard.total_asset_above_amount
                 + wizard.total_asset_below_amount
                 + wizard.total_construction_amount
                 + wizard.total_project_amount
@@ -1256,9 +1261,9 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
         self.ensure_one()
         if self.form_type_id:
             section = self.form_type_id._get_primary_section()
-            if section in ("asset", "construction", "project"):
+            if section in ("material", "asset", "construction", "project"):
                 return (section,)
-        return ("asset", "construction", "project")
+        return ("material", "asset", "construction", "project")
 
     def _base_line_domain(self):
         self.ensure_one()
@@ -1325,6 +1330,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
                 {
                     "analytic_account_id": analytic.id,
                     "department_name": analytic.name or "",
+                    "material_amount": 0.0,
                     "asset_above_amount": 0.0,
                     "asset_below_amount": 0.0,
                     "construction_amount": 0.0,
@@ -1332,7 +1338,9 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
                 },
             )
             amount = line.total_amount or 0.0
-            if line.section_key == "construction":
+            if line.section_key == "material":
+                vals["material_amount"] += amount
+            elif line.section_key == "construction":
                 vals["construction_amount"] += amount
             elif line.section_key == "project":
                 vals["project_amount"] += amount
@@ -1347,7 +1355,8 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
         sequence = 10
         for vals in sorted(grouped.values(), key=lambda item: item["department_name"]):
             if not (
-                vals["asset_above_amount"]
+                vals["material_amount"]
+                or vals["asset_above_amount"]
                 or vals["asset_below_amount"]
                 or vals["construction_amount"]
                 or vals["project_amount"]
@@ -1451,36 +1460,29 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
             f"งบประมาณ {budget_name}"
         )
         worksheet.merge_range(0, 0, 0, 6, title, title_fmt)
-        worksheet.merge_range(1, 0, 3, 0, "ลำดับ", header_fmt)
-        worksheet.merge_range(1, 1, 3, 1, "หน่วยงาน/กลุ่มงาน", header_fmt)
-        worksheet.merge_range(1, 2, 1, 3, "ครุภัณฑ์", header_fmt)
-        worksheet.write(2, 2, "100,000 บาท ขึ้นไป", header_fmt)
-        worksheet.write(2, 3, "ต่ำกว่า 100,000 บาท", header_fmt)
-        worksheet.write(3, 2, "งบประมาณ", header_fmt)
-        worksheet.write(3, 3, "งบประมาณ", header_fmt)
-        worksheet.merge_range(1, 4, 2, 4, "สิ่งก่อสร้าง", header_fmt)
-        worksheet.write(3, 4, "งบประมาณ", header_fmt)
-        worksheet.merge_range(1, 5, 2, 5, "โครงการ", header_fmt)
-        worksheet.write(3, 5, "งบประมาณ", header_fmt)
-        worksheet.merge_range(1, 6, 3, 6, "รวมทั้งหมด", total_header_fmt)
+        worksheet.merge_range(1, 0, 2, 0, "ลำดับ", header_fmt)
+        worksheet.merge_range(1, 1, 2, 1, "หน่วยงาน/กลุ่มงาน", header_fmt)
+        for col, label in enumerate(("วัสดุ", "ครุภัณฑ์", "สิ่งก่อสร้าง", "โครงการ"), start=2):
+            worksheet.merge_range(1, col, 2, col, label, header_fmt)
+        worksheet.merge_range(1, 6, 2, 6, "รวมทั้งหมด", total_header_fmt)
 
-        row = 4
+        row = 3
         for index, line in enumerate(
             self.line_ids.sorted(lambda item: item.sequence),
             start=1,
         ):
             worksheet.write(row, 0, index, center_fmt)
             worksheet.write(row, 1, line.department_name or "", cell_fmt)
-            worksheet.write_number(row, 2, line.asset_above_amount or 0.0, money_fmt)
-            worksheet.write_number(row, 3, line.asset_below_amount or 0.0, money_fmt)
+            worksheet.write_number(row, 2, line.material_amount or 0.0, money_fmt)
+            worksheet.write_number(row, 3, line.asset_amount or 0.0, money_fmt)
             worksheet.write_number(row, 4, line.construction_amount or 0.0, money_fmt)
             worksheet.write_number(row, 5, line.project_amount or 0.0, money_fmt)
             worksheet.write_number(row, 6, line.total_amount or 0.0, money_fmt)
             row += 1
 
         worksheet.merge_range(row, 0, row, 1, "รวม", total_label_fmt)
-        worksheet.write_number(row, 2, self.total_asset_above_amount or 0.0, total_money_fmt)
-        worksheet.write_number(row, 3, self.total_asset_below_amount or 0.0, total_money_fmt)
+        worksheet.write_number(row, 2, self.total_material_amount or 0.0, total_money_fmt)
+        worksheet.write_number(row, 3, self.total_asset_amount or 0.0, total_money_fmt)
         worksheet.write_number(row, 4, self.total_construction_amount or 0.0, total_money_fmt)
         worksheet.write_number(row, 5, self.total_project_amount or 0.0, total_money_fmt)
         worksheet.write_number(row, 6, self.total_amount or 0.0, total_money_fmt)
@@ -1531,6 +1533,11 @@ class DepartmentalBudgetCoverLine(models.TransientModel):
         readonly=True,
     )
     department_name = fields.Char(string="หน่วยงาน/กลุ่มงาน", readonly=True)
+    material_amount = fields.Float(
+        string="วัสดุ",
+        digits=0,
+        readonly=True,
+    )
     asset_above_amount = fields.Float(
         string="ครุภัณฑ์ 100,000 บาทขึ้นไป",
         digits=0,
@@ -1551,6 +1558,12 @@ class DepartmentalBudgetCoverLine(models.TransientModel):
         digits=0,
         readonly=True,
     )
+    asset_amount = fields.Float(
+        string="ครุภัณฑ์",
+        compute="_compute_total_amount",
+        digits=0,
+        readonly=True,
+    )
     total_amount = fields.Float(
         string="รวม",
         compute="_compute_total_amount",
@@ -1559,6 +1572,7 @@ class DepartmentalBudgetCoverLine(models.TransientModel):
     )
 
     @api.depends(
+        "material_amount",
         "asset_above_amount",
         "asset_below_amount",
         "construction_amount",
@@ -1566,8 +1580,10 @@ class DepartmentalBudgetCoverLine(models.TransientModel):
     )
     def _compute_total_amount(self):
         for line in self:
+            line.asset_amount = line.asset_above_amount + line.asset_below_amount
             line.total_amount = (
-                line.asset_above_amount
+                line.material_amount
+                + line.asset_above_amount
                 + line.asset_below_amount
                 + line.construction_amount
                 + line.project_amount

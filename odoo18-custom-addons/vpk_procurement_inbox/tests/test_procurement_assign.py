@@ -144,8 +144,24 @@ class TestProcurementAssign(TransactionCase):
             request.activity_ids.filtered(lambda act: act.user_id == self.officer)
         )
 
-    def test_officer_can_verify_unassigned(self):
+    def test_officer_cannot_verify_before_assignment(self):
         request = self._create_inbox_request()
+        with self.assertRaises(UserError):
+            request.with_user(self.officer).action_verify_procurement()
+
+    def test_officer_must_accept_before_verify(self):
+        request = self._create_inbox_request()
+        request.with_user(self.manager).action_assign_procurement(self.officer)
+        self.assertFalse(request.procurement_accepted)
+        with self.assertRaises(UserError):
+            request.with_user(self.officer).action_verify_procurement()
+        request.with_user(self.officer).action_accept_procurement_assignment()
+        self.assertTrue(request.procurement_accepted)
+
+    def test_officer_can_verify_after_assignment(self):
+        request = self._create_inbox_request()
+        request.with_user(self.manager).action_assign_procurement(self.officer)
+        request.with_user(self.officer).action_accept_procurement_assignment()
         request.with_user(self.officer).action_verify_procurement()
         self.assertTrue(request.procurement_verified)
         self.assertEqual(request.procurement_verified_by, self.officer)

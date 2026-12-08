@@ -83,14 +83,18 @@ class StudioDocumentAddWizard(models.TransientModel):
     res_id = fields.Integer(required=True, readonly=True)
     company_id = fields.Many2one(comodel_name="res.company", readonly=True)
     source_model_id = fields.Many2one(comodel_name="ir.model", compute="_compute_source_model_id")
+    allowed_document_type_ids = fields.Many2many(
+        comodel_name="vpk.document.studio.document.type",
+        compute="_compute_allowed_document_type_ids",
+    )
     document_type_id = fields.Many2one(
         comodel_name="vpk.document.studio.document.type",
         string="ประเภทเอกสาร",
-        domain="[('company_id', 'in', [False, company_id])]",
+        domain="[('id', 'in', allowed_document_type_ids)]",
     )
     add_mode = fields.Selection(
         selection=[
-            ("studio", "สร้างจากแบบฟอร์ม Document Studio"),
+            ("studio", "ดึงจาก Document Studio"),
             ("attach", "แนบไฟล์ต้นทาง"),
         ],
         string="วิธีเพิ่มเอกสาร",
@@ -112,6 +116,15 @@ class StudioDocumentAddWizard(models.TransientModel):
         inverse_name="wizard_id",
         string="ลำดับผู้อนุมัติ",
     )
+
+    @api.depends("res_model", "company_id")
+    def _compute_allowed_document_type_ids(self):
+        Type = self.env["vpk.document.studio.document.type"]
+        for rec in self:
+            domain = [("company_id", "in", [False, rec.company_id.id])]
+            if rec.res_model == "work.acceptance":
+                domain.append(("use_in_work_acceptance", "=", True))
+            rec.allowed_document_type_ids = Type.search(domain)
 
     @api.depends("res_model")
     def _compute_source_model_id(self):
@@ -184,6 +197,11 @@ class StudioDocumentAddWizard(models.TransientModel):
     def action_confirm(self):
         self.ensure_one()
         record = self._record()
+        if self.document_type_id not in self.allowed_document_type_ids:
+            raise UserError(
+                _("ประเภทเอกสาร %s ไม่ได้กำหนดให้ใช้กับเอกสารนี้")
+                % self.document_type_id.display_name
+            )
         Document = self.env["vpk.document.studio.document"]
         existing = Document._vpk_find_for_record(record, self.document_type_id.code)
         if existing and existing.state not in ("draft", "generated"):
@@ -223,5 +241,5 @@ class StudioDocumentAddWizard(models.TransientModel):
         if existing:
             existing.action_cancel()
         if self.notes:
-            document.message_post(body=self.notes)
+            document._vpk_log_note(self.notes)
         return document._action_open_form()

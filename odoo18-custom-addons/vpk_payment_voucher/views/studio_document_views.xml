@@ -21,6 +21,13 @@
                          decoration-success="state in ('generated', 'approved')"
                          decoration-warning="state == 'to_approve'"
                          decoration-muted="state == 'cancelled'"/>
+                <field name="sign_method" column_invisible="1"/>
+                <button name="action_open_send_wizard" type="object"
+                        string="ส่งลงนาม" icon="fa-paper-plane" class="btn-link text-primary"
+                        invisible="signature_state != 'not_sent' or state == 'cancelled'"/>
+                <button name="action_open_paper_signed_wizard" type="object"
+                        string="บันทึกว่าลงนามแล้ว" icon="fa-check"
+                        invisible="signature_state != 'waiting' or sign_method != 'paper'"/>
                 <button name="action_open_form" type="object" string="เปิด" icon="fa-external-link"/>
                 <button name="action_open_pdf" type="object" string="ดู PDF" icon="fa-file-pdf-o"/>
             </list>

@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="module_category_vpk_role_bud" model="ir.module.category">
+        <field name="name">บทบาท VPK: งบประมาณ</field>
+        <field name="sequence">31</field>
+    </record>
+    <record id="module_category_vpk_role_pur" model="ir.module.category">
+        <field name="name">บทบาท VPK: จัดซื้อจัดจ้าง</field>
+        <field name="sequence">32</field>
+    </record>
+    <record id="module_category_vpk_role_inv" model="ir.module.category">
+        <field name="name">บทบาท VPK: คลังสินค้า</field>
+        <field name="sequence">33</field>
+    </record>
+    <record id="module_category_vpk_role_ap" model="ir.module.category">
+        <field name="name">บทบาท VPK: เจ้าหนี้</field>
+        <field name="sequence">34</field>
+    </record>
+    <record id="module_category_vpk_role_fin" model="ir.module.category">
+        <field name="name">บทบาท VPK: การเงิน</field>
+        <field name="sequence">35</field>
+    </record>
+    <record id="module_category_vpk_role_acc" model="ir.module.category">
+        <field name="name">บทบาท VPK: บัญชี</field>
+        <field name="sequence">36</field>
+    </record>
+    <record id="module_category_vpk_role_ast" model="ir.module.category">
+        <field name="name">บทบาท VPK: ทรัพย์สิน</field>
+        <field name="sequence">37</field>
+    </record>
+    <record id="module_category_vpk_role_mnt" model="ir.module.category">
+        <field name="name">บทบาท VPK: ซ่อมบำรุง</field>
+        <field name="sequence">38</field>
+    </record>
+    <record id="module_category_vpk_role_sys" model="ir.module.category">
+        <field name="name">บทบาท VPK: ผู้ดูแลระบบ</field>
+        <field name="sequence">39</field>
+    </record>
+    <record id="module_category_vpk_role_all" model="ir.module.category">
+        <field name="name">บทบาท VPK: ข้ามโมดูล</field>
+        <field name="sequence">40</field>
+    </record>
+
+    <record id="group_role_bud_req" model="res.groups">
+        <field name="name">BUD-REQ ผู้จัดทำคำของบหน่วยงาน</field>
+        <field name="vpk_role_code">BUD-REQ</field>
+        <field name="category_id" ref="module_category_vpk_role_bud"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_budget.group_budget_request_department_user')])]"/>
+    </record>
+    <record id="group_role_bud_off" model="res.groups">
+        <field name="name">BUD-OFF เจ้าหน้าที่งบประมาณ</field>
+        <field name="vpk_role_code">BUD-OFF</field>
+        <field name="category_id" ref="module_category_vpk_role_bud"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_budget.group_budget_request_budget_unit'), ref('vpk_budget.group_vpk_budget_user')])]"/>
+    </record>
+    <record id="group_role_bud_mgr" model="res.groups">
+        <field name="name">BUD-MGR หัวหน้างานงบประมาณ</field>
+        <field name="vpk_role_code">BUD-MGR</field>
+        <field name="category_id" ref="module_category_vpk_role_bud"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_budget.group_budget_request_budget_unit'), ref('vpk_budget.group_vpk_budget_user'), ref('analytic.group_analytic_accounting')])]"/>
+    </record>
+    <record id="group_role_bud_app" model="res.groups">
+        <field name="name">BUD-APP ผู้อนุมัติงบประมาณประจำปี</field>
+        <field name="vpk_role_code">BUD-APP</field>
+        <field name="category_id" ref="module_category_vpk_role_bud"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_budget.group_vpk_budget_user')])]"/>
+    </record>
+    <record id="group_role_bud_view" model="res.groups">
+        <field name="name">BUD-VIEW ผู้ดูงบประมาณ</field>
+        <field name="vpk_role_code">BUD-VIEW</field>
+        <field name="category_id" ref="module_category_vpk_role_bud"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_budget.group_vpk_budget_user')])]"/>
+    </record>
+    <record id="group_role_pur_req" model="res.groups">
+        <field name="name">PUR-REQ ผู้ขอซื้อ/ขอจ้าง</field>
+        <field name="vpk_role_code">PUR-REQ</field>
+        <field name="category_id" ref="module_category_vpk_role_pur"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('purchase_request.group_purchase_request_user')])]"/>
+    </record>
+    <record id="group_role_pur_head" model="res.groups">
+        <field name="name">PUR-HEAD หัวหน้าหน่วยงานผู้ขอ</field>
+        <field name="vpk_role_code">PUR-HEAD</field>
+        <field name="category_id" ref="module_category_vpk_role_pur"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('purchase_request.group_purchase_request_user')])]"/>
+    </record>
+    <record id="group_role_pur_pln" model="res.groups">
+        <field name="name">PUR-PLN เจ้าหน้าที่แผนจัดซื้อจัดจ้าง</field>
+        <field name="vpk_role_code">PUR-PLN</field>
+        <field name="category_id" ref="module_category_vpk_role_pur"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('purchase.group_purchase_user')])]"/>
+    </record>
+    <record id="group_role_pur_buy" model="res.groups">
+        <field name="name">PUR-BUY เจ้าหน้าที่จัดซื้อ</field>
+        <field name="vpk_role_code">PUR-BUY</field>
+        <field name="category_id" ref="module_category_vpk_role_pur"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_tier_validation.group_vpk_procurement_officer'), ref('purchase_request.group_purchase_request_user'), ref('vpk_vendor_security.group_vendor_editor')])]"/>
+    </record>
+    <record id="group_role_pur_adm" model="res.groups">
+        <field name="name">PUR-ADM เจ้าหน้าที่ admin จัดซื้อ</field>
+        <field name="vpk_role_code">PUR-ADM</field>
+        <field name="category_id" ref="module_category_vpk_role_pur"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('purchase_request.group_purchase_request_user'), ref('vpk_procurement_inbox.group_vpk_procurement_admin')])]"/>
+    </record>
+    <record id="group_role_pur_vnd" model="res.groups">
+        <field name="name">PUR-VND ผู้ดูแลทะเบียนผู้ขาย</field>
+        <field name="vpk_role_code">PUR-VND</field>
+        <field name="category_id" ref="module_category_vpk_role_pur"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_vendor_security.group_vendor_editor')])]"/>
+    </record>
+    <record id="group_role_pur_mgr" model="res.groups">
+        <field name="name">PUR-MGR หัวหน้าเจ้าหน้าที่</field>
+        <field name="vpk_role_code">PUR-MGR</field>
+        <field name="category_id" ref="module_category_vpk_role_pur"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('purchase.group_purchase_manager'), ref('purchase_request.group_purchase_request_manager'), ref('vpk_tier_validation.group_vpk_pr_verify'), ref('vpk_tier_validation.group_vpk_procurement_officer'), ref('vpk_vendor_security.group_vendor_viewer')])]"/>
+    </record>
+    <record id="group_role_pur_insp" model="res.groups">
+        <field name="name">PUR-INSP คณะกรรมการตรวจรับ</field>
+        <field name="vpk_role_code">PUR-INSP</field>
+        <field name="category_id" ref="module_category_vpk_role_pur"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('purchase.group_purchase_user')])]"/>
+        <field name="comment">เข้าเมนูจัดซื้อจัดจ้างและบันทึกใบตรวจรับมอบงานที่ตนเป็นกรรมการ</field>
+    </record>
+    <record id="group_role_inv_req" model="res.groups">
+        <field name="name">INV-REQ ผู้เบิก/คลังย่อยหน่วยงาน</field>
+        <field name="vpk_role_code">INV-REQ</field>
+        <field name="category_id" ref="module_category_vpk_role_inv"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('stock.group_stock_user')])]"/>
+    </record>
+    <record id="group_role_inv_clk" model="res.groups">
+        <field name="name">INV-CLK เจ้าหน้าที่คลัง</field>
+        <field name="vpk_role_code">INV-CLK</field>
+        <field name="category_id" ref="module_category_vpk_role_inv"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('stock.group_stock_user'), ref('vpk_maintenance.group_stock_receipt_validator')])]"/>
+    </record>
+    <record id="group_role_inv_qc" model="res.groups">
+        <field name="name">INV-QC ผู้ตรวจคุณภาพสินค้ารับเข้า</field>
+        <field name="vpk_role_code">INV-QC</field>
+        <field name="category_id" ref="module_category_vpk_role_inv"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_stock_qc.group_qc_user')])]"/>
+    </record>
+    <record id="group_role_inv_cnt" model="res.groups">
+        <field name="name">INV-CNT ผู้ตรวจนับสต็อก</field>
+        <field name="vpk_role_code">INV-CNT</field>
+        <field name="category_id" ref="module_category_vpk_role_inv"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('stock.group_stock_user')])]"/>
+    </record>
+    <record id="group_role_inv_sup" model="res.groups">
+        <field name="name">INV-SUP หัวหน้าคลัง</field>
+        <field name="vpk_role_code">INV-SUP</field>
+        <field name="category_id" ref="module_category_vpk_role_inv"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('stock.group_stock_manager'), ref('vpk_maintenance.group_stock_receipt_canceller')])]"/>
+    </record>
+    <record id="group_role_inv_mst" model="res.groups">
+        <field name="name">INV-MST ผู้ดูแลข้อมูลสินค้า</field>
+        <field name="vpk_role_code">INV-MST</field>
+        <field name="category_id" ref="module_category_vpk_role_inv"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('stock.group_stock_user')])]"/>
+    </record>
+    <record id="group_role_inv_narc" model="res.groups">
+        <field name="name">INV-NARC ผู้ดูแลคลังยาเสพติด/ยาความเสี่ยงสูง</field>
+        <field name="vpk_role_code">INV-NARC</field>
+        <field name="category_id" ref="module_category_vpk_role_inv"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('stock.group_stock_user'), ref('vpk_stock_location.group_narcotic_location')])]"/>
+    </record>
+    <record id="group_role_inv_his" model="res.groups">
+        <field name="name">INV-HIS เภสัชกรผ่านรายการ HIS</field>
+        <field name="vpk_role_code">INV-HIS</field>
+        <field name="category_id" ref="module_category_vpk_role_inv"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_his_api.group_his_pharmacist')])]"/>
+    </record>
+    <record id="group_role_ap_clk" model="res.groups">
+        <field name="name">AP-CLK เจ้าหน้าที่เจ้าหนี้</field>
+        <field name="vpk_role_code">AP-CLK</field>
+        <field name="category_id" ref="module_category_vpk_role_ap"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_invoice')])]"/>
+    </record>
+    <record id="group_role_ap_sup" model="res.groups">
+        <field name="name">AP-SUP หัวหน้างานเจ้าหนี้</field>
+        <field name="vpk_role_code">AP-SUP</field>
+        <field name="category_id" ref="module_category_vpk_role_ap"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_invoice'), ref('vpk_procurement_auto_pr.group_credit_note_creator')])]"/>
+    </record>
+    <record id="group_role_ap_view" model="res.groups">
+        <field name="name">AP-VIEW ผู้ดูข้อมูลเจ้าหนี้</field>
+        <field name="vpk_role_code">AP-VIEW</field>
+        <field name="category_id" ref="module_category_vpk_role_ap"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_readonly')])]"/>
+    </record>
+    <record id="group_role_fin_rcv" model="res.groups">
+        <field name="name">FIN-RCV เจ้าหน้าที่รับเงินและนำส่งเงิน</field>
+        <field name="vpk_role_code">FIN-RCV</field>
+        <field name="category_id" ref="module_category_vpk_role_fin"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_his_api.group_his_user')])]"/>
+    </record>
+    <record id="group_role_fin_clk" model="res.groups">
+        <field name="name">FIN-CLK เจ้าหน้าที่การเงิน (จ่าย)</field>
+        <field name="vpk_role_code">FIN-CLK</field>
+        <field name="category_id" ref="module_category_vpk_role_fin"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_disbursement_form.group_disbursement_form_user'), ref('vpk_gfmis.group_gfmis_user')])]"/>
+    </record>
+    <record id="group_role_fin_sup" model="res.groups">
+        <field name="name">FIN-SUP หัวหน้างานการเงิน</field>
+        <field name="vpk_role_code">FIN-SUP</field>
+        <field name="category_id" ref="module_category_vpk_role_fin"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_disbursement_form.group_disbursement_form_manager'), ref('vpk_gfmis.group_gfmis_manager')])]"/>
+    </record>
+    <record id="group_role_fin_sign" model="res.groups">
+        <field name="name">FIN-SIGN ผู้มีอำนาจลงนามจ่าย</field>
+        <field name="vpk_role_code">FIN-SIGN</field>
+        <field name="category_id" ref="module_category_vpk_role_fin"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_readonly')])]"/>
+    </record>
+    <record id="group_role_fin_view" model="res.groups">
+        <field name="name">FIN-VIEW ผู้ดูข้อมูลการเงิน</field>
+        <field name="vpk_role_code">FIN-VIEW</field>
+        <field name="category_id" ref="module_category_vpk_role_fin"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_readonly')])]"/>
+    </record>
+    <record id="group_role_acc_clk" model="res.groups">
+        <field name="name">ACC-CLK เจ้าหน้าที่บัญชี</field>
+        <field name="vpk_role_code">ACC-CLK</field>
+        <field name="category_id" ref="module_category_vpk_role_acc"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_user'), ref('vpk_hr_payroll_api.group_hr_payroll_accountant'), ref('vpk_his_api.group_his_accountant')])]"/>
+    </record>
+    <record id="group_role_acc_tax" model="res.groups">
+        <field name="name">ACC-TAX เจ้าหน้าที่ภาษี</field>
+        <field name="vpk_role_code">ACC-TAX</field>
+        <field name="category_id" ref="module_category_vpk_role_acc"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_invoice')])]"/>
+    </record>
+    <record id="group_role_acc_sup" model="res.groups">
+        <field name="name">ACC-SUP หัวหน้างานบัญชี</field>
+        <field name="vpk_role_code">ACC-SUP</field>
+        <field name="category_id" ref="module_category_vpk_role_acc"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_user')])]"/>
+    </record>
+    <record id="group_role_acc_mgr" model="res.groups">
+        <field name="name">ACC-MGR หัวหน้ากลุ่มงานบัญชี</field>
+        <field name="vpk_role_code">ACC-MGR</field>
+        <field name="category_id" ref="module_category_vpk_role_acc"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_manager'), ref('vpk_hr_payroll_api.group_hr_payroll_manager')])]"/>
+    </record>
+    <record id="group_role_acc_view" model="res.groups">
+        <field name="name">ACC-VIEW ผู้ดูข้อมูลบัญชี</field>
+        <field name="vpk_role_code">ACC-VIEW</field>
+        <field name="category_id" ref="module_category_vpk_role_acc"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_readonly')])]"/>
+    </record>
+    <record id="group_role_ast_cus" model="res.groups">
+        <field name="name">AST-CUS ผู้ครอบครองครุภัณฑ์ (หน่วยงาน)</field>
+        <field name="vpk_role_code">AST-CUS</field>
+        <field name="category_id" ref="module_category_vpk_role_ast"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_asset_inventory.group_asset_inventory_user'), ref('vpk_asset_transfer.group_asset_transfer_receiver')])]"/>
+    </record>
+    <record id="group_role_ast_clk" model="res.groups">
+        <field name="name">AST-CLK เจ้าหน้าที่ทะเบียนทรัพย์สิน</field>
+        <field name="vpk_role_code">AST-CLK</field>
+        <field name="category_id" ref="module_category_vpk_role_ast"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_asset_inventory.group_asset_inventory_officer'), ref('vpk_asset_transfer.group_asset_transfer_user'), ref('vpk_asset_disposal.group_asset_disposal_user'), ref('account.group_account_readonly')])]"/>
+    </record>
+    <record id="group_role_ast_sup" model="res.groups">
+        <field name="name">AST-SUP หัวหน้างานทรัพย์สิน</field>
+        <field name="vpk_role_code">AST-SUP</field>
+        <field name="category_id" ref="module_category_vpk_role_ast"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_asset_inventory.group_asset_inventory_officer'), ref('vpk_asset_transfer.group_asset_transfer_manager'), ref('vpk_asset_disposal.group_asset_disposal_manager'), ref('account.group_account_readonly')])]"/>
+    </record>
+    <record id="group_role_mnt_req" model="res.groups">
+        <field name="name">MNT-REQ ผู้แจ้งซ่อม</field>
+        <field name="vpk_role_code">MNT-REQ</field>
+        <field name="category_id" ref="module_category_vpk_role_mnt"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user')])]"/>
+    </record>
+    <record id="group_role_mnt_tec" model="res.groups">
+        <field name="name">MNT-TEC ช่างซ่อมบำรุง</field>
+        <field name="vpk_role_code">MNT-TEC</field>
+        <field name="category_id" ref="module_category_vpk_role_mnt"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('stock.group_stock_user')])]"/>
+    </record>
+    <record id="group_role_mnt_dsp" model="res.groups">
+        <field name="name">MNT-DSP หัวหน้าหน่วยช่าง (ผู้จ่ายงาน)</field>
+        <field name="vpk_role_code">MNT-DSP</field>
+        <field name="category_id" ref="module_category_vpk_role_mnt"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('stock.group_stock_user')])]"/>
+    </record>
+    <record id="group_role_mnt_pln" model="res.groups">
+        <field name="name">MNT-PLN ผู้ดูแลทะเบียนเครื่องมือและแผน PM</field>
+        <field name="vpk_role_code">MNT-PLN</field>
+        <field name="category_id" ref="module_category_vpk_role_mnt"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('maintenance.group_equipment_manager')])]"/>
+    </record>
+    <record id="group_role_mnt_mgr" model="res.groups">
+        <field name="name">MNT-MGR ผู้อนุมัติงานซ่อม (รองผู้อำนวยการ)</field>
+        <field name="vpk_role_code">MNT-MGR</field>
+        <field name="category_id" ref="module_category_vpk_role_mnt"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user')])]"/>
+    </record>
+    <record id="group_role_sys_adm" model="res.groups">
+        <field name="name">SYS-ADM ผู้ดูแลบัญชีผู้ใช้</field>
+        <field name="vpk_role_code">SYS-ADM</field>
+        <field name="category_id" ref="module_category_vpk_role_sys"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('base.group_erp_manager')])]"/>
+    </record>
+    <record id="group_role_sys_sec" model="res.groups">
+        <field name="name">SYS-SEC ผู้ดูแลสิทธิ์</field>
+        <field name="vpk_role_code">SYS-SEC</field>
+        <field name="category_id" ref="module_category_vpk_role_sys"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('base.group_erp_manager')])]"/>
+    </record>
+    <record id="group_role_sys_cfg" model="res.groups">
+        <field name="name">SYS-CFG ผู้ตั้งค่าระบบ</field>
+        <field name="vpk_role_code">SYS-CFG</field>
+        <field name="category_id" ref="module_category_vpk_role_sys"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('base.group_system')])]"/>
+    </record>
+    <record id="group_role_sys_int" model="res.groups">
+        <field name="name">SYS-INT ผู้ดูแลการเชื่อมต่อระบบ</field>
+        <field name="vpk_role_code">SYS-INT</field>
+        <field name="category_id" ref="module_category_vpk_role_sys"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('vpk_his_api.group_his_manager'), ref('vpk_hr_payroll_api.group_hr_payroll_manager')])]"/>
+    </record>
+    <record id="group_role_sys_aud" model="res.groups">
+        <field name="name">SYS-AUD ผู้ตรวจ Log</field>
+        <field name="vpk_role_code">SYS-AUD</field>
+        <field name="category_id" ref="module_category_vpk_role_sys"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user')])]"/>
+    </record>
+    <record id="group_role_sys_super" model="res.groups">
+        <field name="name">SYS-SUPER Super Admin</field>
+        <field name="vpk_role_code">SYS-SUPER</field>
+        <field name="category_id" ref="module_category_vpk_role_sys"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('base.group_system')])]"/>
+    </record>
+    <record id="group_role_all_exe" model="res.groups">
+        <field name="name">ALL-EXE ผู้บริหาร</field>
+        <field name="vpk_role_code">ALL-EXE</field>
+        <field name="category_id" ref="module_category_vpk_role_all"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_readonly')])]"/>
+    </record>
+    <record id="group_role_all_scr" model="res.groups">
+        <field name="name">ALL-SCR เลขานุการผู้อำนวยการ</field>
+        <field name="vpk_role_code">ALL-SCR</field>
+        <field name="category_id" ref="module_category_vpk_role_all"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user')])]"/>
+    </record>
+    <record id="group_role_all_aud" model="res.groups">
+        <field name="name">ALL-AUD ผู้ตรวจสอบภายใน</field>
+        <field name="vpk_role_code">ALL-AUD</field>
+        <field name="category_id" ref="module_category_vpk_role_all"/>
+        <field name="implied_ids" eval="[(6, 0, [ref('base.group_user'), ref('account.group_account_readonly')])]"/>
+    </record>
+
+    <record id="vpk_tier_validation.user_director_secretary" model="res.users">
+        <field name="groups_id" eval="[(4, ref('group_role_all_scr'))]"/>
+    </record>
+</odoo>

@@ -85,19 +85,21 @@
                                     <span>สถานะ</span>
                                     <span t-esc="column.time_header"/>
                                 </div>
-                                <t t-if="!column.rows.length">
-                                    <div class="o_vpk_ops_empty">ไม่มีรายการในช่วงนี้</div>
-                                </t>
-                                <t t-foreach="column.rows" t-as="row" t-key="row.id">
-                                    <button type="button" class="o_vpk_ops_row" t-on-click="() => this.openRecord(row)">
-                                        <span class="o_vpk_ops_name" t-esc="row.name"/>
-                                        <span class="o_vpk_ops_meta" t-esc="row.meta"/>
-                                        <span>
-                                            <em t-att-class="'o_vpk_ops_badge is-' + row.tone" t-esc="row.status"/>
-                                        </span>
-                                        <span class="o_vpk_ops_time" t-esc="row.time"/>
-                                    </button>
-                                </t>
+                                <div class="o_vpk_ops_table_body">
+                                    <t t-if="!column.rows.length">
+                                        <div class="o_vpk_ops_empty">ไม่มีรายการในช่วงนี้</div>
+                                    </t>
+                                    <t t-foreach="column.rows" t-as="row" t-key="row.id">
+                                        <button type="button" class="o_vpk_ops_row" t-on-click="() => this.openRecord(row)">
+                                            <span class="o_vpk_ops_name" t-esc="row.name"/>
+                                            <span class="o_vpk_ops_meta" t-esc="row.meta"/>
+                                            <span>
+                                                <em t-att-class="'o_vpk_ops_badge is-' + row.tone" t-esc="row.status"/>
+                                            </span>
+                                            <span class="o_vpk_ops_time" t-esc="row.time"/>
+                                        </button>
+                                    </t>
+                                </div>
                             </div>
                         </article>
                     </t>
@@ -137,23 +139,25 @@
                             </span>
                         </header>
                         <div t-if="!state.data.alerts.length" class="o_vpk_ops_empty">ไม่มีงานค้างเกินกำหนด</div>
-                        <ul class="o_vpk_ops_alerts">
-                            <t t-foreach="state.data.alerts" t-as="alert" t-key="alert.stream + '-' + alert.id">
-                                <li>
-                                    <div>
-                                        <strong>
-                                            <i class="fa fa-exclamation-triangle"/>
-                                            <t t-esc="alert.name"/>
-                                            <span t-esc="alert.message"/>
-                                        </strong>
-                                        <p t-esc="alert.detail"/>
-                                    </div>
-                                    <button type="button" t-on-click="() => this.openRecord(alert)">
-                                        <t t-esc="alert.action_label"/>
-                                    </button>
-                                </li>
-                            </t>
-                        </ul>
+                        <div t-else="" class="o_vpk_ops_alerts_wrap">
+                            <ul class="o_vpk_ops_alerts">
+                                <t t-foreach="state.data.alerts" t-as="alert" t-key="alert.stream + '-' + alert.id">
+                                    <li>
+                                        <div>
+                                            <strong>
+                                                <i class="fa fa-exclamation-triangle"/>
+                                                <t t-esc="alert.name"/>
+                                                <span t-esc="alert.message"/>
+                                            </strong>
+                                            <p t-esc="alert.detail"/>
+                                        </div>
+                                        <button type="button" t-on-click="() => this.openRecord(alert)">
+                                            <t t-esc="alert.action_label"/>
+                                        </button>
+                                    </li>
+                                </t>
+                            </ul>
+                        </div>
                     </article>
                 </section>
             </div>

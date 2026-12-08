@@ -67,8 +67,10 @@ class DocumentStudioDocument(models.Model):
 
     def action_open_send_wizard(self):
         self.ensure_one()
+        # เอกสารที่ผูกหนังสือราชการ (เช่น e-GP) ส่งผ่านหนังสือราชการ
+        # เอกสารที่ไม่ได้ผูก (เช่น เอกสารสัญญาที่แนบไฟล์) ส่งลงนามผ่าน Document Studio
         if not self.official_document_id:
-            raise UserError(_("เอกสารนี้ยังไม่ได้ผูกกับหนังสือราชการ จึงส่งลงนามไม่ได้"))
+            return super().action_open_send_wizard()
         self._sync_files_to_official_document()
         return self.official_document_id.action_open_send_wizard()
 

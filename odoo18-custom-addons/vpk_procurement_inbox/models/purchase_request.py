@@ -40,6 +40,30 @@ class PurchaseRequest(models.Model):
         readonly=True,
         copy=False,
     )
+    procurement_accepted = fields.Boolean(
+        string="ยืนยันรับงานแล้ว",
+        copy=False,
+        tracking=True,
+        index=True,
+        help="เจ้าหน้าที่จัดซื้อที่ได้รับมอบหมายต้องกดยืนยันรับงานก่อนทำรายการต่อ",
+    )
+    procurement_accepted_date = fields.Datetime(
+        string="วันที่ยืนยันรับงาน",
+        readonly=True,
+        copy=False,
+    )
+    procurement_accept_pending_mine = fields.Boolean(
+        compute="_compute_procurement_accept_pending_mine",
+    )
+    procurement_accept_status = fields.Selection(
+        [
+            ("waiting_assign", "รอมอบหมาย"),
+            ("waiting_accept", "รอรับงาน"),
+            ("accepted", "รับงานแล้ว"),
+        ],
+        string="สถานะรับงาน",
+        compute="_compute_procurement_accept_status",
+    )
     days_waiting_procurement = fields.Integer(
         string="วันค้างที่พัสดุ",
         compute="_compute_days_waiting_procurement",
@@ -145,9 +169,102 @@ class PurchaseRequest(models.Model):
             else:
                 rec.procurement_inbox_stage = False
 
-    @api.depends("procurement_verified")
+    @api.depends("procurement_owner_id", "procurement_accepted")
+    def _compute_procurement_accept_status(self):
+        for rec in self:
+            if not rec.procurement_owner_id:
+                rec.procurement_accept_status = "waiting_assign"
+            elif not rec.procurement_accepted:
+                rec.procurement_accept_status = "waiting_accept"
+            else:
+                rec.procurement_accept_status = "accepted"
+
+    @api.depends("procurement_owner_id", "procurement_accepted")
+    @api.depends_context("uid")
+    def _compute_procurement_accept_pending_mine(self):
+        uid = self.env.uid
+        dispatcher = self._user_is_procurement_dispatcher()
+        for rec in self:
+            rec.procurement_accept_pending_mine = bool(
+                not dispatcher
+                and rec.procurement_owner_id.id == uid
+                and not rec.procurement_accepted
+            )
+
+    def _assignment_blocks_current_user(self):
+        """เจ้าหน้าที่ที่ได้รับมอบหมายแต่ยังไม่กดยืนยันรับงาน ทำรายการต่อไม่ได้"""
+        self.ensure_one()
+        if self.env.su or self.env.context.get("vpk_procurement_accept_bypass"):
+            return False
+        user = self.env.user
+        if user._is_superuser() or self._user_is_procurement_dispatcher():
+            return False
+        if not user.has_group("vpk_tier_validation.group_vpk_procurement_officer"):
+            return False
+        return bool(
+            self.procurement_owner_id == user and not self.procurement_accepted
+        )
+
+    def _check_procurement_assignment_accepted(self):
+        blocked = self.filtered(lambda rec: rec._assignment_blocks_current_user())
+        if blocked:
+            raise UserError(
+                _("กรุณากดยืนยันรับงานก่อนดำเนินการต่อ")
+            )
+
+    def write(self, vals):
+        if not self.env.su and not self.env.context.get("vpk_procurement_accept_bypass"):
+            technical = {
+                "message_follower_ids",
+                "message_ids",
+                "message_main_attachment_id",
+                "message_partner_ids",
+                "activity_ids",
+                "website_message_ids",
+            }
+            if set(vals) - technical and any(
+                rec._assignment_blocks_current_user() for rec in self
+            ):
+                raise UserError(_("กรุณากดยืนยันรับงานก่อนดำเนินการต่อ"))
+        return super().write(vals)
+
+    def action_accept_procurement_assignment(self):
+        """เจ้าหน้าที่จัดซื้อยืนยันว่ารับงานที่ได้รับมอบหมาย"""
+        user = self.env.user
+        now = fields.Datetime.now()
+        for rec in self:
+            if rec.procurement_owner_id != user:
+                raise UserError(_("ยืนยันรับงานได้เฉพาะใบที่มอบหมายให้ท่าน"))
+            if rec.procurement_accepted:
+                continue
+            if rec.state not in PROCUREMENT_INBOX_STATES:
+                raise UserError(_("ยืนยันรับงานได้เฉพาะใบขอซื้อที่ส่งให้จัดซื้อแล้ว"))
+            rec.with_context(vpk_procurement_accept_bypass=True).write(
+                {
+                    "procurement_accepted": True,
+                    "procurement_accepted_date": now,
+                }
+            )
+            rec.message_post(
+                body=_("%s ยืนยันรับงานใบขอซื้อนี้แล้ว") % user.display_name
+            )
+        self._notify_procurement_inbox_updated()
+        return True
+
+    @api.depends("procurement_verified", "procurement_accepted", "procurement_owner_id")
+    @api.depends_context("uid")
     def _compute_can_send_to_egp(self):
         return super()._compute_can_send_to_egp()
+
+    def _vpk_can_send_to_egp(self):
+        self.ensure_one()
+        if self._assignment_blocks_current_user():
+            return False
+        return super()._vpk_can_send_to_egp()
+
+    def action_send_to_egp(self):
+        self._check_procurement_assignment_accepted()
+        return super().action_send_to_egp()
 
     def _search_procurement_inbox_lane(self, operator, value):
         if operator not in ("=", "!="):
@@ -170,10 +287,25 @@ class PurchaseRequest(models.Model):
 
     @api.model
     def _user_is_procurement_dispatcher(self):
-        """หัวหน้าพัสดุ/admin ที่ตรวจกล่องรวมแล้วมอบหมายงาน"""
-        return self.env.user.has_group(
+        """หัวหน้าพัสดุหรือเจ้าหน้าที่ admin จัดซื้อ ที่ตรวจกล่องรวมแล้วมอบหมายงาน"""
+        user = self.env.user
+        return user.has_group(
             "purchase_request.group_purchase_request_manager"
+        ) or user.has_group("vpk_procurement_inbox.group_vpk_procurement_admin")
+
+    @api.model
+    def _user_can_assign_procurement(self):
+        user = self.env.user
+        return self._user_is_procurement_dispatcher() or user.has_group(
+            "vpk_tier_validation.group_vpk_procurement_officer"
         )
+
+    @api.model
+    def _user_can_verify_procurement(self):
+        user = self.env.user
+        return user.has_group(
+            "vpk_tier_validation.group_vpk_procurement_officer"
+        ) or user.has_group("purchase_request.group_purchase_request_manager")
 
     @api.model
     def _procurement_assignee_domain(self):
@@ -206,7 +338,7 @@ class PurchaseRequest(models.Model):
             user_id=user.id,
             summary=_("%s: %s") % (ASSIGN_ACTIVITY_PREFIX, self.name),
             note=note
-            or _("กรุณาเปิดใบขอซื้อนี้แล้วดำเนินการจัดซื้อจัดจ้างต่อ"),
+            or _("กรุณาเปิดใบขอซื้อนี้แล้วกดยืนยันรับงาน ก่อนดำเนินการจัดซื้อจัดจ้างต่อ"),
         )
 
     def action_send_to_procurement(self):
@@ -217,6 +349,8 @@ class PurchaseRequest(models.Model):
                 "procurement_owner_id": False,
                 "procurement_assigned_by": False,
                 "procurement_claimed_date": False,
+                "procurement_accepted": False,
+                "procurement_accepted_date": False,
                 "procurement_verified": False,
                 "procurement_verified_by": False,
                 "procurement_verified_date": False,
@@ -236,6 +370,8 @@ class PurchaseRequest(models.Model):
             "procurement_owner_id": False,
             "procurement_assigned_by": False,
             "procurement_claimed_date": False,
+            "procurement_accepted": False,
+            "procurement_accepted_date": False,
             "procurement_verified": False,
             "procurement_verified_by": False,
             "procurement_verified_date": False,
@@ -255,6 +391,11 @@ class PurchaseRequest(models.Model):
 
     def action_verify_procurement(self):
         """ผู้ทำรายการยืนยันว่าตรวจความถูกต้องของใบขอซื้อแล้วก่อนส่งเข้า e-GP"""
+        if not self._user_can_verify_procurement():
+            raise UserError(
+                _("ยืนยันการตรวจสอบได้เฉพาะเจ้าหน้าที่จัดซื้อ")
+            )
+        self._check_procurement_assignment_accepted()
         user = self.env.user
         now = fields.Datetime.now()
         today = fields.Date.context_today(self)
@@ -262,6 +403,13 @@ class PurchaseRequest(models.Model):
             if rec.state not in ("sent_to_procurement", "to_approve", "approved"):
                 raise UserError(
                     _("ยืนยันการตรวจสอบได้เฉพาะใบขอซื้อที่ส่งมาให้พัสดุแล้ว")
+                )
+            if (
+                rec.procurement_owner_id != user
+                and not self._user_is_procurement_dispatcher()
+            ):
+                raise UserError(
+                    _("ใบขอนี้ยังไม่ได้มอบหมายให้ท่าน รอเจ้าหน้าที่ admin จัดซื้อมอบหมายงาน")
                 )
             active_lines = rec.line_ids.filtered(
                 lambda line: not line.cancelled and line.product_qty
@@ -303,7 +451,17 @@ class PurchaseRequest(models.Model):
 
     def action_open_return_for_revision_wizard(self):
         """เปิดหน้าต่างให้พัสดุระบุเหตุผลในการส่งกลับใบขอซื้อให้หน่วยงานแก้ไข"""
+        if not self._user_can_verify_procurement():
+            raise UserError(_("ส่งกลับให้แก้ไขได้เฉพาะเจ้าหน้าที่จัดซื้อ"))
+        self._check_procurement_assignment_accepted()
         self.ensure_one()
+        if (
+            self.procurement_owner_id != self.env.user
+            and not self._user_is_procurement_dispatcher()
+        ):
+            raise UserError(
+                _("ใบขอนี้ยังไม่ได้มอบหมายให้ท่าน รอเจ้าหน้าที่ admin จัดซื้อมอบหมายงาน")
+            )
         if self.state not in ("sent_to_procurement", "to_approve"):
             raise UserError(
                 _("ส่งกลับให้แก้ไขได้เฉพาะใบขอซื้อสถานะ ส่งจัดซื้อแล้ว")
@@ -364,7 +522,11 @@ class PurchaseRequest(models.Model):
         return True
 
     def action_open_assign_wizard(self):
-        """เปิดหน้าต่างเลือกเจ้าหน้าที่ผู้รับงาน (ใช้ได้ทุกคนที่เข้าถึงใบขอซื้อ)"""
+        """เปิดหน้าต่างเลือกเจ้าหน้าที่ผู้รับงาน"""
+        if not self._user_can_assign_procurement():
+            raise UserError(
+                _("มอบหมายงานได้เฉพาะเจ้าหน้าที่ admin จัดซื้อหรือเจ้าหน้าที่จัดซื้อ")
+            )
         for rec in self:
             if rec.state not in PROCUREMENT_INBOX_STATES:
                 raise UserError(
@@ -384,9 +546,14 @@ class PurchaseRequest(models.Model):
         }
 
     def action_assign_procurement(self, user, note=False):
-        """มอบหมาย/ส่งต่องานให้เจ้าหน้าที่ (ใช้ได้ทุกคนที่เข้าถึงใบขอซื้อ)"""
+        """มอบหมาย/ส่งต่องานให้เจ้าหน้าที่จัดซื้อ"""
+        if not self._user_can_assign_procurement():
+            raise UserError(
+                _("มอบหมายงานได้เฉพาะเจ้าหน้าที่ admin จัดซื้อหรือเจ้าหน้าที่จัดซื้อ")
+            )
+        self._check_procurement_assignment_accepted()
         if not user:
-            raise UserError(_("กรุณาเลือกเจ้าหน้าที่พัสดุผู้รับงาน"))
+            raise UserError(_("กรุณาเลือกเจ้าหน้าที่จัดซื้อผู้รับงาน"))
         if user.share:
             raise UserError(_("ไม่สามารถมอบหมายให้ผู้ใช้นี้ได้"))
         now = fields.Datetime.now()
@@ -397,11 +564,15 @@ class PurchaseRequest(models.Model):
                     _("มอบหมายได้เฉพาะใบขอซื้อที่ส่งให้พัสดุแล้ว")
                 )
             old = rec.procurement_owner_id
-            rec.write(
+            if old and old != user and old.partner_id:
+                rec.message_unsubscribe(partner_ids=old.partner_id.ids)
+            rec.with_context(vpk_procurement_accept_bypass=True).write(
                 {
                     "procurement_owner_id": user.id,
                     "procurement_assigned_by": assigner.id,
                     "procurement_claimed_date": now,
+                    "procurement_accepted": False,
+                    "procurement_accepted_date": False,
                 }
             )
             rec._schedule_procurement_assign_activity(user, note)
@@ -420,16 +591,20 @@ class PurchaseRequest(models.Model):
                     "by": assigner.display_name,
                 }
             if note:
-                body = "%s<br/>%s" % (body, _("หมายเหตุ: %s") % note)
+                body = "%s\n%s" % (body, _("หมายเหตุ: %s") % note)
             rec.message_post(body=body)
             rec.message_notify(
                 partner_ids=user.partner_id.ids,
                 subject=_("ได้รับมอบหมายใบขอซื้อ %s") % rec.name,
                 body=_(
-                    "<p>เรียน %s</p>"
-                    "<p>หัวหน้าพัสดุได้ตรวจสอบและมอบหมายใบขอซื้อ <b>%s</b> ให้ท่านดำเนินการต่อ</p>"
+                    "เรียน %(name)s\n"
+                    "หัวหน้าพัสดุได้ตรวจสอบและมอบหมายใบขอซื้อ %(doc)s ให้ท่านดำเนินการต่อ\n"
+                    "กรุณากดยืนยันรับงานก่อนทำรายการต่อ"
                 )
-                % (user.display_name, rec.display_name),
+                % {
+                    "name": user.display_name,
+                    "doc": rec.display_name,
+                },
             )
         self._notify_procurement_inbox_updated()
         return True
@@ -468,17 +643,61 @@ class PurchaseRequest(models.Model):
             ):
                 raise UserError(_("คืนคิวได้เฉพาะใบที่ตนรับไว้ หรือหัวหน้าพัสดุ"))
         self._clear_procurement_assign_activities()
-        self.write(
+        owners = self.mapped("procurement_owner_id").filtered("partner_id")
+        if owners:
+            self.message_unsubscribe(partner_ids=owners.partner_id.ids)
+        self.with_context(vpk_procurement_accept_bypass=True).write(
             {
                 "procurement_owner_id": False,
                 "procurement_assigned_by": False,
                 "procurement_claimed_date": False,
+                "procurement_accepted": False,
+                "procurement_accepted_date": False,
             }
         )
         for rec in self:
             rec.message_post(body=_("คืนคิวใบขอซื้อกลับกล่องรวม รอมอบหมายใหม่"))
         self._notify_procurement_inbox_updated()
         return True
+
+    @api.depends("line_ids")
+    def _compute_line_count(self):
+        """นับรายการสินค้าด้วย SQL เพื่อไม่ดึงรายการยาหลักพันแถวขึ้นมาทั้งชุด"""
+        stored = self.filtered(lambda rec: isinstance(rec.id, int))
+        for rec in self - stored:
+            rec.line_count = len(rec.line_ids)
+        counts = {}
+        if stored:
+            grouped = self.env["purchase.request.line"]._read_group(
+                [("request_id", "in", stored.ids)],
+                ["request_id"],
+                ["__count"],
+            )
+            counts = {request.id: count for request, count in grouped}
+        for rec in stored:
+            rec.line_count = counts.get(rec.id, 0)
+
+    def action_view_purchase_request_line(self):
+        """เปิดรายการสินค้าของใบนี้แบบแบ่งหน้า ค้นหาได้ แม้มีหลักพันรายการ"""
+        action = self.env["ir.actions.act_window"]._for_xml_id(
+            "purchase_request.purchase_request_line_form_action"
+        )
+        list_view = self.env.ref(
+            "vpk_procurement_inbox.view_purchase_request_line_list_by_request",
+            raise_if_not_found=False,
+        )
+        if list_view:
+            action["views"] = [(list_view.id, "list"), (False, "form")]
+        if len(self) == 1:
+            if not isinstance(self.id, int):
+                raise UserError(_("บันทึกใบขอซื้อก่อนเปิดรายการสินค้า"))
+            action["name"] = _("รายการสินค้า %s") % self.display_name
+            action["domain"] = [("request_id", "=", self.id)]
+            action["context"] = {"default_request_id": self.id}
+        else:
+            action["name"] = _("รายการสินค้า")
+            action["domain"] = [("request_id", "in", self.ids)]
+        return action
 
     def action_open_procurement_work(self):
         """เปิดฟอร์มใบขอซื้อเพื่อเริ่มทำงาน โดยไม่รับงานจากกล่องรวมอัตโนมัติ"""
@@ -721,3 +940,28 @@ class PurchaseRequest(models.Model):
         bus = self.env["bus.bus"].sudo()
         for partner in users.partner_id:
             bus._sendone(partner, "vpk_procurement_inbox/updated", {})
+
+
+class PurchaseRequestLine(models.Model):
+    _inherit = "purchase.request.line"
+
+    def _check_assignment_accepted(self):
+        requests = self.mapped("request_id")
+        requests._check_procurement_assignment_accepted()
+
+    def write(self, vals):
+        if not self.env.su and not self.env.context.get("vpk_procurement_accept_bypass"):
+            self._check_assignment_accepted()
+        return super().write(vals)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        if not self.env.su and not self.env.context.get("vpk_procurement_accept_bypass"):
+            lines._check_assignment_accepted()
+        return lines
+
+    def unlink(self):
+        if not self.env.su and not self.env.context.get("vpk_procurement_accept_bypass"):
+            self._check_assignment_accepted()
+        return super().unlink()

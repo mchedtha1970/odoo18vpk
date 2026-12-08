@@ -5,6 +5,43 @@
         <field name="model">account.move</field>
         <field name="inherit_id" ref="account.view_move_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <field name="vpk_ref_purchase_id" invisible="1"/>
+                <field name="vpk_ref_contract_id" invisible="1"/>
+                <field name="vpk_ref_wa_id" invisible="1"/>
+                <button name="action_vpk_open_ref_purchase" type="object"
+                        class="oe_stat_button" icon="fa-shopping-cart"
+                        invisible="not vpk_ref_purchase_id">
+                    <div class="o_field_widget o_stat_info">
+                        <span class="o_stat_text">ใบสั่งซื้อ</span>
+                        <span class="o_stat_value"><field name="vpk_ref_purchase_id" readonly="1" options="{'no_open': True}"/></span>
+                    </div>
+                </button>
+                <button name="action_vpk_open_ref_contract" type="object"
+                        class="oe_stat_button" icon="fa-file-text-o"
+                        invisible="not vpk_ref_contract_id">
+                    <div class="o_field_widget o_stat_info">
+                        <span class="o_stat_text">สัญญา</span>
+                        <span class="o_stat_value"><field name="vpk_ref_contract_id" readonly="1" options="{'no_open': True}"/></span>
+                    </div>
+                </button>
+                <button name="action_vpk_open_ref_wa" type="object"
+                        class="oe_stat_button" icon="fa-check-square-o"
+                        invisible="not vpk_ref_wa_id">
+                    <div class="o_field_widget o_stat_info">
+                        <span class="o_stat_text">ใบตรวจรับมอบงาน</span>
+                        <span class="o_stat_value"><field name="vpk_ref_wa_id" readonly="1" options="{'no_open': True}"/></span>
+                    </div>
+                </button>
+                <button name="action_vpk_open_ref_payment_request" type="object"
+                        class="oe_stat_button" icon="fa-pencil-square-o"
+                        invisible="not payment_request_id">
+                    <div class="o_field_widget o_stat_info">
+                        <span class="o_stat_text">ใบขออนุมัติเบิกจ่าย</span>
+                        <span class="o_stat_value"><field name="payment_request_id" readonly="1" options="{'no_open': True}"/></span>
+                    </div>
+                </button>
+            </xpath>
             <xpath expr="//group[@id='header_right_group']" position="inside">
                 <field name="payment_request_id" invisible="not payment_request_id"/>
             </xpath>

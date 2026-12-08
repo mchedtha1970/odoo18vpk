@@ -9,7 +9,8 @@
                 <button name="action_view_qc"
                         type="object"
                         class="oe_stat_button"
-                        icon="fa-check-square-o">
+                        icon="fa-check-circle"
+                        title="ใบตรวจคุณภาพ">
                     <field name="qc_count" widget="statinfo" string="ใบตรวจ QC"/>
                 </button>
             </xpath>

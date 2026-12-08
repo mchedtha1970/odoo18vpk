@@ -62,9 +62,13 @@ body.o_web_client.o_vpk_sidebar_menu {
             font-family: revert;
         }
 
-        .fa,
-        .fa::before {
+        // Unmapped FA icons stay FontAwesome. Remapped FA→Remix icons set
+        // font-family on .fa itself; ::before inherits so glyphs stay correct.
+        .fa {
             font-family: "FontAwesome" !important;
+        }
+        .fa::before {
+            font-family: inherit !important;
         }
 
         .ri,

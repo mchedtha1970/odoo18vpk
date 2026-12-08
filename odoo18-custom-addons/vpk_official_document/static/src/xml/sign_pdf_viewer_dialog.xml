@@ -9,7 +9,7 @@
             withBodyPadding="false"
         >
             <div class="o_vpk_sign_pdf_container position-relative d-flex flex-column">
-                <div t-if="props.canSign and !state.secretaryScreen"
+                <div t-if="canSignNow and !state.secretaryScreen"
                      class="bg-dark text-white py-2 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 border-bottom"
                      style="z-index: 10;">
                     <div class="d-flex align-items-center gap-2">
@@ -62,12 +62,17 @@
             <t t-set-slot="footer">
                 <div class="o_vpk_sign_pdf_footer d-flex flex-wrap align-items-center gap-2 w-100">
                     <span class="text-muted me-auto">
-                        <t t-if="state.secretaryScreen">
+                        <t t-if="state.signedDone">
+                            <span class="text-success fw-semibold">
+                                <i class="fa fa-check-circle me-1"/>ลงนามแล้ว — ตรวจลายเซ็นของท่านบนเอกสาร จากนั้นกดปิด PDF
+                            </span>
+                        </t>
+                        <t t-elif="state.secretaryScreen">
                             <t t-if="!state.reachedEnd">เลื่อนเอกสารจนถึงหน้าสุดท้าย จากนั้นกดตรวจสอบแล้ว</t>
                             <t t-elif="!state.checked">ถึงหน้าสุดท้ายแล้ว กดตรวจสอบแล้ว</t>
                             <t t-else="">ตรวจสอบแล้ว กดส่งผู้อำนวยการ</t>
                         </t>
-                        <t t-elif="props.canSign">
+                        <t t-elif="canSignNow">
                             <t t-if="state.markingMode">
                                 <span class="text-warning-emphasis fw-semibold">
                                     <i class="fa fa-crosshairs me-1"/>คลิกลากตีกรอบตำแหน่งลายเซ็นบนหน้าเอกสาร...
@@ -82,10 +87,14 @@
                             <t t-else="">ตรวจท้ายเอกสารแล้ว กด “กำหนดกรอบลายเซ็น” หรือกดลงนาม</t>
                         </t>
                     </span>
-                    <button class="btn btn-secondary" t-on-click="onClose" t-att-disabled="state.busy">
-                        ปิด
+                    <button t-att-class="state.signedDone ? 'btn btn-primary' : 'btn btn-secondary'"
+                            t-on-click="onClose"
+                            t-att-disabled="state.busy">
+                        <t t-if="state.signedDone">ปิด PDF</t>
+                        <t t-else="">ปิด</t>
                     </button>
-                    <t t-if="state.secretaryScreen">
+                    <t t-if="state.signedDone"/>
+                    <t t-elif="state.secretaryScreen">
                         <button class="btn btn-danger" t-on-click="onReject" t-att-disabled="state.busy">
                             ตีกลับ
                         </button>
@@ -103,7 +112,7 @@
                             <i class="fa fa-share me-1"/>ส่งผู้อำนวยการ
                         </button>
                     </t>
-                    <t t-elif="props.canSign">
+                    <t t-elif="canSignNow">
                         <button class="btn btn-danger" t-on-click="onReject" t-att-disabled="state.busy">
                             ไม่อนุมัติ
                         </button>

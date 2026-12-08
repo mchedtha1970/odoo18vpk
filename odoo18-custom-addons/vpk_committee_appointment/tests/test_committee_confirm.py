@@ -99,6 +99,23 @@ class TestCommitteeConfirm(TransactionCase):
         with self.assertRaises(UserError):
             self.request.action_create_committee_appointment()
 
+    def test_committee_member_cannot_edit_request(self):
+        self.request.action_request_committee_confirm()
+        request = self.request.with_user(self.user)
+        self.assertTrue(request.committee_reply_only)
+        self.assertFalse(request.is_editable)
+        with self.assertRaises(UserError):
+            request.write({"description": "แก้โดยกรรมการ"})
+        self.request.with_user(self.user).action_committee_accept()
+        self.assertEqual(self.member.confirm_state, "accepted")
+        self.assertTrue(self.request.with_user(self.user).committee_reply_only)
+        self.assertFalse(self.request.with_user(self.user).committee_confirm_pending_mine)
+
+    def test_requester_can_still_edit(self):
+        self.request.action_request_committee_confirm()
+        self.request.write({"description": "ผู้ขอแก้ได้"})
+        self.assertFalse(self.request.committee_reply_only)
+
     def test_other_user_cannot_accept(self):
         other = new_test_user(
             self.env,

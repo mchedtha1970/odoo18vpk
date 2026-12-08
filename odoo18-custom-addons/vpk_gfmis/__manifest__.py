@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "กระบวนการ GFMIS",
-    "version": "18.0.1.2.1",
+    "version": "18.0.1.2.2",
     "category": "Accounting/Localizations",
     "summary": "เก็บและเชื่อมโยงเอกสารเบิกจ่าย New GFMIS Thai กับรายการใน ERP",
     "description": """

@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- งบประมาณ: BUD-REQ และ BUD-VIEW เห็นเฉพาะหน่วยงานตน, BUD-OFF/MGR/APP เห็นทั้งองค์กร -->
+    <record id="rule_rbac_budget_request_department" model="ir.rule">
+        <field name="name">RBAC คำของบ: BUD-REQ/BUD-VIEW เฉพาะหน่วยงานตน</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_bud_req'), ref('group_role_bud_view')])]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('requester_id', '=', user.id),
+            ('analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('analytic_account_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('analytic_account_id.vpk_budget_parent_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids)
+        ]</field>
+    </record>
+    <record id="rule_rbac_budget_request_line_department" model="ir.rule">
+        <field name="name">RBAC รายการคำของบ: BUD-REQ/BUD-VIEW เฉพาะหน่วยงานตน</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request_line"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_bud_req'), ref('group_role_bud_view')])]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('request_id.requester_id', '=', user.id),
+            ('request_id.analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('request_id.analytic_account_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('request_id.analytic_account_id.vpk_budget_parent_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids)
+        ]</field>
+    </record>
+    <record id="rule_rbac_budget_request_material_department" model="ir.rule">
+        <field name="name">RBAC รายละเอียดวัสดุคำของบ: BUD-REQ/BUD-VIEW เฉพาะหน่วยงานตน</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request_material_detail"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_bud_req'), ref('group_role_bud_view')])]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('request_id.requester_id', '=', user.id),
+            ('request_id.analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('request_id.analytic_account_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('request_id.analytic_account_id.vpk_budget_parent_id.vpk_budget_parent_id', 'in', user.vpk_department_analytic_ids.ids)
+        ]</field>
+    </record>
+    <record id="rule_rbac_budget_request_all" model="ir.rule">
+        <field name="name">RBAC คำของบ: BUD-OFF/MGR/APP ทั้งองค์กร</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_bud_off'), ref('group_role_bud_mgr'), ref('group_role_bud_app'), ref('group_role_all_exe'), ref('group_role_all_aud')])]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_rbac_budget_request_line_all" model="ir.rule">
+        <field name="name">RBAC รายการคำของบ: BUD-OFF/MGR/APP ทั้งองค์กร</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request_line"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_bud_off'), ref('group_role_bud_mgr'), ref('group_role_bud_app'), ref('group_role_all_exe'), ref('group_role_all_aud')])]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_rbac_budget_request_material_all" model="ir.rule">
+        <field name="name">RBAC รายละเอียดวัสดุคำของบ: BUD-OFF/MGR/APP ทั้งองค์กร</field>
+        <field name="model_id" ref="vpk_budget.model_departmental_budget_request_material_detail"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_bud_off'), ref('group_role_bud_mgr'), ref('group_role_bud_app'), ref('group_role_all_exe'), ref('group_role_all_aud')])]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+    <!-- ใบขอซื้อ e-GP: PUR-REQ/PUR-HEAD เห็นเอกสารของหน่วยงานวิเคราะห์ที่รับผิดชอบ -->
+    <record id="rule_rbac_purchase_requisition_department" model="ir.rule">
+        <field name="name">RBAC ใบขอซื้อ e-GP: PUR-REQ/PUR-HEAD เฉพาะหน่วยงานที่รับผิดชอบ</field>
+        <field name="model_id" ref="purchase_requisition.model_purchase_requisition"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_pur_req'), ref('group_role_pur_head')])]"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[
+            '|',
+            ('purchase_request_id.budget_analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('line_ids.purchase_request_lines.request_id.budget_analytic_account_id', 'in', user.vpk_department_analytic_ids.ids)
+        ]</field>
+    </record>
+
+    <!-- ใบขอซื้อ: PUR-REQ และ PUR-HEAD เห็นใบของหน่วยงานตน (ลบไม่ได้) -->
+    <record id="rule_rbac_purchase_request_department" model="ir.rule">
+        <field name="name">RBAC ใบขอซื้อ: PUR-REQ/PUR-HEAD เฉพาะหน่วยงานตน</field>
+        <field name="model_id" ref="purchase_request.model_purchase_request"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_pur_req'), ref('group_role_pur_head')])]"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[
+            '|', '|', '|', '|',
+            ('department_id', 'in', user.employee_ids.department_id.ids),
+            ('budget_analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('price_mid_committee_ids.employee_id.user_id', '=', user.id),
+            ('procurement_committee_ids.employee_id.user_id', '=', user.id),
+            ('work_acceptance_committee_ids.employee_id.user_id', '=', user.id)
+        ]</field>
+    </record>
+    <record id="rule_rbac_purchase_request_line_department" model="ir.rule">
+        <field name="name">RBAC รายการใบขอซื้อ: PUR-REQ/PUR-HEAD เฉพาะหน่วยงานตน</field>
+        <field name="model_id" ref="purchase_request.model_purchase_request_line"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_pur_req'), ref('group_role_pur_head')])]"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[
+            '|', '|', '|', '|',
+            ('request_id.department_id', 'in', user.employee_ids.department_id.ids),
+            ('request_id.budget_analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('request_id.price_mid_committee_ids.employee_id.user_id', '=', user.id),
+            ('request_id.procurement_committee_ids.employee_id.user_id', '=', user.id),
+            ('request_id.work_acceptance_committee_ids.employee_id.user_id', '=', user.id)
+        ]</field>
+    </record>
+
+    <!-- ครุภัณฑ์: AST-CUS เห็นเฉพาะครุภัณฑ์ที่หน่วยงานตนครอบครอง -->
+    <record id="rule_rbac_asset_custodian" model="ir.rule">
+        <field name="name">RBAC ครุภัณฑ์: AST-CUS เฉพาะหน่วยงานผู้ครอบครอง</field>
+        <field name="model_id" ref="account_asset_management.model_account_asset"/>
+        <field name="groups" eval="[(4, ref('group_role_ast_cus'))]"/>
+        <field name="domain_force">[('owning_analytic_account_id', 'in', user.vpk_department_analytic_ids.ids)]</field>
+    </record>
+    <record id="rule_rbac_asset_all" model="ir.rule">
+        <field name="name">RBAC ครุภัณฑ์: งานบัญชี/ทรัพย์สิน เห็นทั้งหมด</field>
+        <field name="model_id" ref="account_asset_management.model_account_asset"/>
+        <field name="groups" eval="[(6, 0, [ref('account.group_account_invoice'), ref('account.group_account_readonly')])]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_rbac_asset_transfer_custodian" model="ir.rule">
+        <field name="name">RBAC ใบโอนครุภัณฑ์: AST-CUS เฉพาะหน่วยงานต้นทาง/ปลายทาง</field>
+        <field name="model_id" ref="vpk_asset_transfer.model_vpk_asset_transfer"/>
+        <field name="groups" eval="[(4, ref('group_role_ast_cus'))]"/>
+        <field name="domain_force">[
+            '|', '|',
+            ('create_uid', '=', user.id),
+            ('source_analytic_account_id', 'in', user.vpk_department_analytic_ids.ids),
+            ('dest_analytic_account_id', 'in', user.vpk_department_analytic_ids.ids)
+        ]</field>
+    </record>
+    <record id="rule_rbac_asset_transfer_all" model="ir.rule">
+        <field name="name">RBAC ใบโอนครุภัณฑ์: งานทรัพย์สิน/ผู้บริหาร เห็นทั้งหมด</field>
+        <field name="model_id" ref="vpk_asset_transfer.model_vpk_asset_transfer"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_ast_clk'), ref('group_role_ast_sup'), ref('group_role_all_exe'), ref('group_role_all_aud'), ref('vpk_asset_transfer.group_asset_transfer_approver'), ref('account.group_account_readonly')])]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+    <!-- ซ่อมบำรุง: MNT-TEC/MNT-DSP เห็นงานของทีมตน, MNT-MGR เห็นทั้งหมด (MNT-PLN ใช้กฎ Administrator ของ Odoo) -->
+    <record id="rule_rbac_maintenance_team" model="ir.rule">
+        <field name="name">RBAC ใบแจ้งซ่อม: MNT-TEC/MNT-DSP เฉพาะทีมตน</field>
+        <field name="model_id" ref="maintenance.model_maintenance_request"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_mnt_tec'), ref('group_role_mnt_dsp')])]"/>
+        <field name="domain_force">['|', ('user_id', '=', user.id), ('maintenance_team_id.member_ids', 'in', [user.id])]</field>
+    </record>
+    <record id="rule_rbac_maintenance_all" model="ir.rule">
+        <field name="name">RBAC ใบแจ้งซ่อม: MNT-MGR/ผู้บริหาร เห็นทั้งหมด</field>
+        <field name="model_id" ref="maintenance.model_maintenance_request"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_mnt_mgr'), ref('group_role_all_exe'), ref('group_role_all_aud')])]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <!-- คลังต้องอ่านใบแจ้งซ่อมที่ผูกใบเบิกอะไหล่ และลงนามผู้จ่าย (issuer_signature) -->
+    <record id="rule_rbac_maintenance_warehouse" model="ir.rule">
+        <field name="name">RBAC ใบแจ้งซ่อม: งานคลังอ่านเพื่อเบิก/จ่ายอะไหล่</field>
+        <field name="model_id" ref="maintenance.model_maintenance_request"/>
+        <field name="groups" eval="[(6, 0, [
+            ref('group_role_inv_clk'), ref('group_role_inv_sup'),
+            ref('group_role_inv_narc'), ref('group_role_inv_his'),
+            ref('group_role_warehouse'),
+        ])]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- ตรวจรับมอบงาน: PUR-INSP สร้าง/แก้ใบของตน หรือใบที่ตนเป็นกรรมการ
+         (employee_id บน committee = res.users) -->
+    <record id="rule_rbac_work_acceptance_inspector" model="ir.rule">
+        <field name="name">RBAC ใบตรวจรับ: PUR-INSP สร้างเองหรือเป็นกรรมการ</field>
+        <field name="model_id" ref="purchase_work_acceptance.model_work_acceptance"/>
+        <field name="groups" eval="[(4, ref('group_role_pur_insp'))]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('create_uid', '=', user.id),
+            ('user_id', '=', user.id),
+            ('responsible_id', '=', user.id),
+            ('committee_ids.employee_id', '=', user.id)
+        ]</field>
+    </record>
+    <record id="rule_rbac_work_acceptance_line_inspector" model="ir.rule">
+        <field name="name">RBAC รายการตรวจรับ: PUR-INSP สร้างเองหรือเป็นกรรมการ</field>
+        <field name="model_id" ref="purchase_work_acceptance.model_work_acceptance_line"/>
+        <field name="groups" eval="[(4, ref('group_role_pur_insp'))]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('wa_id.create_uid', '=', user.id),
+            ('wa_id.user_id', '=', user.id),
+            ('wa_id.responsible_id', '=', user.id),
+            ('wa_id.committee_ids.employee_id', '=', user.id)
+        ]</field>
+    </record>
+    <record id="rule_rbac_work_acceptance_committee_inspector" model="ir.rule">
+        <field name="name">RBAC คณะกรรมการตรวจรับ: PUR-INSP สร้างเองหรือเป็นกรรมการ</field>
+        <field name="model_id" ref="vpk_work_acceptance.model_work_acceptance_committee"/>
+        <field name="groups" eval="[(4, ref('group_role_pur_insp'))]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('wa_id.create_uid', '=', user.id),
+            ('wa_id.user_id', '=', user.id),
+            ('wa_id.responsible_id', '=', user.id),
+            ('wa_id.committee_ids.employee_id', '=', user.id)
+        ]</field>
+    </record>
+
+    <!-- คลัง: INV-REQ เห็นเฉพาะใบโอนเข้า/ออกคลังย่อยที่ได้รับมอบหมาย -->
+    <record id="rule_rbac_picking_requester" model="ir.rule">
+        <field name="name">RBAC ใบโอนสินค้า: INV-REQ เฉพาะคลังย่อยของหน่วยงาน</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="groups" eval="[(4, ref('group_role_inv_req'))]"/>
+        <field name="domain_force">[
+            '|', '|',
+            ('create_uid', '=', user.id),
+            ('location_id', 'child_of', user.vpk_stock_location_ids.ids),
+            ('location_dest_id', 'child_of', user.vpk_stock_location_ids.ids)
+        ]</field>
+    </record>
+    <record id="rule_rbac_picking_maintenance" model="ir.rule">
+        <field name="name">RBAC ใบโอนสินค้า: MNT-TEC/MNT-DSP เฉพาะใบเบิกอะไหล่งานซ่อม</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="groups" eval="[(6, 0, [ref('group_role_mnt_tec'), ref('group_role_mnt_dsp')])]"/>
+        <field name="domain_force">['|', ('create_uid', '=', user.id), ('maintenance_request_id', '!=', False)]</field>
+    </record>
+    <record id="rule_rbac_picking_all" model="ir.rule">
+        <field name="name">RBAC ใบโอนสินค้า: งานคลังเห็นทั้งหมด</field>
+        <field name="model_id" ref="stock.model_stock_picking"/>
+        <field name="groups" eval="[(6, 0, [
+            ref('group_role_inv_clk'), ref('group_role_inv_sup'), ref('group_role_inv_cnt'),
+            ref('group_role_inv_qc'), ref('group_role_inv_mst'), ref('group_role_inv_narc'),
+            ref('group_role_inv_his'), ref('group_role_all_exe'), ref('group_role_all_aud'),
+            ref('group_role_warehouse'), ref('stock.group_stock_manager'),
+        ])]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_rbac_purchase_request_planner" model="ir.rule">
+        <field name="name">RBAC ใบขอซื้อ: PUR-PLN เห็นใบที่อนุมัติแล้ว</field>
+        <field name="model_id" ref="purchase_request.model_purchase_request"/>
+        <field name="groups" eval="[(4, ref('group_role_pur_pln'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+        <field name="domain_force">[('state', 'in', ('approved', 'in_progress', 'done'))]</field>
+    </record>
+</odoo>

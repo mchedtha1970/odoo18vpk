@@ -201,9 +201,11 @@ class VpkBudgetMonitor(models.AbstractModel):
     @api.model
     def _prepare_context(self, filters):
         Budget = self.env["budget.budget"]
-        fiscal_year, year_options, budgets = Budget._get_fiscal_year_budgets(
+        fiscal_year, year_options, year_budgets = Budget._get_fiscal_year_budgets(
             filters.get("fiscal_year") or None
         )
+        budget_id = int(filters.get("budget_id") or 0)
+        budgets = year_budgets.filtered(lambda b: b.id == budget_id) if budget_id else year_budgets
         period_start, period_end = Budget._overview_period(fiscal_year, budgets)
         today = fields.Date.context_today(self)
         quarter = int(filters.get("quarter") or 0)
@@ -229,6 +231,13 @@ class VpkBudgetMonitor(models.AbstractModel):
         return {
             "fiscal_year": fiscal_year,
             "year_options": year_options,
+            "budget_id": budgets.id if len(budgets) == 1 else 0,
+            "budget_options": [{"id": 0, "name": _("ทุกเล่มงบประมาณ")}]
+            + [
+                {"id": budget.id, "name": budget.name}
+                for budget in year_budgets.sorted("name")
+                if self._budget_in_fiscal_year(budget, fiscal_year)
+            ],
             "budgets": budgets,
             "period_start": period_start,
             "period_end": period_end,
@@ -258,6 +267,26 @@ class VpkBudgetMonitor(models.AbstractModel):
         return first_next - timedelta(days=1)
 
     @api.model
+    def _budget_in_fiscal_year(self, budget, fiscal_year):
+        """Match the year written in the book name, e.g. 'พ.ศ. 2570'.
+
+        Books without a year in the name fall back to overlapping the
+        government fiscal year, 1 October through 30 September.
+        """
+        year = str(fiscal_year)
+        named = [token for token in (budget.name or "").replace(".", " ").split() if token.isdigit() and len(token) == 4]
+        if named:
+            return year in named
+        try:
+            ce = int(year) - 543
+        except (TypeError, ValueError):
+            return True
+        period_start, period_end = date(ce - 1, 10, 1), date(ce, 9, 30)
+        start = budget.date_from or period_start
+        end = budget.date_to or period_end
+        return start <= period_end and end >= period_start
+
+    @api.model
     def _user_scope_department_ids(self):
         """None means the user sees every department (งานแผน / ผู้บริหาร)."""
         if self.env["departmental.budget.request"]._user_sees_all_budget_requests() or self.env.su:
@@ -282,7 +311,16 @@ class VpkBudgetMonitor(models.AbstractModel):
     def _collect_items(self, ctx):
         Request = self.env["departmental.budget.request"].sudo()
         BudgetLines = self.env["budget.lines"].sudo()
-        requests = Request.search([("fiscal_year", "=", ctx["fiscal_year"])])
+        request_domain = [("fiscal_year", "=", ctx["fiscal_year"])]
+        if ctx["budget_id"]:
+            # annual_budget_id is the book named on the request; budget_record_id
+            # is filled only once the request is approved.
+            request_domain += [
+                "|",
+                ("annual_budget_id", "=", ctx["budget_id"]),
+                ("budget_record_id", "=", ctx["budget_id"]),
+            ]
+        requests = Request.search(request_domain)
         request_lines = requests.mapped("line_ids")
         plan_lines = ctx["budgets"].sudo().mapped("budget_line")
         linked_lines = BudgetLines.search(
@@ -580,6 +618,8 @@ class VpkBudgetMonitor(models.AbstractModel):
         payload = {
             "fiscal_year": ctx["fiscal_year"],
             "year_options": ctx["year_options"],
+            "budget_id": ctx["budget_id"],
+            "budget_options": ctx["budget_options"],
             "quarter": ctx["quarter"],
             "as_of": fields.Date.to_string(ctx["as_of"]),
             "as_of_label": self._as_of_label(ctx),
@@ -651,6 +691,8 @@ class VpkBudgetMonitor(models.AbstractModel):
     @api.model
     def _filter_label(self, ctx, items):
         parts = [f"ปีงบประมาณ {ctx['fiscal_year']}"]
+        if ctx["budget_id"]:
+            parts.append(ctx["budgets"].name)
         if ctx["quarter"]:
             parts.append(f"ไตรมาส {ctx['quarter']}")
         if ctx["department_id"]:
@@ -785,6 +827,10 @@ class VpkBudgetMonitor(models.AbstractModel):
             return []
         Budget = self.env["budget.budget"]
         _fy, _options, budgets = Budget._get_fiscal_year_budgets(prior_year)
+        if ctx["budget_id"]:
+            selected_name = ctx["budgets"].name
+            same_name = budgets.filtered(lambda b: b.name == selected_name)
+            budgets = same_name or budgets
         lines = budgets.sudo().mapped("budget_line")
         if ctx["department_ids"] is not None:
             lines = lines.filtered(lambda l: l.analytic_account_id.id in ctx["department_ids"])

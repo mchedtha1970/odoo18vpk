@@ -39,6 +39,114 @@ class PurchaseRequest(models.Model):
         compute="_compute_committee_confirm_status",
         search="_search_committee_confirm_pending_mine",
     )
+    committee_reply_only = fields.Boolean(
+        string="กรรมการตอบได้เฉพาะยินยอมหรือปฏิเสธ",
+        compute="_compute_committee_confirm_status",
+    )
+
+    # ฟิลด์ที่ระบบจดหมายเขียนเอง กรรมการที่ถูกขอยินยอมยังเขียนฟิลด์เหล่านี้ได้
+    _VPK_COMMITTEE_MAIL_WRITE_OK = {
+        "message_follower_ids",
+        "message_ids",
+        "message_main_attachment_id",
+        "message_partner_ids",
+        "activity_ids",
+        "website_message_ids",
+    }
+
+    def _vpk_committee_reply_only(self):
+        """กรรมการที่ได้รับคำขอยินยอมดูใบขอซื้อได้อย่างเดียว ยกเว้นผู้ขอ."""
+        self.ensure_one()
+        user = self.env.user
+        if self.env.su or user._is_superuser():
+            return False
+        if self.requested_by.id == user.id:
+            return False
+        return bool(
+            self._committee_members().filtered(
+                lambda line: line.employee_id.user_id.id == user.id
+                and line.confirm_state != "not_sent"
+            )
+        )
+
+    def _my_pending_committee_lines(self):
+        self.ensure_one()
+        return self._committee_members().filtered(
+            lambda line: line.confirm_state == "pending"
+            and line.employee_id.user_id.id == self.env.uid
+        )
+
+    def _check_committee_reply_only_write(self, vals):
+        if self.env.su or self.env.context.get("vpk_committee_reply_bypass"):
+            return
+        if not (set(vals) - self._VPK_COMMITTEE_MAIL_WRITE_OK):
+            return
+        locked = self.filtered(lambda rec: rec.committee_reply_only)
+        if locked:
+            raise UserError(
+                _("กรรมการตอบได้เฉพาะยินยอมหรือปฏิเสธ ไม่สามารถแก้ไขใบขอซื้อได้")
+            )
+
+    def write(self, vals):
+        self._check_committee_reply_only_write(vals)
+        return super().write(vals)
+
+    @api.depends_context("uid")
+    @api.depends(
+        "state",
+        "requested_by",
+        "procurement_committee_ids.confirm_state",
+        "procurement_committee_ids.employee_id",
+        "work_acceptance_committee_ids.confirm_state",
+        "work_acceptance_committee_ids.employee_id",
+        "price_mid_committee_ids.confirm_state",
+        "price_mid_committee_ids.employee_id",
+    )
+    def _compute_is_editable(self):
+        super()._compute_is_editable()
+        for rec in self:
+            if rec.committee_reply_only:
+                rec.is_editable = False
+
+    def action_committee_accept(self):
+        """กรรมการกดยินยอมจากใบขอซื้อ"""
+        for rec in self:
+            lines = rec._my_pending_committee_lines()
+            if not lines:
+                raise UserError(_("ไม่มีคำขอยืนยันที่รอท่านตอบในใบขอซื้อนี้"))
+            lines.sudo().action_accept_confirm()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("ยินยอมแล้ว"),
+                "message": _("บันทึกความยินยอมเป็นกรรมการแล้ว"),
+                "type": "success",
+                "sticky": False,
+            },
+        }
+
+    def action_committee_decline(self):
+        """เปิดหน้าให้กรรมการระบุเหตุผลแล้วปฏิเสธ"""
+        self.ensure_one()
+        lines = self._my_pending_committee_lines()
+        if not lines:
+            raise UserError(_("ไม่มีคำขอยืนยันที่รอท่านตอบในใบขอซื้อนี้"))
+        wizard = self.env["procurement.committee.confirm.wizard"].create(
+            {
+                "request_id": self.id,
+                "line_ids": [(6, 0, lines.ids)],
+                "decline_only": True,
+            }
+        )
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("ปฏิเสธการเป็นกรรมการ"),
+            "res_model": "procurement.committee.confirm.wizard",
+            "res_id": wizard.id,
+            "view_mode": "form",
+            "target": "new",
+        }
 
     def _committee_members(self):
         self.ensure_one()
@@ -47,6 +155,7 @@ class PurchaseRequest(models.Model):
             members |= self.price_mid_committee_ids
         return members
 
+    @api.depends_context("uid")
     @api.depends(
         "procurement_committee_ids.confirm_state",
         "procurement_committee_ids.employee_id",
@@ -70,6 +179,7 @@ class PurchaseRequest(models.Model):
             rec.committee_confirm_pending_mine = bool(
                 pending.filtered(lambda line: line.employee_id.user_id.id == uid)
             )
+            rec.committee_reply_only = rec._vpk_committee_reply_only()
             if not members:
                 rec.committee_confirm_summary = False
             else:
@@ -95,11 +205,35 @@ class PurchaseRequest(models.Model):
         include = bool(value) if operator == "=" else not bool(value)
         return [("id", "in" if include else "not in", request_ids)]
 
+    def _message_compute_author(self, author_id=None, email_from=None, raise_on_email=True):
+        """ผู้ใช้ที่ยังไม่มีอีเมลยังแจ้งกรรมการได้ โดยใช้อีเมลหน่วยงานเป็นผู้ส่ง."""
+        if author_id is None:
+            author_id = self.env.user.partner_id.id
+        if not email_from and author_id:
+            email_from = self.env["res.partner"].browse(author_id).email_formatted
+        if not email_from:
+            company = self[:1].company_id if "company_id" in self._fields else self.env["res.company"]
+            company = company or self.env.company
+            email_from = company.email_formatted or "noreply@localhost"
+        return super()._message_compute_author(
+            author_id, email_from, raise_on_email=raise_on_email
+        )
+
     def action_request_committee_confirm(self):
         """ส่ง notify ในระบบให้กรรมการที่ยืนยันว่าสามารถรับเป็นกรรมการได้"""
+        count = 0
         for rec in self:
-            rec._request_committee_confirm()
-        return True
+            count += rec._request_committee_confirm() or 0
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("ส่งคำขอยินยอมแล้ว"),
+                "message": _("ส่งการแจ้งเตือนให้กรรมการ %s คนแล้ว") % count,
+                "type": "success",
+                "sticky": False,
+            },
+        }
 
     def _request_committee_confirm(self):
         self.ensure_one()
@@ -192,14 +326,14 @@ class PurchaseRequest(models.Model):
                 % ", ".join(skipped.mapped("display_name")),
                 message_type="notification",
             )
-        return True
+        return len(by_user)
 
     def action_open_my_committee_confirm(self):
         """เปิดหน้าต่างให้กรรมการที่ถูกเสนอตอบคำขอยืนยัน"""
         self.ensure_one()
         lines = self._committee_members().filtered(
             lambda line: line.confirm_state == "pending"
-            and line.employee_id.user_id == self.env.user
+            and line.employee_id.user_id.id == self.env.uid
         )
         if not lines:
             raise UserError(_("ไม่มีคำขอยืนยันที่รอท่านตอบในใบขอซื้อนี้"))
@@ -302,3 +436,29 @@ class PurchaseRequest(models.Model):
             "view_mode": "form",
             "target": "current",
         }
+
+
+class PurchaseRequestLine(models.Model):
+    _inherit = "purchase.request.line"
+
+    def _check_committee_reply_only(self):
+        if self.env.su or self.env.context.get("vpk_committee_reply_bypass"):
+            return
+        locked = self.filtered(lambda line: line.request_id.committee_reply_only)
+        if locked:
+            raise UserError(
+                _("กรรมการตอบได้เฉพาะยินยอมหรือปฏิเสธ ไม่สามารถแก้ไขใบขอซื้อได้")
+            )
+
+    def write(self, vals):
+        self._check_committee_reply_only()
+        return super().write(vals)
+
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        records._check_committee_reply_only()
+        return records
+
+    def unlink(self):
+        self._check_committee_reply_only()
+        return super().unlink()

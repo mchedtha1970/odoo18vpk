@@ -24,10 +24,11 @@
                     </group>
                 </sheet>
                 <footer>
-                    <button name="action_accept" type="object" string="ยืนยันว่าสามารถเป็นกรรมการได้"
-                            class="btn-primary" data-hotkey="q"/>
-                    <button name="action_decline" type="object" string="ไม่สามารถรับเป็นกรรมการ"
-                            class="btn-secondary" confirm="ยืนยันว่าไม่สามารถรับเป็นกรรมการในใบขอซื้อนี้?"/>
+                    <field name="decline_only" invisible="1"/>
+                    <button name="action_accept" type="object" string="ยินยอม"
+                            class="btn-primary" data-hotkey="q" invisible="decline_only"/>
+                    <button name="action_decline" type="object" string="ปฏิเสธ"
+                            class="btn-secondary" confirm="ยืนยันว่าไม่รับเป็นกรรมการในใบขอซื้อนี้?"/>
                     <button string="ปิด" class="btn-secondary" special="cancel" data-hotkey="z"/>
                 </footer>
             </form>

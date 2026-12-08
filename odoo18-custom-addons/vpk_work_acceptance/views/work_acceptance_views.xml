@@ -28,6 +28,79 @@
                 <attribute name="statusbar_visible">draft,accept</attribute>
             </field>
 
+            <!-- Rename Products tab (base purchase_work_acceptance has no page name) -->
+            <xpath expr="//notebook/page[1]" position="attributes">
+                <attribute name="string">รายการที่ตรวจรับ</attribute>
+                <attribute name="name">wa_lines</attribute>
+            </xpath>
+            <xpath expr="//page[.//field[@name='wa_line_ids']]" position="attributes">
+                <attribute name="string">รายการที่ตรวจรับ</attribute>
+                <attribute name="name">wa_lines</attribute>
+            </xpath>
+
+            <!-- Smart buttons: flow e-GP / PR / PO / QC / สัญญา / ใบรับ -->
+            <xpath expr="//sheet/div[hasclass('oe_title')]" position="before">
+                <div class="oe_button_box" name="button_box">
+                    <button name="action_view_related_purchase_order"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-shopping-cart"
+                            title="ใบสั่งซื้อ"
+                            invisible="related_po_count == 0">
+                        <field name="related_po_count" widget="statinfo" string="ใบสั่งซื้อ"/>
+                    </button>
+                    <button name="action_view_related_requisition"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-university"
+                            title="กระบวนการ e-GP"
+                            invisible="related_requisition_count == 0">
+                        <field name="related_requisition_count" widget="statinfo" string="e-GP"/>
+                    </button>
+                    <button name="action_view_related_qc"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-check-circle"
+                            title="ใบตรวจ QC (ต้องผ่านก่อนตรวจรับ)"
+                            invisible="not purchase_id">
+                        <div class="o_field_widget o_stat_info">
+                            <span class="o_stat_value">
+                                <field name="qc_status" readonly="1"
+                                       decoration-success="qc_status == 'passed'"
+                                       decoration-warning="qc_status == 'pending'"
+                                       decoration-danger="qc_status in ('failed', 'none')"
+                                       decoration-muted="qc_status == 'not_required'"/>
+                            </span>
+                            <span class="o_stat_text">ใบตรวจ QC</span>
+                        </div>
+                    </button>
+                    <button name="action_view_related_purchase_requests"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-file-text-o"
+                            title="ใบขอซื้อ"
+                            invisible="related_request_count == 0">
+                        <field name="related_request_count" widget="statinfo" string="ใบขอซื้อ"/>
+                    </button>
+                    <button name="action_view_related_contract"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-pencil-square-o"
+                            title="สัญญา"
+                            invisible="related_contract_count == 0">
+                        <field name="related_contract_count" widget="statinfo" string="สัญญา"/>
+                    </button>
+                    <button name="action_view_related_pickings"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-truck"
+                            title="ใบรับสินค้า"
+                            invisible="related_picking_count == 0">
+                        <field name="related_picking_count" widget="statinfo" string="ใบรับสินค้า"/>
+                    </button>
+                </div>
+            </xpath>
+
             <field name="purchase_id" position="attributes">
                 <attribute name="readonly">state != 'draft'</attribute>
                 <attribute name="options">{'no_create': True}</attribute>

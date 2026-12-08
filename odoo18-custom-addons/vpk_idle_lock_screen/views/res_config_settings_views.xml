@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_idle_lock" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.vpk.idle.lock</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base_setup.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//block[@id='user_default_rights']" position="after">
+                <block title="ล็อกหน้าจอเมื่อไม่ใช้งาน" id="vpk_idle_lock_settings">
+                    <setting
+                        string="เวลาหมดอายุหน้าจอ"
+                        help="เมื่อไม่มีเมาส์หรือแป้นพิมพ์ตามเวลาที่กำหนด ระบบจะล็อกหน้าจอและต้องใส่รหัสผ่านเพื่อกลับมาทำงานต่อ ใส่ 0 เพื่อปิด"
+                    >
+                        <div class="content-group">
+                            <div class="row mt16">
+                                <label
+                                    for="vpk_idle_lock_timeout_minutes"
+                                    class="col-lg-4 o_light_label"
+                                    string="นาที"
+                                />
+                                <field name="vpk_idle_lock_timeout_minutes" class="col-lg-2"/>
+                            </div>
+                        </div>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

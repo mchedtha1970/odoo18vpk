@@ -87,6 +87,7 @@ export const DEFAULT_THEME_CONFIG = {
     badge_style: "pill",
     sidebar_width: 256,
     sidebar_collapsed_width: 80,
+    chatter_width: 420,
 };
 
 const GOOGLE_FONTS_URL =
@@ -395,6 +396,9 @@ export function applyThemeConfig(config) {
         "--vpk-sidebar-width-collapsed",
         `${cfg.sidebar_collapsed_width}px`
     );
+    const chatterWidth = Math.min(800, Math.max(280, Number(cfg.chatter_width) || 420));
+    root.style.setProperty("--vpk-chatter-width-config", `${chatterWidth}px`);
+    root.style.setProperty("--vpk-chatter-width", `${chatterWidth}px`);
 
     const fontFamily = FONT_FAMILY_VALUES[cfg.font_family] || "";
     const fontSizes = FONT_SIZE_VALUES[cfg.font_size] || FONT_SIZE_VALUES.medium;

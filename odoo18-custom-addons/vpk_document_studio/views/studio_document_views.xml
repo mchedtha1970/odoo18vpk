@@ -56,29 +56,31 @@
                         <label for="name"/>
                         <h1><field name="name" readonly="1"/></h1>
                     </div>
-                    <group>
-                        <group>
-                            <field name="source_mode" invisible="source_mode == 'studio'" readonly="1"/>
-                            <field name="template_id"
-                                   required="source_mode == 'studio'"
-                                   invisible="source_mode == 'uploaded' and not template_id"/>
-                            <field name="template_document_type_id" invisible="1"/>
-                            <field name="document_type_id"
-                                   readonly="template_document_type_id"
-                                   options="{'no_create': True}"/>
-                            <field name="source_model_id" invisible="1"/>
-                            <field name="source_ref"
-                                   invisible="not source_model_id and not source_ref"/>
-                            <field name="date"/>
-                            <field name="user_id" widget="many2one_avatar_user"/>
-                        </group>
-                        <group>
-                            <field name="company_id" groups="base.group_multi_company"/>
-                            <field name="docx_filename" invisible="1"/>
-                            <field name="docx_file" filename="docx_filename"/>
-                        </group>
-                    </group>
                     <notebook>
+                        <page string="ข้อมูลเอกสาร" name="details">
+                            <group>
+                                <group>
+                                    <field name="source_mode" invisible="source_mode == 'studio'" readonly="1"/>
+                                    <field name="template_id"
+                                           required="source_mode == 'studio'"
+                                           invisible="source_mode == 'uploaded' and not template_id"/>
+                                    <field name="template_document_type_id" invisible="1"/>
+                                    <field name="document_type_id"
+                                           readonly="template_document_type_id"
+                                           options="{'no_create': True}"/>
+                                    <field name="source_model_id" invisible="1"/>
+                                    <field name="source_ref"
+                                           invisible="not source_model_id and not source_ref"/>
+                                    <field name="date"/>
+                                    <field name="user_id" widget="many2one_avatar_user"/>
+                                </group>
+                                <group>
+                                    <field name="company_id" groups="base.group_multi_company"/>
+                                    <field name="docx_filename" invisible="1"/>
+                                    <field name="docx_file" filename="docx_filename"/>
+                                </group>
+                            </group>
+                        </page>
                         <page string="เอกสาร" name="values">
                             <field name="field_schema_json" invisible="1"/>
                             <field name="body" invisible="1"/>

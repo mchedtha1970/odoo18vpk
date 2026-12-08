@@ -1,6 +1,6 @@
 {
     "name": "VPK Purchase Agreement e-GP",
-    "version": "18.0.1.5.74",
+    "version": "18.0.1.5.77",
     "category": "Purchases",
     "summary": "Purchase Agreement as e-GP procurement hub for Vachira Hospital",
     "author": "VPK",
@@ -37,7 +37,7 @@
         "report/winner_announcement_report.xml",
         "report/contract_essence_report.xml",
     ],
-    "external_dependencies": {"python": ["python-docx"]},
+    "external_dependencies": {"python": ["python-docx", "openpyxl", "xlsxwriter"]},
     "pre_init_hook": "pre_init_hook",
     "installable": True,
     "application": False,

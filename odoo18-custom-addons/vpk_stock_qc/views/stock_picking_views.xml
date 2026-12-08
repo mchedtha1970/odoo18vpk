@@ -25,9 +25,18 @@
                 <button name="action_open_receipt_qc"
                         type="object"
                         class="oe_stat_button"
-                        icon="fa-check-square-o"
+                        icon="fa-check-circle"
+                        title="ตรวจคุณภาพ"
                         invisible="picking_type_code != 'incoming'">
                     <field name="qc_count" widget="statinfo" string="ตรวจคุณภาพ"/>
+                </button>
+                <button name="action_view_received_stock_balance"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-cubes"
+                        title="สต็อกคงเหลือของสินค้าที่รับ"
+                        invisible="picking_type_code != 'incoming' or state != 'done' or received_product_count == 0">
+                    <field name="received_product_count" widget="statinfo" string="สต็อกคงเหลือ"/>
                 </button>
             </xpath>
         </field>

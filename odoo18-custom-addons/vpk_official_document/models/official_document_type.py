@@ -132,7 +132,7 @@ class OfficialDocumentType(models.Model):
         if state == "draft":
             domain.append(("state", "in", ["draft", "generated"]))
         elif state == "waiting":
-            domain.append(("state", "=", "to_approve"))
+            domain.append(("state", "in", ["to_approve", "sent_for_sign"]))
         elif state == "approved":
             domain.append(("state", "=", "approved"))
         elif state:
@@ -149,14 +149,14 @@ class OfficialDocumentType(models.Model):
         if state == "draft":
             domain = [("state", "in", ["draft", "generated"])]
         elif state == "waiting":
-            domain = [("state", "=", "to_approve")]
+            domain = [("state", "in", ["to_approve", "sent_for_sign"])]
         elif state == "approved":
             domain = [("state", "=", "approved")]
         elif state:
             domain = [("state", "=", state)]
         titles = {
             "draft": _("ร่าง / สร้างไฟล์แล้ว"),
-            "waiting": _("รออนุมัติ"),
+            "waiting": _("รออนุมัติ / ส่งลงนามแล้ว"),
             "approved": _("อนุมัติแล้ว"),
         }
         return self._documents_action(
@@ -215,7 +215,7 @@ class OfficialDocumentType(models.Model):
         for rec in types:
             bucket = counts[rec.code]
             draft = bucket["draft"] + bucket["generated"]
-            waiting = bucket["to_approve"]
+            waiting = bucket["to_approve"] + bucket["sent_for_sign"]
             approved = bucket["approved"]
             total = bucket["all"]
             totals["total"] += total

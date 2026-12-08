@@ -1,0 +1,10 @@
+.o_vpk_committee_reply_only {
+    .o_form_button_create,
+    .o_form_button_edit,
+    .o_cp_action_menus,
+    .oe_stat_button,
+    .o_statusbar_buttons > button:not(.o_vpk_committee_reply),
+    .o_form_sheet button:not(.o_vpk_committee_reply) {
+        display: none !important;
+    }
+}

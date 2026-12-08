@@ -19,6 +19,17 @@
                             </div>
                         </setting>
                     </block>
+                    <block title="สิทธิ์ตามบทบาท (RBAC)">
+                        <setting
+                            string="บังคับใช้สิทธิ์ตามบทบาท"
+                            help="เปิดแล้วปุ่มอนุมัติ/ยืนยัน/ยกเลิก ตรวจบทบาทผู้กดฝั่งเซิร์ฟเวอร์ ห้ามอนุมัติเอกสารตนเอง และการกำหนดบทบาทต้องทำโดย SYS-SEC"
+                        >
+                            <field name="vpk_access_role_enforce_roles"/>
+                        </setting>
+                        <setting string="การตรวจบทบาทที่ขัดกัน (SoD)">
+                            <field name="vpk_access_role_sod_mode"/>
+                        </setting>
+                    </block>
                 </app>
             </xpath>
         </field>

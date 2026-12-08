@@ -39,10 +39,12 @@ export class SignPdfViewerDialog extends Component {
             checked: false,
             secretaryScreen: false,
             busy: false,
+            signedDone: false,
             objectUrl: "",
             viewerUrl: "",
             markingMode: false,
             markedBox: null,
+            attachmentId: this.props.attachmentId,
         });
         this._fallbackTimer = null;
         this._pdfUnbind = [];
@@ -91,9 +93,11 @@ export class SignPdfViewerDialog extends Component {
         this.state.loading = true;
         this.state.error = false;
         try {
-            const response = await fetch(`/web/content/${this.props.attachmentId}`, {
-                credentials: "same-origin",
-            });
+            const attachmentId = this.state.attachmentId || this.props.attachmentId;
+            const response = await fetch(
+                `/web/content/${attachmentId}?unique=${Date.now()}`,
+                { credentials: "same-origin" }
+            );
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}`);
             }
@@ -102,6 +106,9 @@ export class SignPdfViewerDialog extends Component {
                 blob.type === "application/pdf"
                     ? blob
                     : new Blob([blob], { type: "application/pdf" });
+            if (this.state.objectUrl) {
+                URL.revokeObjectURL(this.state.objectUrl);
+            }
             this.state.objectUrl = URL.createObjectURL(pdfBlob);
             this.state.viewerUrl = `/web/static/lib/pdfjs/web/viewer.html?file=${encodeURIComponent(
                 this.state.objectUrl
@@ -119,9 +126,14 @@ export class SignPdfViewerDialog extends Component {
     get signEnabled() {
         return (
             this.props.canSign &&
+            !this.state.signedDone &&
             (this.state.reachedEnd || Boolean(this.state.markedBox)) &&
             !this.state.busy
         );
+    }
+
+    get canSignNow() {
+        return Boolean(this.props.canSign) && !this.state.signedDone;
     }
 
     onIframeLoad() {
@@ -529,23 +541,48 @@ export class SignPdfViewerDialog extends Component {
                 "action_apply_signature",
                 [[this.props.resId], encoded, customBox]
             );
-            this.props.close();
-            const afterSign = async () => {
-                this.notification.add(_t("ลงนามแล้ว"), { type: "success" });
-                if (this.props.onSigned) {
-                    await this.props.onSigned();
-                }
-            };
+            this.state.signedDone = true;
+            this.state.markingMode = false;
+            this.state.markedBox = null;
+            this.state.reachedEnd = false;
+            this.notification.add(_t("ลงนามแล้ว — ตรวจลายเซ็นบน PDF แล้วกดปิด"), {
+                type: "success",
+            });
+            await this._reloadSignedPdf();
             if (result && typeof result === "object" && result.type) {
-                await this.action.doAction(result, {
-                    onClose: afterSign,
-                });
-            } else {
-                await afterSign();
+                await this.action.doAction(result);
             }
+            if (this.props.onSigned) {
+                await this.props.onSigned();
+            }
+            this.state.busy = false;
         } catch (_err) {
             this.state.busy = false;
         }
+    }
+
+    async _reloadSignedPdf() {
+        try {
+            const attachmentId = await this.orm.call(
+                this.props.resModel,
+                "action_get_pdf_attachment_id",
+                [[this.props.resId]]
+            );
+            if (attachmentId) {
+                this.state.attachmentId = attachmentId;
+            }
+        } catch (_err) {
+            // Fall back to the previous attachment id; content is refreshed via cache bust.
+        }
+        for (const unbind of this._pdfUnbind) {
+            try {
+                unbind();
+            } catch (_err) {
+                // ignore
+            }
+        }
+        this._pdfUnbind = [];
+        await this._prepareViewer();
     }
 
     async onReject() {

@@ -114,10 +114,34 @@ class PurchaseRequisitionEgpDocument(models.Model):
         index=True,
     )
     signature_state = fields.Selection(
-        related="official_document_id.signature_state",
+        selection=[
+            ("not_sent", "ยังไม่ส่งลงนาม"),
+            ("waiting", "รอลงนาม"),
+            ("signed", "ลงนามแล้ว"),
+        ],
         string="สถานะการลงนาม",
+        compute="_compute_signature_state",
         store=True,
     )
+
+    @api.depends(
+        "official_document_id.signature_state",
+        "studio_document_id.signature_state",
+        "official_document_id",
+        "studio_document_id",
+    )
+    def _compute_signature_state(self):
+        for rec in self:
+            if rec.official_document_id:
+                rec.signature_state = (
+                    rec.official_document_id.signature_state or "not_sent"
+                )
+            elif getattr(rec, "studio_document_id", False):
+                rec.signature_state = (
+                    rec.studio_document_id.signature_state or "not_sent"
+                )
+            else:
+                rec.signature_state = "not_sent"
     signer_line_ids = fields.One2many(
         comodel_name="purchase.requisition.egp.document.signer",
         inverse_name="egp_document_id",
@@ -146,7 +170,10 @@ class PurchaseRequisitionEgpDocument(models.Model):
         if not self.signer_line_ids:
             self._seed_default_egp_signers()
         view = self.env.ref(
-            "vpk_official_document.view_purchase_requisition_egp_document_approver_form"
+            "vpk_official_document.view_purchase_requisition_egp_document_approver_form",
+            raise_if_not_found=False,
+        ) or self.env.ref(
+            "vpk_document_studio_procurement.view_purchase_requisition_egp_document_approver_form"
         )
         return {
             "type": "ir.actions.act_window",

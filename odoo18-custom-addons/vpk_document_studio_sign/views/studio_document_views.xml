@@ -6,25 +6,25 @@
         <field name="inherit_id" ref="vpk_document_studio.view_document_studio_document_form"/>
         <field name="arch" type="xml">
             <xpath expr="//button[@name='action_generate_docx']" position="attributes">
-                <attribute name="invisible">state in ('to_approve', 'approved', 'cancelled')</attribute>
+                <attribute name="invisible">state in ('to_approve', 'sent_for_sign', 'approved', 'cancelled')</attribute>
             </xpath>
             <xpath expr="//button[@name='action_generate_pdf']" position="attributes">
-                <attribute name="invisible">state in ('to_approve', 'approved', 'cancelled')</attribute>
+                <attribute name="invisible">state in ('to_approve', 'sent_for_sign', 'approved', 'cancelled')</attribute>
             </xpath>
             <xpath expr="//button[@name='action_draft']" position="attributes">
                 <attribute name="invisible">state in ('draft', 'approved')</attribute>
             </xpath>
             <xpath expr="//field[@name='value_json']" position="attributes">
-                <attribute name="readonly">state in ('to_approve', 'approved', 'cancelled')</attribute>
+                <attribute name="readonly">state in ('to_approve', 'sent_for_sign', 'approved', 'cancelled')</attribute>
             </xpath>
             <xpath expr="//page[@name='values']/field[@name='pdf_file']" position="before">
                 <div class="alert alert-warning py-2 mb-2" role="status"
-                     invisible="state != 'to_approve' or sign_method == 'paper'">
+                     invisible="state not in ('to_approve', 'sent_for_sign') or sign_method == 'paper'">
                     เอกสารอยู่ระหว่างลงนาม หากต้องการแก้ ให้กด
                     <b>กลับเป็นร่าง</b> แล้วพิมพ์ PDF และส่งลงนามใหม่
                 </div>
                 <div class="alert alert-warning py-2 mb-2" role="status"
-                     invisible="state != 'to_approve' or sign_method != 'paper'">
+                     invisible="state not in ('to_approve', 'sent_for_sign') or sign_method != 'paper'">
                     รอลงนามบนเอกสารกระดาษ (ไม่ได้ส่งเข้ากล่องผู้อนุมัติ)
                     เมื่อได้เอกสารที่ลงนามแล้ว ให้กด <b>บันทึกว่าลงนามแล้ว</b> และแนบไฟล์สแกน
                 </div>
@@ -34,7 +34,7 @@
                 </div>
             </xpath>
             <xpath expr="//header/field[@name='state']" position="attributes">
-                <attribute name="statusbar_visible">draft,generated,to_approve,approved</attribute>
+                <attribute name="statusbar_visible">draft,generated,to_approve,sent_for_sign,approved</attribute>
             </xpath>
             <xpath expr="//header/field[@name='state']" position="before">
                 <field name="signature_state" invisible="1"/>
@@ -55,12 +55,12 @@
                         string="บันทึกว่าลงนามแล้ว"
                         class="btn-primary"
                         icon="fa-check"
-                        invisible="state != 'to_approve' or sign_method != 'paper'"/>
+                        invisible="state not in ('to_approve', 'sent_for_sign') or sign_method != 'paper'"/>
                 <button name="action_open_sign_viewer" type="object"
                         string="เปิด PDF เพื่อลงนาม"
                         class="btn-success"
                         icon="fa-pencil"
-                        invisible="state != 'to_approve' or not can_review"/>
+                        invisible="state not in ('to_approve', 'sent_for_sign') or not can_review"/>
                 <button name="action_cancel" type="object"
                         string="ยกเลิก"
                         invisible="state in ('approved', 'cancelled')"
@@ -148,7 +148,7 @@
         <field name="inherit_id" ref="vpk_document_studio.view_document_studio_document_search"/>
         <field name="arch" type="xml">
             <xpath expr="//filter[@name='generated']" position="after">
-                <filter string="รอลงนาม" name="to_approve" domain="[('state', '=', 'to_approve')]"/>
+                <filter string="รอลงนาม" name="to_approve" domain="[('state', 'in', ('to_approve', 'sent_for_sign'))]"/>
                 <filter string="ลงนามแล้ว" name="approved" domain="[('state', '=', 'approved')]"/>
             </xpath>
             <xpath expr="//field[@name='document_type_id']" position="after">

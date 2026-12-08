@@ -26,6 +26,9 @@
                 <field name="days_waiting_procurement"/>
                 <field name="is_procurement_overdue"/>
                 <field name="procurement_owner_id"/>
+                <field name="procurement_accepted"/>
+                <field name="procurement_accept_status"/>
+                <field name="procurement_accept_pending_mine"/>
                 <field name="procurement_assigned_by"/>
                 <field name="procurement_inbox_lane"/>
                 <field name="procurement_inbox_stage"/>
@@ -43,41 +46,56 @@
                                 >
                                     <t t-esc="record.budget_section_key.value"/>
                                 </span>
+                                <span t-if="record.procurement_accept_status.raw_value == 'waiting_accept'"
+                                      class="badge text-bg-warning">รอรับงาน</span>
+                                <span t-elif="record.procurement_accept_status.raw_value == 'accepted'"
+                                      class="badge text-bg-success">รับงานแล้ว</span>
                                 <span t-if="record.procurement_verified.raw_value"
                                       class="badge text-bg-primary">ตรวจสอบแล้ว</span>
                                 <span t-elif="record.is_procurement_overdue.raw_value"
                                       class="badge text-bg-danger">ค้างนาน</span>
                                 <span t-elif="!record.procurement_owner_id.raw_value"
                                       class="badge text-bg-warning">รอมอบหมาย</span>
-                                <span t-else="" class="badge text-bg-success">มอบหมายแล้ว</span>
                             </div>
                             <div class="o_vpk_inbox_card_body">
                                 <div class="o_vpk_inbox_card_meta text-muted">
-                                    <div t-if="record.department_id.value">
-                                        <i class="fa fa-building-o me-1"/>
-                                        <t t-esc="record.department_id.value"/>
+                                    <div t-if="record.department_id.value" class="o_vpk_inbox_meta_line">
+                                        <span class="o_vpk_meta_icon dept" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24"><path d="M4 20V6a1 1 0 0 1 1-1h7v15M12 9h7a1 1 0 0 1 1 1v10M8 9h2M8 13h2M3 20h18"/></svg>
+                                        </span>
+                                        <span class="o_vpk_meta_text"><t t-esc="record.department_id.value"/></span>
                                     </div>
-                                    <div t-if="record.procurement_method_id.value">
-                                        <i class="fa fa-balance-scale me-1"/>
-                                        วิธี <t t-esc="record.procurement_method_id.value"/>
+                                    <div t-if="record.procurement_method_id.value" class="o_vpk_inbox_meta_line">
+                                        <span class="o_vpk_meta_icon method" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24"><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M5 7h14v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM9 12h6M9 16h4"/></svg>
+                                        </span>
+                                        <span class="o_vpk_meta_text">วิธี <t t-esc="record.procurement_method_id.value"/></span>
                                     </div>
-                                    <div t-if="record.requested_by.value">
-                                        <i class="fa fa-user me-1"/>
-                                        <field name="requested_by" widget="many2one_avatar_user"/>
+                                    <div t-if="record.requested_by.value" class="o_vpk_inbox_meta_line">
+                                        <span class="o_vpk_meta_icon person" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 19a7 7 0 0 1 14 0"/></svg>
+                                        </span>
+                                        <span class="o_vpk_meta_text"><t t-esc="record.requested_by.value"/></span>
                                     </div>
-                                    <div t-if="record.procurement_owner_id.value">
-                                        <i class="fa fa-handshake-o me-1"/>
-                                        ผู้รับ: <t t-esc="record.procurement_owner_id.value"/>
+                                    <div t-if="record.procurement_owner_id.value" class="o_vpk_inbox_meta_line">
+                                        <span class="o_vpk_meta_icon owner" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3"/><path d="M4 19a6 6 0 0 1 12 0M17 11l2 2 3-3"/></svg>
+                                        </span>
+                                        <span class="o_vpk_meta_text">ผู้รับ: <t t-esc="record.procurement_owner_id.value"/></span>
                                     </div>
-                                    <div t-if="record.procurement_assigned_by.value">
-                                        <i class="fa fa-user-plus me-1"/>
-                                        มอบหมายโดย: <t t-esc="record.procurement_assigned_by.value"/>
+                                    <div t-if="record.procurement_assigned_by.value" class="o_vpk_inbox_meta_line">
+                                        <span class="o_vpk_meta_icon assign" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M3 19a5 5 0 0 1 10 0M16 11h6M19 8v6"/></svg>
+                                        </span>
+                                        <span class="o_vpk_meta_text">มอบหมายโดย: <t t-esc="record.procurement_assigned_by.value"/></span>
                                     </div>
                                 </div>
                                 <div class="o_vpk_inbox_card_aside text-muted">
-                                    <div t-if="record.sent_to_procurement_date.value">
-                                        <i class="fa fa-clock-o me-1"/>
-                                        ส่งมา <t t-esc="record.days_waiting_procurement.value"/> วัน
+                                    <div t-if="record.sent_to_procurement_date.value" class="o_vpk_inbox_meta_line">
+                                        <span class="o_vpk_meta_icon time" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg>
+                                        </span>
+                                        <span class="o_vpk_meta_text">ส่งมา <t t-esc="record.days_waiting_procurement.value"/> วัน</span>
                                     </div>
                                     <div t-if="record.estimated_cost.value" class="o_vpk_inbox_card_amount">
                                         <field name="estimated_cost" widget="monetary"/>
@@ -86,9 +104,18 @@
                             </div>
                             <div class="o_vpk_inbox_card_actions mt-2 d-flex gap-1 flex-wrap">
                                 <button
+                                    name="action_accept_procurement_assignment"
+                                    type="object"
+                                    class="btn btn-primary btn-sm"
+                                    invisible="not procurement_accept_pending_mine"
+                                >
+                                    ยืนยันรับงาน
+                                </button>
+                                <button
                                     name="action_open_procurement_work"
                                     type="object"
                                     class="btn btn-primary btn-sm"
+                                    invisible="procurement_accept_pending_mine"
                                 >
                                     เปิดทำรายการ
                                 </button>
@@ -104,7 +131,7 @@
                                     name="action_open_assign_wizard"
                                     type="object"
                                     class="btn btn-outline-primary btn-sm"
-                                    invisible="not procurement_owner_id"
+                                    invisible="not procurement_owner_id or procurement_accept_pending_mine"
                                 >
                                     ส่งต่องาน
                                 </button>
@@ -155,6 +182,14 @@
                 <field name="estimated_cost" optional="show" sum="รวม"/>
                 <field name="currency_id" column_invisible="1"/>
                 <field name="procurement_owner_id"/>
+                <field
+                    name="procurement_accept_status"
+                    string="สถานะรับงาน"
+                    widget="badge"
+                    decoration-warning="procurement_accept_status == 'waiting_accept'"
+                    decoration-success="procurement_accept_status == 'accepted'"
+                    optional="show"
+                />
                 <field name="procurement_assigned_by" optional="hide"/>
                 <field name="procurement_inbox_stage" optional="show" string="สถานะคิวพัสดุ"/>
                 <field name="procurement_verified" optional="show"/>
@@ -167,6 +202,7 @@
                     class="btn-link"
                     icon="fa-user-plus"
                     invisible="procurement_owner_id"
+                    groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer,vpk_procurement_inbox.group_vpk_procurement_admin"
                 />
                 <button
                     name="action_open_assign_wizard"
@@ -175,6 +211,7 @@
                     class="btn-link"
                     icon="fa-share"
                     invisible="not procurement_owner_id"
+                    groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer,vpk_procurement_inbox.group_vpk_procurement_admin"
                 />
                 <button
                     name="action_claim_procurement"
@@ -271,24 +308,39 @@
         <field name="model">purchase.request</field>
         <field name="inherit_id" ref="purchase_request.view_purchase_request_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_view_purchase_request_line']/field[@name='line_count']" position="attributes">
+                <attribute name="string">รายการสินค้า</attribute>
+            </xpath>
             <xpath expr="//header" position="inside">
                 <field name="procurement_verified" invisible="1"/>
                 <field name="procurement_return_reason" invisible="1"/>
                 <field name="procurement_assigned_by" invisible="1"/>
                 <field name="procurement_owner_id" invisible="1"/>
+                <field name="procurement_accepted" invisible="1"/>
+                <field name="procurement_accept_pending_mine" invisible="1"/>
+                <button
+                    name="action_accept_procurement_assignment"
+                    type="object"
+                    string="ยืนยันรับงาน"
+                    class="btn-primary"
+                    invisible="not procurement_accept_pending_mine"
+                    groups="vpk_tier_validation.group_vpk_procurement_officer"
+                />
                 <button
                     name="action_open_assign_wizard"
                     type="object"
                     string="มอบหมายงาน"
                     class="btn-primary"
                     invisible="state != 'sent_to_procurement' or procurement_owner_id"
+                    groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer,vpk_procurement_inbox.group_vpk_procurement_admin"
                 />
                 <button
                     name="action_open_assign_wizard"
                     type="object"
                     string="ส่งต่องาน"
                     class="btn-primary"
-                    invisible="state not in ('sent_to_procurement', 'to_approve', 'approved', 'in_progress') or not procurement_owner_id"
+                    invisible="state not in ('sent_to_procurement', 'to_approve', 'approved', 'in_progress') or not procurement_owner_id or procurement_accept_pending_mine"
+                    groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer,vpk_procurement_inbox.group_vpk_procurement_admin"
                 />
                 <button
                     name="action_claim_procurement"
@@ -304,7 +356,8 @@
                     string="ยืนยันการตรวจสอบ"
                     class="oe_highlight"
                     icon="fa-check"
-                    invisible="state != 'sent_to_procurement' or procurement_verified"
+                    invisible="state != 'sent_to_procurement' or procurement_verified or procurement_accept_pending_mine"
+                    groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer"
                 />
                 <button
                     name="action_open_return_for_revision_wizard"
@@ -312,7 +365,7 @@
                     string="ส่งกลับให้แก้ไข"
                     class="btn-warning"
                     icon="fa-reply"
-                    invisible="state != 'sent_to_procurement'"
+                    invisible="state != 'sent_to_procurement' or procurement_accept_pending_mine"
                     groups="purchase_request.group_purchase_request_manager,vpk_tier_validation.group_vpk_procurement_officer"
                 />
                 <button
@@ -353,6 +406,12 @@
                         — ผู้รับงาน: <field name="procurement_owner_id" readonly="1" class="oe_inline"/>
                         <span invisible="not procurement_assigned_by">
                             (มอบหมายโดย <field name="procurement_assigned_by" readonly="1" class="oe_inline"/>)
+                        </span>
+                        <span invisible="not procurement_accept_pending_mine" class="ms-2 badge text-bg-warning">
+                            รอยืนยันรับงาน
+                        </span>
+                        <span invisible="not procurement_accepted or procurement_accept_pending_mine" class="ms-2 badge text-bg-success">
+                            รับงานแล้ว
                         </span>
                     </span>
                     <span invisible="not procurement_verified" class="ms-2 badge text-bg-success">
@@ -495,6 +554,51 @@
         <field name="view_mode">list</field>
         <field name="view_id" ref="view_purchase_request_list_procurement_inbox"/>
         <field name="act_window_id" ref="action_procurement_inbox_overdue"/>
+    </record>
+
+    <record id="view_purchase_request_line_list_by_request" model="ir.ui.view">
+        <field name="name">purchase.request.line.list.by.request</field>
+        <field name="model">purchase.request.line</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list
+                string="รายการสินค้า"
+                create="0"
+                decoration-muted="cancelled"
+                limit="100"
+            >
+                <field name="product_id"/>
+                <field name="name" optional="show"/>
+                <field name="product_qty" sum="รวมจำนวน"/>
+                <field name="product_uom_id" optional="show"/>
+                <field name="estimated_cost" widget="monetary" sum="รวมประมาณการ"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="date_required" optional="hide"/>
+                <field name="purchased_qty" optional="show"/>
+                <field
+                    name="purchase_state"
+                    widget="badge"
+                    optional="show"
+                    decoration-success="purchase_state == 'done'"
+                    decoration-info="purchase_state in ('sent', 'purchase')"
+                    decoration-warning="purchase_state == 'to_approve'"
+                    decoration-danger="purchase_state == 'cancelled'"
+                />
+                <field name="request_id" optional="hide"/>
+                <field name="cancelled" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="purchase_request_line_search_product_name" model="ir.ui.view">
+        <field name="name">purchase.request.line.search.product.name</field>
+        <field name="model">purchase.request.line</field>
+        <field name="inherit_id" ref="purchase_request.purchase_request_line_search"/>
+        <field name="arch" type="xml">
+            <field name="product_id" position="after">
+                <field name="name" string="รายละเอียด"/>
+            </field>
+        </field>
     </record>
 
 </odoo>

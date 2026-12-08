@@ -73,6 +73,43 @@ class WorkAcceptance(models.Model):
         help="ใบตรวจคุณภาพสินค้าของใบรับเข้าคลังล่าสุดที่ผูกกับใบสั่งซื้อนี้",
     )
 
+    # --- Related flow documents (e-GP → PR → PO → QC → สัญญา) ---
+    related_request_count = fields.Integer(
+        string="จำนวนใบขอซื้อ",
+        compute="_compute_related_flow_documents",
+    )
+    related_requisition_count = fields.Integer(
+        string="จำนวน e-GP",
+        compute="_compute_related_flow_documents",
+    )
+    related_po_count = fields.Integer(
+        string="จำนวนใบสั่งซื้อ",
+        compute="_compute_related_flow_documents",
+    )
+    related_qc_count = fields.Integer(
+        string="จำนวนใบตรวจ QC",
+        compute="_compute_related_flow_documents",
+    )
+    qc_status = fields.Selection(
+        selection=[
+            ("none", "ยังไม่มี QC"),
+            ("pending", "QC รอตรวจ"),
+            ("failed", "QC ไม่ผ่าน"),
+            ("passed", "QC ผ่าน"),
+            ("not_required", "ไม่ต้อง QC"),
+        ],
+        string="สถานะ QC",
+        compute="_compute_related_flow_documents",
+    )
+    related_contract_count = fields.Integer(
+        string="จำนวนสัญญา",
+        compute="_compute_related_flow_documents",
+    )
+    related_picking_count = fields.Integer(
+        string="จำนวนใบรับสินค้า",
+        compute="_compute_related_flow_documents",
+    )
+
     # --- Committee / Inspector ---
     committee_ids = fields.One2many(
         comodel_name="work.acceptance.committee",
@@ -248,7 +285,176 @@ class WorkAcceptance(models.Model):
     )
     def _compute_qc_id(self):
         for rec in self:
-            rec.qc_id = rec.purchase_id._vpk_latest_receipt_qc() if rec.purchase_id else False
+            if not rec.purchase_id:
+                rec.qc_id = False
+                continue
+            rec.qc_id = (
+                rec.purchase_id._vpk_latest_receipt_qc()
+                or rec._vpk_related_qcs()[:1]
+            )
+
+    def _vpk_related_qcs(self):
+        self.ensure_one()
+        if not self.purchase_id:
+            return self.env["vpk.stock.qc"]
+        return self.purchase_id.sudo().qc_ids.filtered(
+            lambda qc: qc.picking_id.state != "cancel"
+        )
+
+    def _vpk_qc_required(self):
+        self.ensure_one()
+        return bool(
+            self.purchase_id.picking_ids.filtered(
+                lambda picking: picking.picking_type_code == "incoming"
+                and picking.state != "cancel"
+            )
+        )
+
+    def _vpk_qc_status(self, qcs):
+        if not qcs:
+            if self and len(self) == 1 and self.purchase_id and not self._vpk_qc_required():
+                return "not_required"
+            return "none"
+        if qcs.filtered(lambda qc: qc.state == "failed"):
+            return "failed"
+        if qcs.filtered(lambda qc: qc.state != "passed"):
+            return "pending"
+        return "passed"
+
+    @api.depends(
+        "purchase_id",
+        "purchase_id.contract_id",
+        "purchase_id.picking_ids",
+        "purchase_id.picking_ids.state",
+        "purchase_id.picking_ids.picking_type_code",
+        "purchase_id.qc_ids",
+        "purchase_id.qc_ids.state",
+        "qc_id",
+        "contract_id",
+    )
+    def _compute_related_flow_documents(self):
+        for rec in self:
+            order = rec.purchase_id
+            if order:
+                requests = order._vpk_linked_purchase_requests()
+                requisitions = order._vpk_linked_requisitions()
+                pickings = order.picking_ids.filtered(
+                    lambda picking: picking.picking_type_code == "incoming"
+                )
+            else:
+                requests = self.env["purchase.request"]
+                requisitions = self.env["purchase.requisition"]
+                pickings = self.env["stock.picking"]
+            qcs = rec._vpk_related_qcs()
+            rec.related_request_count = len(requests)
+            rec.related_requisition_count = len(requisitions)
+            rec.related_po_count = 1 if order else 0
+            rec.related_qc_count = len(qcs)
+            rec.qc_status = rec._vpk_qc_status(qcs)
+            rec.related_contract_count = 1 if rec.contract_id else 0
+            rec.related_picking_count = len(pickings)
+
+    def _action_open_related_records(self, model, records, name):
+        self.ensure_one()
+        if not records:
+            return False
+        action = {
+            "name": name,
+            "type": "ir.actions.act_window",
+            "res_model": model,
+            "view_mode": "list,form",
+            "domain": [("id", "in", records.ids)],
+            "context": {"create": False},
+        }
+        if len(records) == 1:
+            action["view_mode"] = "form"
+            action["res_id"] = records.id
+        return action
+
+    def action_view_related_purchase_order(self):
+        self.ensure_one()
+        return self._action_open_related_records(
+            "purchase.order", self.purchase_id, _("ใบสั่งซื้อ")
+        )
+
+    def action_view_related_purchase_requests(self):
+        self.ensure_one()
+        requests = (
+            self.purchase_id._vpk_linked_purchase_requests()
+            if self.purchase_id
+            else self.env["purchase.request"]
+        )
+        return self._action_open_related_records(
+            "purchase.request", requests, _("ใบขอซื้อ")
+        )
+
+    def action_view_related_requisition(self):
+        self.ensure_one()
+        requisitions = (
+            self.purchase_id._vpk_linked_requisitions()
+            if self.purchase_id
+            else self.env["purchase.requisition"]
+        )
+        return self._action_open_related_records(
+            "purchase.requisition",
+            requisitions,
+            _("เอกสารกระบวนการ e-GP"),
+        )
+
+    def action_view_related_qc(self):
+        self.ensure_one()
+        qcs = self._vpk_related_qcs()
+        if qcs:
+            return self._action_open_related_records(
+                "vpk.stock.qc", qcs, _("ใบตรวจ QC")
+            )
+        pickings = self.purchase_id.picking_ids.filtered(
+            lambda picking: picking.picking_type_code == "incoming"
+            and picking.state != "cancel"
+        )
+        if len(pickings) == 1:
+            return pickings.action_open_receipt_qc()
+        raise UserError(
+            _("ยังไม่มีใบตรวจ QC ของใบสั่งซื้อนี้ กรุณาตรวจคุณภาพที่ใบรับสินค้าก่อน")
+        )
+
+    def _check_qc_passed_before_accept(self):
+        for rec in self:
+            if not rec.purchase_id:
+                continue
+            status = rec._vpk_qc_status(rec._vpk_related_qcs())
+            if status == "none":
+                raise UserError(
+                    _("ยังตรวจรับไม่ได้: ใบสั่งซื้อ %s ยังไม่มีการตรวจ QC "
+                      "ต้องตรวจคุณภาพสินค้าให้ผ่านก่อน")
+                    % rec.purchase_id.name
+                )
+            if status == "failed":
+                raise UserError(
+                    _("ยังตรวจรับไม่ได้: ผลตรวจ QC ของ %s ไม่ผ่าน")
+                    % rec.purchase_id.name
+                )
+            if status == "pending":
+                raise UserError(
+                    _("ยังตรวจรับไม่ได้: ใบตรวจ QC ของ %s ยังรอตรวจ "
+                      "ต้องตรวจคุณภาพให้ผ่านก่อน")
+                    % rec.purchase_id.name
+                )
+
+    def action_view_related_contract(self):
+        self.ensure_one()
+        return self._action_open_related_records(
+            "purchase.contract", self.contract_id, _("สัญญา")
+        )
+
+    def action_view_related_pickings(self):
+        self.ensure_one()
+        pickings = self.purchase_id.picking_ids.filtered(
+            lambda picking: picking.picking_type_code == "incoming"
+        )
+        return self._action_open_related_records(
+            "stock.picking", pickings, _("ใบรับสินค้า")
+        )
 
     @api.depends("acceptance_type")
     def _compute_inspection_result(self):
@@ -312,6 +518,7 @@ class WorkAcceptance(models.Model):
                 )
             if not rec.wa_line_ids:
                 raise UserError(_("กรุณาระบุรายการตรวจรับอย่างน้อย 1 รายการ"))
+        self._check_qc_passed_before_accept()
         result = super().button_accept(force=force)
         if isinstance(result, dict) and result.get("res_model") == "work.accepted.date.wizard":
             result["name"] = _("ลงวันที่ตรวจรับ")
@@ -375,17 +582,137 @@ class WorkAcceptance(models.Model):
             "requester_notified_at": False,
             "requester_notification_error": False,
         })
+        self._vpk_sync_auto_installment()
         return result
+
+    @api.model
+    def _vpk_is_procurement_user(self, user=None):
+        user = user or self.env.user
+        if user.has_group("base.group_system") or user.has_group(
+            "purchase.group_purchase_manager"
+        ):
+            return True
+        for xmlid in (
+            "vpk_access_role.group_role_pur_buy",
+            "vpk_access_role.group_role_pur_mgr",
+            "vpk_access_role.group_role_pur_adm",
+        ):
+            group = self.env.ref(xmlid, raise_if_not_found=False)
+            if group and group in user.groups_id:
+                return True
+        return False
 
     @api.model_create_multi
     def create(self, vals_list):
+        if not self.env.su and not self._vpk_is_procurement_user():
+            raise UserError(
+                _("ใบตรวจรับต้องสร้างโดยเจ้าหน้าที่จัดซื้อ หรือระบบสร้างให้อัตโนมัติเมื่อ QC ผ่าน "
+                  "คณะกรรมการตรวจรับบันทึกผลและลงนามในใบที่สร้างแล้ว")
+            )
         records = super().create(vals_list)
         for record, vals in zip(records, vals_list):
             if not vals.get("purchase_id"):
                 continue
             if not vals.get("wa_line_ids") or not vals.get("committee_ids"):
                 record._load_purchase_order_values()
+        records._vpk_notify_committee()
+        records._vpk_sync_auto_installment()
         return records
+
+    def _vpk_contract_needs_auto_installment(self):
+        self.ensure_one()
+        contract = self.contract_id
+        if not contract or contract.state == "cancel":
+            return False
+        if contract.payment_type == "invoice":
+            return True
+        return not contract.installment_ids.filtered(lambda inst: not inst.auto_from_wa)
+
+    def _vpk_sync_auto_installment(self):
+        """สัญญาที่ไม่ได้กำหนดงวดไว้ล่วงหน้า สร้างงวดตามมูลค่าใบตรวจรับ."""
+        if self.env.context.get("vpk_skip_installment_sync"):
+            return
+        Installment = self.env["purchase.contract.installment"].sudo()
+        for wa in self.filtered(lambda rec: rec.state != "cancel"):
+            amount = sum(wa.wa_line_ids.mapped("price_subtotal"))
+            date_planned = fields.Date.to_date(wa.date_due) or fields.Date.context_today(wa)
+            installment = wa.contract_installment_id.sudo()
+            if installment:
+                if (
+                    installment.auto_from_wa
+                    and wa.state == "draft"
+                    and abs(installment.amount - amount) > 0.001
+                ):
+                    installment.write({"amount": amount, "date_planned": date_planned})
+                continue
+            if not amount or not wa._vpk_contract_needs_auto_installment():
+                continue
+            contract = wa.contract_id.sudo()
+            installment = Installment.create(
+                {
+                    "contract_id": contract.id,
+                    "sequence": max(contract.installment_ids.mapped("sequence") or [0]) + 1,
+                    "name": _("งวดที่ %s") % (len(contract.installment_ids) + 1),
+                    "amount": amount,
+                    "date_planned": date_planned,
+                    "note": _("สร้างจากใบตรวจรับ %s") % wa.name,
+                    "auto_from_wa": True,
+                }
+            )
+            wa.with_context(vpk_skip_installment_sync=True).write(
+                {"contract_installment_id": installment.id}
+            )
+            wa.message_post(
+                body=_("สร้าง%s ของสัญญา %s มูลค่า %s อัตโนมัติ (สัญญาไม่ได้กำหนดงวดไว้ล่วงหน้า)")
+                % (installment.name, contract.name, "{:,.2f}".format(amount))
+            )
+
+    def _vpk_release_auto_installment(self):
+        installments = self.mapped("contract_installment_id").filtered("auto_from_wa")
+        if not installments:
+            return
+        self.with_context(vpk_skip_installment_sync=True).write(
+            {"contract_installment_id": False}
+        )
+        installments.sudo().filtered(
+            lambda inst: not inst.wa_ids.filtered(lambda wa: wa.state != "cancel")
+            and not inst.purchase_request_line_ids
+        ).unlink()
+
+    def button_cancel(self):
+        result = super().button_cancel()
+        self.filtered(lambda wa: wa.state == "cancel")._vpk_release_auto_installment()
+        return result
+
+    def unlink(self):
+        installments = self.mapped("contract_installment_id").filtered("auto_from_wa")
+        result = super().unlink()
+        installments.sudo().filtered(
+            lambda inst: not inst.wa_ids and not inst.purchase_request_line_ids
+        ).unlink()
+        return result
+
+    def _vpk_notify_committee(self):
+        """ส่งงานให้คณะกรรมการตรวจรับบันทึกผลและลงนาม."""
+        activity_type = self.env.ref("mail.mail_activity_data_todo", raise_if_not_found=False)
+        for record in self.filtered(lambda wa: wa.state == "draft"):
+            users = record.committee_ids.mapped("employee_id").filtered(
+                lambda user: user.active and not user.share
+            )
+            if not users:
+                continue
+            record.sudo().message_subscribe(partner_ids=users.partner_id.ids)
+            existing = record.sudo().activity_ids.filtered(
+                lambda act: act.activity_type_id == activity_type
+            ).mapped("user_id")
+            for user in users - existing:
+                record.sudo().activity_schedule(
+                    act_type_xmlid="mail.mail_activity_data_todo",
+                    user_id=user.id,
+                    summary=_("บันทึกผลตรวจรับและลงนาม"),
+                    note=_("ใบตรวจรับ %s (ใบสั่งซื้อ %s) รอคณะกรรมการบันทึกผลตรวจรับและลงนาม")
+                    % (record.name, record.purchase_id.name or "-"),
+                )
 
     def write(self, vals):
         result = super().write(vals)
@@ -393,6 +720,10 @@ class WorkAcceptance(models.Model):
             self.filtered(
                 lambda record: record.purchase_id and not record.committee_ids
             )._load_purchase_order_values()
+        if {"purchase_id", "committee_ids"}.intersection(vals):
+            self._vpk_notify_committee()
+        if {"purchase_id", "wa_line_ids", "contract_installment_id", "date_due"}.intersection(vals):
+            self._vpk_sync_auto_installment()
         return result
 
     def _load_purchase_order_values(self):

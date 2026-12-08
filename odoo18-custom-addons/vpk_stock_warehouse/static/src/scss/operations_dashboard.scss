@@ -131,6 +131,17 @@
         grid-template-columns: 1.15fr 1.15fr 1fr;
     }
 
+    .o_vpk_ops_columns {
+        align-items: stretch;
+
+        > .o_vpk_ops_card {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            max-height: 520px;
+        }
+    }
+
     .o_vpk_ops_bottom {
         display: grid;
         gap: 14px;
@@ -142,7 +153,8 @@
         > .o_vpk_ops_card {
             display: flex;
             flex-direction: column;
-            min-height: 100%;
+            min-height: 0;
+            max-height: 360px;
         }
     }
 
@@ -296,6 +308,26 @@
     .o_vpk_ops_table {
         display: flex;
         flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    .o_vpk_ops_table_body {
+        flex: 1 1 auto;
+        min-height: 0;
+        max-height: 280px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-right: 2px;
+
+        &::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        &::-webkit-scrollbar-thumb {
+            background: #d4d0ca;
+            border-radius: 99px;
+        }
     }
 
     .o_vpk_ops_row {
@@ -313,10 +345,12 @@
         font-size: 13px;
 
         &.is-head {
+            flex: 0 0 auto;
             color: #9aa0a8;
             font-size: 12px;
             border-top: 0;
             padding-top: 0;
+            padding-bottom: 6px;
         }
     }
 
@@ -436,11 +470,28 @@
         font-weight: 700;
     }
 
+    .o_vpk_ops_alerts_wrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        margin: 0 -4px;
+        padding: 0 4px 8px;
+
+        &::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        &::-webkit-scrollbar-thumb {
+            background: #d4d0ca;
+            border-radius: 99px;
+        }
+    }
+
     .o_vpk_ops_alerts {
         list-style: none;
         margin: 0;
-        padding: 0 0 8px;
-        flex: 1 1 auto;
+        padding: 0;
 
         li {
             display: flex;

@@ -11,6 +11,7 @@ from odoo.exceptions import UserError
 THAI_DIGITS = str.maketrans("0123456789", "๐๑๒๓๔๕๖๗๘๙")
 PO_FORM_REPORT = "vpk_purchase_order_form.report_purchase_order_vpk_form"
 MIN_LINE_ROWS = 8
+PO_SIGN_TYPE_CODE = "purchase_order_sign"
 _FONT_CSS_CACHE = None
 
 
@@ -114,6 +115,9 @@ class PurchaseOrder(models.Model):
             if not label:
                 continue
             for lang in langs:
+                current = selection.with_context(lang=lang).name
+                if current == label:
+                    continue
                 selection.with_context(lang=lang).write({"name": label})
 
     vpk_po_delivery_days = fields.Integer(
@@ -164,13 +168,55 @@ class PurchaseOrder(models.Model):
     )
     vpk_vendor_confirm_state = fields.Selection(
         selection=[
-            ("not_sent", "ยังไม่ส่ง"),
-            ("waiting", "รอผู้ขายยืนยัน"),
-            ("confirmed", "ผู้ขายยืนยันแล้ว"),
+            ("not_sent", "ยังไม่ส่งลงนาม"),
+            ("waiting", "รอผู้ขายลงนาม"),
+            ("confirmed", "ผู้ขายลงนามแล้ว"),
         ],
-        string="สถานะการยืนยัน",
+        string="สถานะผู้ขายลงนาม",
         compute="_compute_vpk_vendor_confirm_state",
         store=True,
+    )
+    vpk_po_document_ids = fields.Many2many(
+        comodel_name="purchase.order",
+        string="ไฟล์ใบสั่งซื้อ",
+        compute="_compute_vpk_po_document_ids",
+    )
+    vpk_po_document_date = fields.Date(
+        string="วันที่เอกสาร",
+        compute="_compute_vpk_po_document_date",
+    )
+    vpk_po_pdf_file = fields.Binary(
+        string="ไฟล์แนบ (PDF)",
+        related="pdf_attachment_id.datas",
+    )
+    vpk_sign_document_id = fields.Many2one(
+        comodel_name="vpk.document.studio.document",
+        string="เอกสารลงนามผู้บริหาร",
+        copy=False,
+        ondelete="set null",
+        index=True,
+    )
+    vpk_exec_sign_state = fields.Selection(
+        selection=[
+            ("not_sent", "ยังไม่ส่งลงนาม"),
+            ("waiting", "รอลงนาม"),
+            ("signed", "ลงนามแล้ว"),
+        ],
+        string="สถานะผู้บริหารลงนาม",
+        compute="_compute_vpk_exec_sign",
+        store=True,
+    )
+    vpk_exec_sign_method = fields.Selection(
+        related="vpk_sign_document_id.sign_method",
+        string="วิธีลงนาม",
+    )
+    vpk_exec_signer_summary = fields.Char(
+        string="ผู้บริหารลงนาม",
+        compute="_compute_vpk_exec_sign",
+    )
+    vpk_vendor_signer_name = fields.Char(
+        string="ผู้ขายลงนาม",
+        compute="_compute_vpk_vendor_signer_name",
     )
 
     @api.model
@@ -284,6 +330,121 @@ class PurchaseOrder(models.Model):
             else:
                 order.vpk_vendor_confirm_state = "not_sent"
 
+    @api.depends(
+        "vpk_sign_document_id.signature_state",
+        "vpk_sign_document_id.vpk_approver_line_ids.user_id",
+    )
+    def _compute_vpk_exec_sign(self):
+        for order in self:
+            document = order.sudo().vpk_sign_document_id
+            order.vpk_exec_sign_state = document.signature_state or "not_sent"
+            order.vpk_exec_signer_summary = document.vpk_signer_summary or False
+
+    def _compute_vpk_po_document_ids(self):
+        for order in self:
+            order.vpk_po_document_ids = order if isinstance(order.id, int) else False
+
+    @api.depends("date_order")
+    def _compute_vpk_po_document_date(self):
+        for order in self:
+            order.vpk_po_document_date = (
+                fields.Date.context_today(order, order.date_order) if order.date_order else False
+            )
+
+    @api.depends("partner_id", "vpk_vendor_confirm_state")
+    def _compute_vpk_vendor_signer_name(self):
+        for order in self:
+            name = order.signed_by if "signed_by" in order._fields else False
+            order.vpk_vendor_signer_name = name or order.partner_id.display_name
+
+    def _vpk_sign_document_type(self):
+        Type = self.env["vpk.document.studio.document.type"].sudo()
+        return Type.search(
+            [("code", "=", PO_SIGN_TYPE_CODE), ("company_id", "in", [False, self.company_id.id])],
+            limit=1,
+        )
+
+    def _vpk_ensure_sign_document(self):
+        """เอกสาร Document Studio ที่ห่อไฟล์ใบสั่งซื้อ เพื่อส่งผู้บริหารลงนามแบบเดียวกับเอกสาร e-GP."""
+        self.ensure_one()
+        document = self.vpk_sign_document_id
+        if document and document.signature_state != "not_sent":
+            return document
+        attachment = self._vpk_ensure_po_pdf_attachment()
+        if not document:
+            document_type = self._vpk_sign_document_type()
+            if not document_type:
+                raise UserError(_("ยังไม่ได้ตั้งค่าประเภทเอกสารใบสั่งซื้อใน Document Studio"))
+            requisition = self.requisition_id
+            request = self.order_line.purchase_request_lines.request_id[:1]
+            if not request and "purchase_request_id" in requisition._fields:
+                request = requisition.purchase_request_id
+            document = self.env["vpk.document.studio.document"].create(
+                {
+                    "source_mode": "uploaded",
+                    "document_type_id": document_type.id,
+                    "source_ref": "purchase.order,%d" % self.id,
+                    "purchase_id": self.id,
+                    "request_id": request.id if request else False,
+                    "requisition_id": requisition.id if requisition else False,
+                    "date": fields.Datetime.to_datetime(self.date_order).date()
+                    if self.date_order
+                    else fields.Date.context_today(self),
+                    "company_id": self.company_id.id,
+                }
+            )
+            self.vpk_sign_document_id = document.id
+        document.attach_uploaded_file(base64.b64encode(attachment.raw), attachment.name)
+        if not document.vpk_approver_line_ids:
+            director = self.company_id.official_doc_signer_id
+            if director:
+                document._vpk_seed_default_approvers(
+                    rows=[
+                        {
+                            "user_id": director.id,
+                            "position": self.company_id.vpk_po_signer_position or _("ผู้อำนวยการ"),
+                            "is_sign": True,
+                        }
+                    ]
+                )
+        return document
+
+    def action_vpk_exec_approvers(self):
+        """กำหนดผู้บริหารที่ลงนามไฟล์ใบสั่งซื้อ (ค่าเริ่มต้นคือผู้อำนวยการ)."""
+        self.ensure_one()
+        return self._vpk_ensure_sign_document()._action_open_form()
+
+    def action_vpk_exec_send_sign(self):
+        """ส่งไฟล์ใบสั่งซื้อให้ผู้บริหารลงนาม ในระบบหรือบนเอกสารกระดาษ."""
+        self.ensure_one()
+        if self.vpk_exec_sign_state == "signed":
+            raise UserError(_("ผู้บริหารลงนามใบสั่งซื้อนี้แล้ว"))
+        if self.vpk_exec_sign_state == "waiting":
+            raise UserError(_("ส่งผู้บริหารลงนามแล้ว กำลังรอลงนาม"))
+        return self._vpk_ensure_sign_document().action_open_send_wizard()
+
+    def action_vpk_exec_paper_signed(self):
+        self.ensure_one()
+        return self.vpk_sign_document_id.action_open_paper_signed_wizard()
+
+    def action_vpk_view_po_document(self):
+        """ดูไฟล์ใบสั่งซื้อ ถ้าส่งลงนามแล้วจะเห็นฉบับที่มีลายเซ็น."""
+        self.ensure_one()
+        document = self.vpk_sign_document_id
+        if document and document.pdf_file:
+            return document.action_open_pdf_viewer()
+        return self.action_open_pdf_viewer()
+
+    def _vpk_sync_exec_signed_pdf(self):
+        """ผู้บริหารลงนามแล้ว ใช้ไฟล์ที่มีลายเซ็นเป็นไฟล์ใบสั่งซื้อที่ส่งให้ผู้ขาย."""
+        self.ensure_one()
+        document = self.sudo().vpk_sign_document_id
+        if document.signature_state != "signed":
+            return
+        attachment = document._get_pdf_attachment()
+        if attachment:
+            self._vpk_upsert_po_pdf(attachment.raw)
+
     def action_save_vpk_po_pdf(self):
         """พิมพ์แล้วเก็บไฟล์ไว้บนใบสั่งซื้อ โดยไม่เปิดดาวน์โหลด."""
         self.ensure_one()
@@ -341,6 +502,7 @@ class PurchaseOrder(models.Model):
                 )
             )
         self._vpk_ensure_po_pdf_attachment()
+        self._vpk_sync_exec_signed_pdf()
         if self.state == "draft":
             self.write({"state": "sent"})
         self.write({"vpk_po_sent_on": fields.Datetime.now()})

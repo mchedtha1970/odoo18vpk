@@ -135,6 +135,7 @@
                                 <group string="จำนวนเงินขอเบิก">
                                     <field name="amount_request" readonly="state != 'draft'"/>
                                     <field name="vat_rate" readonly="state != 'draft'"/>
+                                    <field name="amount_before_vat" readonly="state != 'draft'"/>
                                 </group>
                                 <group string="เงินหักผลักส่ง">
                                     <field name="tax_type" widget="radio" readonly="state != 'draft'"/>

@@ -132,6 +132,14 @@
                             </option>
                         </select>
                     </label>
+                    <label class="o_vpk_bmon_filter_wide">
+                        <span>เล่มงบประมาณ</span>
+                        <select t-on-change="(ev) => this.onSelect('budget_id', ev, true)">
+                            <option t-foreach="d.budget_options" t-as="opt" t-key="opt.id" t-att-value="opt.id" t-att-selected="opt.id === state.filters.budget_id">
+                                <t t-esc="opt.name"/>
+                            </option>
+                        </select>
+                    </label>
                     <label>
                         <span>ไตรมาส</span>
                         <select t-on-change="(ev) => this.onSelect('quarter', ev, true)">

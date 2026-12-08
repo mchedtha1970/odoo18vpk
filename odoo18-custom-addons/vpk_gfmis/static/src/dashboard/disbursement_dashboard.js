@@ -193,6 +193,11 @@ export class VpkDisbursementDashboard extends Component {
         });
     }
 
+    async requestPayment(orderId) {
+        const action = await this.orm.call("purchase.order", "action_request_gfmis_payment", [[orderId]]);
+        this.actionService.doAction(action);
+    }
+
     createDocument() {
         this.actionService.doAction({
             type: "ir.actions.act_window",

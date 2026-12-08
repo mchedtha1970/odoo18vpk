@@ -18,12 +18,9 @@
                 <label
                     for="vendor_portal_url"
                     string="ลิงก์พอร์ทัลผู้จำหน่าย"
-                    invisible="not id or (not require_vendor_signature and not vendor_signed)"
+                    invisible="1"
                 />
-                <div
-                    class="o_row"
-                    invisible="not id or (not require_vendor_signature and not vendor_signed)"
-                >
+                <div class="o_row" invisible="1">
                     <field
                         name="vendor_portal_url"
                         widget="CopyClipboardChar"
@@ -35,7 +32,7 @@
                         widget="CopyClipboardButton"
                         string="คัดลอกลิงก์"
                         nolabel="1"
-                        invisible="not vendor_portal_url"
+                        invisible="1"
                     />
                 </div>
             </xpath>
@@ -43,7 +40,7 @@
                 <page
                     string="พอร์ทัลผู้จำหน่าย"
                     name="vendor_portal"
-                    invisible="not require_vendor_signature and not vendor_signed and not partner_id"
+                    invisible="1"
                 >
                     <group>
                         <group string="ลิงก์เข้าพอร์ทัลผู้จำหน่าย" colspan="2">

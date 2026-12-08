@@ -14,6 +14,7 @@
                     type="object"
                     class="oe_stat_button"
                     icon="fa-file-text-o"
+                    title="ใบขอซื้อ"
                     invisible="source_request_count == 0"
                 >
                     <field name="source_request_count" widget="statinfo" string="ใบขอซื้อ"/>
@@ -23,6 +24,7 @@
                     type="object"
                     class="oe_stat_button"
                     icon="fa-university"
+                    title="กระบวนการ e-GP"
                     invisible="source_requisition_count == 0"
                 >
                     <field name="source_requisition_count" widget="statinfo" string="e-GP"/>
@@ -31,7 +33,8 @@
                     name="action_view_source_contract"
                     type="object"
                     class="oe_stat_button"
-                    icon="fa-handshake-o"
+                    icon="fa-pencil-square-o"
+                    title="สัญญา"
                     invisible="source_contract_count == 0"
                 >
                     <field name="source_contract_count" widget="statinfo" string="สัญญา"/>

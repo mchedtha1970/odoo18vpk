@@ -24,6 +24,10 @@ class TierReview(models.Model):
         string="หัวข้อการ์ด",
         compute="_compute_vpk_card_info",
     )
+    vpk_card_badge = fields.Char(
+        string="ป้ายสถานะการ์ด",
+        compute="_compute_vpk_card_badge",
+    )
     vpk_card_number = fields.Char(
         string="เลขที่เอกสาร",
         compute="_compute_vpk_card_info",
@@ -59,6 +63,16 @@ class TierReview(models.Model):
         if self.vpk_approver_user_id:
             return self.vpk_approver_user_id
         return super()._get_reviewers()
+
+    @api.depends("status", "display_status", "vpk_approval_role")
+    def _compute_vpk_card_badge(self):
+        for rec in self:
+            if rec.status == "approved" and rec.vpk_approval_role == "check":
+                rec.vpk_card_badge = _("ส่งลงนามแล้ว")
+            elif rec.status == "approved":
+                rec.vpk_card_badge = _("อนุมัติแล้ว")
+            else:
+                rec.vpk_card_badge = rec.display_status or ""
 
     @api.depends("model", "res_id", "vpk_approval_role", "name")
     def _compute_vpk_card_info(self):

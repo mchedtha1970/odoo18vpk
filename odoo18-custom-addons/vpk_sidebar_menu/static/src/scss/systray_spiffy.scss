@@ -189,10 +189,9 @@ body.o_web_client.o_vpk_sidebar_menu .o_vpk_sidebar_systray {
     }
 
     // Notification counters: small primary pills
-    .o-mail-MessagingMenu-counter,
     .o-mail-ActivityMenu-counter,
     .o_notification_counter,
-    .badge.rounded-pill {
+    .badge.rounded-pill:not(.o-mail-MessagingMenu-counter) {
         position: absolute !important;
         top: -3px !important;
         right: -6px !important;
@@ -209,6 +208,27 @@ body.o_web_client.o_vpk_sidebar_menu .o_vpk_sidebar_systray {
         line-height: 14px !important;
         font-variant-numeric: tabular-nums;
         border: 2px solid var(--vpk-surface) !important;
+        box-shadow: none !important;
+    }
+
+    // แจ้งเตือนที่ยังไม่อ่าน: ป้ายแดงบนแถบเขียว
+    .o-mail-MessagingMenu-counter.badge {
+        position: absolute !important;
+        top: -4px !important;
+        right: -8px !important;
+        left: auto !important;
+        transform: none !important;
+        margin: 0 !important;
+        min-width: 18px;
+        padding: 1px 5px !important;
+        border-radius: 9999px !important;
+        background: #e53935 !important;
+        color: #fff !important;
+        font-size: 10px !important;
+        font-weight: 700 !important;
+        line-height: 14px !important;
+        font-variant-numeric: tabular-nums;
+        border: 2px solid #fff !important;
         box-shadow: none !important;
     }
 

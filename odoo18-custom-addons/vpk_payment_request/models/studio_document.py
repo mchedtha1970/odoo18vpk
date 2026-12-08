@@ -314,10 +314,18 @@ class DocumentStudioDocument(models.Model):
         )
         labels = {key: label for key, label, _hint, _tone in stage_defs}
         now = fields.Datetime.now()
+        po_model = self.env["purchase.order"]
+        has_disbursement = "egp_disbursement_type" in po_model._fields
+        disbursement_labels = (
+            dict(po_model._fields["egp_disbursement_type"].selection) if has_disbursement else {}
+        )
         rows = []
         for doc in docs:
             bill = doc.payment_bill_id
             forwarded = doc.payment_ap_forwarded_on
+            disbursement = (
+                doc.purchase_id.egp_disbursement_type if has_disbursement and doc.purchase_id else False
+            )
             bill_validation = (getattr(bill, "validation_status", "") or "") if bill else ""
             status_key = doc.payment_state
             state_label = labels.get(doc.payment_state, "")
@@ -341,6 +349,8 @@ class DocumentStudioDocument(models.Model):
                     "bill_validation_status": bill_validation,
                     "po_id": doc.purchase_id.id,
                     "po_name": doc.purchase_id.name or "",
+                    "po_disbursement_type": disbursement or "",
+                    "po_disbursement_label": disbursement_labels.get(disbursement, "") if disbursement else "",
                     "vendor": doc.purchase_id.partner_id.name or "",
                     "wa": doc.wa_id.name or "",
                     "amount": doc.payment_amount or 0.0,

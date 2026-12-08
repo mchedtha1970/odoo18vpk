@@ -55,19 +55,14 @@
                             <field name="vpk_po_delivery_place" nolabel="1" placeholder="ว่าง = ใช้ค่าจากบริษัท"/>
                         </group>
                     </group>
-                    <group string="ไฟล์ใบสั่งซื้อ">
-                        <field name="has_pdf" invisible="1"/>
-                        <field name="pdf_filename" readonly="1" invisible="not has_pdf"/>
-                        <field name="vpk_vendor_confirm_state" widget="badge" readonly="1"
-                               decoration-muted="vpk_vendor_confirm_state == 'not_sent'"
-                               decoration-warning="vpk_vendor_confirm_state == 'waiting'"
-                               decoration-success="vpk_vendor_confirm_state == 'confirmed'"/>
-                        <button name="action_open_pdf_viewer" type="object"
-                                string="เปิดไฟล์ PDF"
-                                icon="fa-file-pdf-o"
-                                class="btn-secondary"
-                                invisible="not has_pdf"/>
-                    </group>
+                    <separator string="ไฟล์ใบสั่งซื้อ"/>
+                    <div class="text-muted mb-2">
+                        กด <b>พิมพ์ PDF</b> เพื่อบันทึกไฟล์ใบสั่งซื้อ
+                        กด <b>ส่งผู้บริหารลงนาม</b> เพื่อลงนามในระบบหรือบนกระดาษ (ผู้ลงนามเริ่มต้นคือผู้อำนวยการ)
+                        แล้วกด <b>ส่งเข้าแอปผู้ขาย</b> เพื่อให้ผู้ขายลงนามยืนยันกลับมา
+                    </div>
+                    <field name="vpk_po_document_ids" readonly="1" nolabel="1"
+                           context="{'list_view_ref': 'vpk_purchase_order_form.view_purchase_order_sign_document_list'}"/>
                 </page>
             </xpath>
         </field>
@@ -228,6 +223,7 @@
             </page>
             <xpath expr="//page[@name='alternative_pos']" position="attributes">
                 <attribute name="string">ทางเลือกอื่น</attribute>
+                <attribute name="invisible">1</attribute>
             </xpath>
             <xpath expr="//page[@name='alternative_pos']/group/group[1]/p" position="replace">
                 <p colspan="2">สร้างการเปรียบเทียบราคาโดยเพิ่มใบขอเสนอราคาทางเลือกจากผู้ขายหลายราย แล้วเลือกชุดที่ดีที่สุดจากระยะเวลาส่งของ การส่งตรงเวลา และยอดรวม</p>
@@ -414,6 +410,61 @@
             </xpath>
             <xpath expr="//button[.//field[@name='sale_order_count']]//span[hasclass('o_stat_text')]" position="replace">
                 <span class="o_stat_text">การขาย</span>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_purchase_order_form_other_info_last_tab" model="ir.ui.view">
+        <field name="name">purchase.order.form.other.info.last.tab</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="priority">200</field>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='vpk_guarantees']" position="after">
+                <xpath expr="//page[@name='purchase_delivery_invoice']" position="move"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ซ่อนฟิลด์ที่ซ้ำกับข้อมูลด้านบน (โครงการ / e-GP / สัญญา) -->
+    <record id="view_purchase_order_form_hide_duplicate_refs" model="ir.ui.view">
+        <field name="name">purchase.order.form.hide.duplicate.refs</field>
+        <field name="model">purchase.order</field>
+        <field name="inherit_id" ref="purchase.purchase_order_form"/>
+        <field name="priority">210</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='source_requisition_id'][@readonly='1']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='partner_id'][@widget='res_partner_many2one']/following-sibling::field[@name='contract_id'][1]" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='contract_type_id']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='contract_quantity_policy']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='contract_category_id']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='contract_egp_control_no']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='contract_po_number']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='contract_amount_remaining']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='egp_project_reference']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='egp_project_name']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
+            <xpath expr="//field[@name='requisition_id']" position="attributes">
+                <attribute name="invisible">1</attribute>
             </xpath>
         </field>
     </record>

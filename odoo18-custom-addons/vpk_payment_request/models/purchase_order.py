@@ -28,6 +28,28 @@ class PurchaseOrder(models.Model):
         string="ส่งหน่วยงานเจ้าหนี้ได้",
         compute="_compute_can_send_payment_to_ap",
     )
+    payment_request_sign_status = fields.Selection(
+        selection=[
+            ("waiting", "รอลงนาม"),
+            ("signed", "ลงนามแล้ว"),
+        ],
+        string="สถานะอนุมัติเบิกจ่าย",
+        compute="_compute_payment_request_sign_status",
+        store=True,
+    )
+
+    @api.depends("payment_request_ids.state")
+    def _compute_payment_request_sign_status(self):
+        for order in self:
+            docs = order.sudo().payment_request_ids.filtered(
+                lambda doc: doc.state != "cancelled"
+            )
+            if not docs:
+                order.payment_request_sign_status = False
+            elif all(doc.state == "approved" for doc in docs):
+                order.payment_request_sign_status = "signed"
+            else:
+                order.payment_request_sign_status = "waiting"
 
     @api.depends("payment_request_ids.state", "payment_request_ids.payment_ap_forwarded_on")
     def _compute_can_send_payment_to_ap(self):

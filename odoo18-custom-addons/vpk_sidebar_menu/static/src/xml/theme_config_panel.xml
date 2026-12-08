@@ -102,6 +102,18 @@
                                     </t>
                                 </div>
 
+                                <t t-if="state.draft.chatter_position === 'right'">
+                                    <h5 class="o_vpk_field_label">Side Chatter Width</h5>
+                                    <div class="o_vpk_range_field">
+                                        <label>ความกว้างช่องแชทด้านข้าง (px)</label>
+                                        <input type="range" min="280" max="800" step="10"
+                                            t-att-value="state.draft.chatter_width"
+                                            t-on-input="(ev) => this.onRangeDraftValue('chatter_width', ev)"/>
+                                        <span class="o_vpk_range_value" t-esc="state.draft.chatter_width + ' px'"/>
+                                    </div>
+                                    <p class="text-muted small mb-3">ลากขอบซ้ายของช่องแชทเพื่อขยายหรือย่อได้ทันที ดับเบิลคลิกที่ขอบเพื่อคืนค่านี้</p>
+                                </t>
+
                                 <h5 class="o_vpk_field_label">Tree Form Split View</h5>
                                 <div class="o_vpk_switch_row">
                                     <label class="o_vpk_switch">

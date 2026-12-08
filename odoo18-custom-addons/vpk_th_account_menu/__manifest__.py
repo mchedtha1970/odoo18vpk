@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'VPK Thai Account Menu Labels',
-    'version': '18.0.1.1.1',
+    'version': '18.0.1.2.0',
     'category': 'Accounting/Localizations',
     'summary': 'Customize Thai menu labels for Accounting app',
     'description': """
@@ -16,6 +16,7 @@
     'data': [
         'data/menu_labels.xml',
         'views/res_partner_bank_views.xml',
+        'views/journal_report_menu.xml',
     ],
     'license': 'LGPL-3',
     'installable': True,

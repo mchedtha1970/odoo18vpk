@@ -3,7 +3,7 @@
 
 {
     "name": "VPK Work Acceptance",
-    "version": "18.0.1.3.7",
+    "version": "18.0.1.6.0",
     "category": "Purchases",
     "summary": "ระบบบันทึกการรับมอบงาน เชื่อมกับสัญญาและคณะกรรมการตรวจรับ",
     "author": "VPK",
@@ -20,6 +20,7 @@
         "views/work_acceptance_views.xml",
         "views/purchase_order_views.xml",
         "views/stock_picking_views.xml",
+        "views/res_config_settings_views.xml",
     ],
     "assets": {
         "web.assets_backend": [

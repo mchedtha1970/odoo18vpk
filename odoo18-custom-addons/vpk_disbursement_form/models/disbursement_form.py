@@ -229,7 +229,15 @@ class DisbursementForm(models.Model):
     vat_rate = fields.Float(
         string="ภาษีมูลค่าเพิ่ม (%)",
         default=7.0,
-        help="ใช้คำนวณฐานภาษีหัก ณ ที่จ่าย = จำนวนเงินขอเบิก / (1 + VAT) ถ้าไม่มี VAT ให้ใส่ 0",
+        help="ใช้คำนวณฐานก่อน VAT = จำนวนเงินขอเบิก / (1 + VAT) ถ้าผู้ขายไม่จด VAT ให้ใส่ 0",
+    )
+    amount_before_vat = fields.Monetary(
+        string="ฐานก่อน VAT",
+        currency_field="currency_id",
+        compute="_compute_amount_before_vat",
+        store=True,
+        readonly=False,
+        help="จำนวนเงินขอเบิกก่อนภาษีมูลค่าเพิ่ม ใช้เป็นฐานการคำนวณภาษีหัก ณ ที่จ่าย",
     )
     tax_type = fields.Selection(
         [
@@ -307,14 +315,18 @@ class DisbursementForm(models.Model):
         for rec in self:
             rec.file_count = len(rec.file_ids)
 
-    @api.depends("amount_request", "vat_rate", "tax_type")
+    @api.depends("amount_request", "vat_rate")
+    def _compute_amount_before_vat(self):
+        for rec in self:
+            divisor = 1.0 + (rec.vat_rate or 0.0) / 100.0
+            rec.amount_before_vat = float_round(
+                (rec.amount_request or 0.0) / divisor, precision_digits=2
+            )
+
+    @api.depends("amount_before_vat", "tax_type")
     def _compute_wht_base(self):
         for rec in self:
-            if rec.tax_type == "none":
-                rec.wht_base = 0.0
-                continue
-            divisor = 1.0 + (rec.vat_rate or 0.0) / 100.0
-            rec.wht_base = float_round((rec.amount_request or 0.0) / divisor, precision_digits=2)
+            rec.wht_base = 0.0 if rec.tax_type == "none" else rec.amount_before_vat
 
     @api.depends("wht_base", "wht_rate", "tax_type")
     def _compute_wht_amount(self):
@@ -437,7 +449,7 @@ class DisbursementForm(models.Model):
                 "partner": partner.display_name,
                 "amount": "{:,.2f}".format(amount),
             }
-        # หน่วยงานราชการ: ไม่ตั้งภาษีซื้อ → ค่าเริ่ม VAT = 0 บนแบบฟอร์มขอเบิก
+        # ยอดใบเรียกเก็บรวม VAT แล้ว (ราชการไม่ตั้งภาษีซื้อ) → ถอด VAT 7% เป็นฐานหัก ณ ที่จ่าย
         vals = {
             "invoice_id": invoice.id,
             "purchase_id": purchase.id if purchase else False,
@@ -446,7 +458,7 @@ class DisbursementForm(models.Model):
             "reference": reference,
             "description": (description or "")[:500],
             "amount_request": amount,
-            "vat_rate": 0.0,
+            "vat_rate": 7.0,
             "document_date": invoice.invoice_date or fields.Date.context_today(self),
             "posting_date": invoice.date or fields.Date.context_today(self),
             "company_id": invoice.company_id.id,
