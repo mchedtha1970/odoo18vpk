@@ -1,15 +1,25 @@
 # Copyright 2026 VPK
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 
+import base64
 import socket
 from collections import defaultdict
 from datetime import date, datetime
 
+from markupsafe import Markup
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools.float_utils import float_round
+from odoo.tools.misc import file_path
 
 from .his_payment_method_map import is_advance_apply_code, is_advance_in_code
+
+_REPORT_FONT_CSS = None
+_REPORT_FONT_FILES = (
+    ("normal", "THSarabunNew-Regular.ttf"),
+    ("bold", "THSarabunNew-Bold.ttf"),
+)
 
 ENTITLEMENT_TENDER_CODES = frozenset({"sso", "uc", "csmbs", "ar_claim"})
 CREDIT_CARD_CODES = frozenset({"credit_card", "card", "creditcard"})
@@ -319,6 +329,28 @@ class HisRemittanceWizard(models.TransientModel):
         if self.shift:
             domain.append(("shift", "=", self.shift))
         return self.env["vpk.his.batch"].search(domain)
+
+    def _report_font_css(self):
+        """TH Sarabun New as data-URIs: wkhtmltopdf does not reliably fetch fonts by URL."""
+        global _REPORT_FONT_CSS
+        if _REPORT_FONT_CSS is None:
+            rules = []
+            for weight, filename in _REPORT_FONT_FILES:
+                try:
+                    path = file_path(
+                        "l10n_th_base_utils/static/fonts/thai/THSarabunNew/" + filename
+                    )
+                except FileNotFoundError:
+                    continue
+                with open(path, "rb") as fh:
+                    data = base64.b64encode(fh.read()).decode("ascii")
+                rules.append(
+                    '@font-face { font-family: "THSarabunNew"; font-weight: %s; '
+                    'src: url("data:font/truetype;base64,%s") format("truetype"); }'
+                    % (weight, data)
+                )
+            _REPORT_FONT_CSS = Markup("\n".join(rules))
+        return _REPORT_FONT_CSS
 
     def prepare_report_data(self):
         self.ensure_one()

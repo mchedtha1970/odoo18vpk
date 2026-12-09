@@ -1,20 +1,6 @@
-/* Lightweight Thai report fonts: load TTF by URL (already on this server).
-   Do not embed base64 here — that made PDF preview time out. */
-@font-face {
-    font-family: "THSarabunNew";
-    src: url("/l10n_th_base_utils/static/fonts/thai/THSarabunNew/THSarabunNew-Regular.ttf")
-        format("truetype");
-    font-weight: normal;
-    font-style: normal;
-}
-@font-face {
-    font-family: "THSarabunNew-Bold";
-    src: url("/l10n_th_base_utils/static/fonts/thai/THSarabunNew/THSarabunNew-Bold.ttf")
-        format("truetype");
-    font-weight: bold;
-    font-style: normal;
-}
-
+/* @font-face for THSarabunNew is inlined by the report template
+   (HisRemittanceWizard._report_font_css); this bundle is shared by every report,
+   so keep font files out of it. */
 .vpk-remit,
 .vpk-remit * {
     font-family: "THSarabunNew", sans-serif !important;
@@ -27,8 +13,7 @@
 .vpk-remit h2,
 .vpk-remit strong,
 .vpk-remit th {
-    font-family: "THSarabunNew-Bold", "THSarabunNew", sans-serif !important;
-    font-weight: normal !important;
+    font-weight: bold !important;
 }
 .vpk-remit table {
     width: 100%;
