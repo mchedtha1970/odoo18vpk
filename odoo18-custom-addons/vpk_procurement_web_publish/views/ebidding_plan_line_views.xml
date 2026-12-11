@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ebidding_plan_line_form_web_publish" model="ir.ui.view">
+        <field name="name">ebidding.plan.line.form.web.publish</field>
+        <field name="model">ebidding.plan.line</field>
+        <field name="inherit_id" ref="vpk_ebidding.view_ebidding_plan_line_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_open_plan']" position="after">
+                <field name="web_publishable" invisible="1"/>
+                <button name="action_web_publish" type="object"
+                        string="ส่งขึ้นเว็บไซต์โรงพยาบาล" icon="fa-globe"
+                        groups="purchase.group_purchase_user"
+                        invisible="not web_publishable"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

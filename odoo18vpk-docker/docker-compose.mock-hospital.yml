@@ -1,0 +1,30 @@
+# ใช้ร่วมกับ docker-compose.yml หลัก:
+#   docker compose -f docker-compose.yml -f docker-compose.mock-hospital.yml up -d
+#
+# จากนั้นตั้งค่า Odoo (ตั้งค่า → จัดซื้อ):
+#   Base URL: https://mock-hospital-api:8443/wp-json/erp/v1
+#   API Key: erp_mock_dev_key  (หรือค่าใน .env)
+
+services:
+  mock-hospital-api:
+    build: ../docs/API/ERP-PostWebApi/mock-hospital-api
+    restart: unless-stopped
+    ports:
+      - "${MOCK_HOSPITAL_PORT:-8443}:8443"
+    environment:
+      ERP_MOCK_API_KEY: ${ERP_MOCK_API_KEY:-erp_mock_dev_key}
+      ERP_MOCK_PUBLIC_BASE_URL: https://mock-hospital-api:8443
+      ERP_MOCK_ALLOWED_IPS: "*"
+      ERP_MOCK_ADMIN_TOKEN: ${ERP_MOCK_ADMIN_TOKEN:-mock-admin-local}
+    volumes:
+      - mock-hospital-data:/data
+      - ../docs/API/ERP-PostWebApi/mock-hospital-api/certs:/certs:ro
+
+  odoo:
+    environment:
+      REQUESTS_CA_BUNDLE: /etc/ssl/certs/vpk-mock-hospital-ca.pem
+    volumes:
+      - ../docs/API/ERP-PostWebApi/mock-hospital-api/certs/ca.pem:/etc/ssl/certs/vpk-mock-hospital-ca.pem:ro
+
+volumes:
+  mock-hospital-data:

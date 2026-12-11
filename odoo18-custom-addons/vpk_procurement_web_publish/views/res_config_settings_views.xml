@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_web_publish" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.web.publish</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="purchase.res_config_settings_view_form_purchase"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='purchase']" position="inside">
+                <block title="เว็บไซต์โรงพยาบาล (ประกาศจัดซื้อจัดจ้าง)" name="vpk_web_publish_setting">
+                    <setting string="เปิดการส่งประกาศ"
+                             help="ส่งประกาศจัดซื้อจัดจ้างขึ้นเว็บไซต์โรงพยาบาลผ่าน ERP Procurement API 1.1">
+                        <field name="vpk_web_publish_enabled"/>
+                    </setting>
+                    <setting string="การเชื่อมต่อ"
+                             help="Base URL และ API Key ที่โรงพยาบาลออกให้ (แยก Staging กับ Production)">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="vpk_web_publish_base_url" class="col-lg-3 o_light_label"/>
+                                <field name="vpk_web_publish_base_url"
+                                       placeholder="https://www.example.go.th/wp-json/erp/v1"/>
+                            </div>
+                            <div class="row" groups="base.group_system">
+                                <label for="vpk_web_publish_api_key" class="col-lg-3 o_light_label"/>
+                                <field name="vpk_web_publish_api_key" password="True"/>
+                            </div>
+                            <div class="mt8">
+                                <button name="action_vpk_web_publish_ping" type="object"
+                                        string="ทดสอบการเชื่อมต่อ (ping)"
+                                        icon="fa-plug" class="btn-link"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting string="ค่าที่ส่ง"
+                             help="หน่วยงานเจ้าของเรื่องและข้อจำกัดไฟล์แนบตามที่เว็บรับ">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="vpk_web_publish_department" class="col-lg-5 o_light_label"/>
+                                <field name="vpk_web_publish_department"/>
+                            </div>
+                            <div class="row">
+                                <label for="vpk_web_publish_max_file_mb" class="col-lg-5 o_light_label"/>
+                                <field name="vpk_web_publish_max_file_mb"/>
+                            </div>
+                            <div class="row">
+                                <label for="vpk_web_publish_max_files" class="col-lg-5 o_light_label"/>
+                                <field name="vpk_web_publish_max_files"/>
+                            </div>
+                            <div class="row">
+                                <label for="vpk_web_publish_timeout" class="col-lg-5 o_light_label"/>
+                                <field name="vpk_web_publish_timeout"/>
+                            </div>
+                            <div class="row">
+                                <label for="vpk_web_publish_log_days" class="col-lg-5 o_light_label"/>
+                                <field name="vpk_web_publish_log_days"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting string="ส่งอัตโนมัติเมื่อเผยแพร่ประกาศผู้ชนะ"
+                             help="เปิดแล้ว กดเผยแพร่ประกาศผู้ชนะใน ERP ระบบจะเข้าคิวส่งขึ้นเว็บให้ทันที">
+                        <field name="vpk_web_publish_auto_queue_winner"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

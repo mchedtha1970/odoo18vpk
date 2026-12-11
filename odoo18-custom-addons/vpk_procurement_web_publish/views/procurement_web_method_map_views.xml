@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_web_method_map_list" model="ir.ui.view">
+        <field name="name">procurement.web.method.map.list</field>
+        <field name="model">procurement.web.method.map</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="procurement_method_id" options="{'no_create': True}"/>
+                <field name="api_method"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_web_method_map" model="ir.actions.act_window">
+        <field name="name">จับคู่วิธีจัดหา (เว็บไซต์)</field>
+        <field name="res_model">procurement.web.method.map</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p>วิธีจัดหาที่ไม่ได้จับคู่ ระบบเดาจากชื่อ แล้วตกเป็น "อื่น ๆ"</p>
+        </field>
+    </record>
+</odoo>

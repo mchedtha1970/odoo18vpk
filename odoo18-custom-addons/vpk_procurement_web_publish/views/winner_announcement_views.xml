@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_winner_announcement_form_web_publish" model="ir.ui.view">
+        <field name="name">purchase.requisition.winner.announcement.form.web.publish</field>
+        <field name="model">purchase.requisition.winner.announcement</field>
+        <field name="inherit_id" ref="vpk_purchase_agreement_egp.view_winner_announcement_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_print']" position="after">
+                <button name="action_web_publish" type="object"
+                        string="ส่งขึ้นเว็บไซต์โรงพยาบาล" icon="fa-globe"
+                        groups="purchase.group_purchase_user"
+                        invisible="state != 'published'"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

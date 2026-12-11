@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="param_department" model="ir.config_parameter">
+        <field name="key">vpk_procurement_web.department</field>
+        <field name="value">กลุ่มงานพัสดุ</field>
+    </record>
+    <record id="param_timeout" model="ir.config_parameter">
+        <field name="key">vpk_procurement_web.timeout</field>
+        <field name="value">120</field>
+    </record>
+    <record id="param_max_file_mb" model="ir.config_parameter">
+        <field name="key">vpk_procurement_web.max_file_mb</field>
+        <field name="value">10</field>
+    </record>
+    <record id="param_max_files" model="ir.config_parameter">
+        <field name="key">vpk_procurement_web.max_files</field>
+        <field name="value">20</field>
+    </record>
+    <record id="param_log_days" model="ir.config_parameter">
+        <field name="key">vpk_procurement_web.log_days</field>
+        <field name="value">365</field>
+    </record>
+</odoo>

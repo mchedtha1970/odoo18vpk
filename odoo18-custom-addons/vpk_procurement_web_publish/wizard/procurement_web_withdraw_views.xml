@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_web_withdraw_wizard_form" model="ir.ui.view">
+        <field name="name">procurement.web.withdraw.wizard.form</field>
+        <field name="model">procurement.web.withdraw.wizard</field>
+        <field name="arch" type="xml">
+            <form string="ถอนประกาศจากเว็บไซต์">
+                <p class="text-muted">
+                    ข่าวจะถูกซ่อน (Draft) ทันที ไฟล์แนบเปิดไม่ได้ และฉบับที่รออนุมัติจะถูกลบ
+                    ถ้าเป็นการยกเลิกการจัดซื้อจัดจ้างจริง ให้ส่งประกาศประเภท "ประกาศยกเลิก" แทน
+                </p>
+                <group>
+                    <field name="announcement_id"/>
+                    <field name="reason" placeholder="เช่น ลงข้อมูลผิดโครงการ"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object"
+                            string="ถอนประกาศ" class="btn-primary"/>
+                    <button string="ยกเลิก" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

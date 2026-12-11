@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_web_publish_root"
+              name="เว็บไซต์โรงพยาบาล"
+              parent="vpk_purchase_agreement_egp.menu_egp_process_root"
+              sequence="40"
+              groups="purchase.group_purchase_user"/>
+
+    <menuitem id="menu_web_announcement"
+              name="ประกาศเว็บไซต์โรงพยาบาล"
+              parent="menu_web_publish_root"
+              action="action_web_announcement"
+              sequence="10"
+              groups="purchase.group_purchase_user"/>
+
+    <menuitem id="menu_web_log"
+              name="ประวัติการส่ง"
+              parent="menu_web_publish_root"
+              action="action_web_log"
+              sequence="20"
+              groups="purchase.group_purchase_user"/>
+
+    <menuitem id="menu_web_method_map"
+              name="จับคู่วิธีจัดหา"
+              parent="menu_web_publish_root"
+              action="action_web_method_map"
+              sequence="30"
+              groups="purchase.group_purchase_manager"/>
+</odoo>

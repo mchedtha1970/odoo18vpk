@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_purchase_requisition_form_web_publish" model="ir.ui.view">
+        <field name="name">purchase.requisition.form.web.publish</field>
+        <field name="model">purchase.requisition</field>
+        <field name="inherit_id" ref="vpk_purchase_agreement_egp.view_purchase_requisition_form_egp"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_web_announcements" type="object"
+                        class="oe_stat_button" icon="fa-globe"
+                        groups="purchase.group_purchase_user"
+                        invisible="requisition_type != 'egp_procurement'">
+                    <field name="web_announcement_count" widget="statinfo"
+                           string="เว็บไซต์โรงพยาบาล"/>
+                </button>
+            </xpath>
+            <xpath expr="//field[@name='egp_document_ids']/list/button[@name='action_preview_document']"
+                   position="after">
+                <field name="web_publishable" column_invisible="1"/>
+                <button name="action_web_publish" type="object"
+                        string="ส่งขึ้นเว็บไซต์" icon="fa-globe"
+                        groups="purchase.group_purchase_user"
+                        invisible="not web_publishable"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

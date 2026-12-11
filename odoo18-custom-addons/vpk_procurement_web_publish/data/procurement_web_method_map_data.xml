@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="method_map_bidding" model="procurement.web.method.map">
+        <field name="procurement_method_id" ref="l10n_th_gov_purchase_request.procurement_bidding"/>
+        <field name="api_method">e-bidding</field>
+    </record>
+    <record id="method_map_specific" model="procurement.web.method.map">
+        <field name="procurement_method_id" ref="l10n_th_gov_purchase_request.procurement_specific"/>
+        <field name="api_method">specific</field>
+    </record>
+    <record id="method_map_select" model="procurement.web.method.map">
+        <field name="procurement_method_id" ref="l10n_th_gov_purchase_request.procurement_select"/>
+        <field name="api_method">selection</field>
+    </record>
+</odoo>

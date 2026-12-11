@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_web_announcement_list" model="ir.ui.view">
+        <field name="name">procurement.web.announcement.list</field>
+        <field name="model">procurement.web.announcement</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="erp_ref"/>
+                <field name="title"/>
+                <field name="announce_type"/>
+                <field name="requisition_id" optional="show"/>
+                <field name="announce_date" optional="show"/>
+                <field name="budget" optional="hide"/>
+                <field name="synced_at" optional="show"/>
+                <field name="display_state" widget="badge"
+                       decoration-muted="display_state in ('draft', 'withdrawn')"
+                       decoration-info="display_state in ('queued', 'awaiting_review')"
+                       decoration-warning="display_state in ('pending_approval', 'rejected')"
+                       decoration-success="display_state == 'published'"
+                       decoration-danger="display_state in ('failed', 'trashed')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_web_announcement_form" model="ir.ui.view">
+        <field name="name">procurement.web.announcement.form</field>
+        <field name="model">procurement.web.announcement</field>
+        <field name="arch" type="xml">
+            <form string="ประกาศเว็บไซต์โรงพยาบาล">
+                <header>
+                    <field name="sync_state" invisible="1"/>
+                    <field name="post_id" invisible="1"/>
+                    <button name="action_queue" type="object"
+                            string="ส่งขึ้นเว็บไซต์" class="btn-primary"
+                            icon="fa-cloud-upload"
+                            invisible="post_id or sync_state in ('queued', 'sending', 'trashed')"/>
+                    <button name="action_queue" type="object"
+                            string="ส่งซ้ำ / ส่งฉบับแก้ไข" class="btn-primary"
+                            icon="fa-refresh"
+                            invisible="not post_id or sync_state in ('queued', 'sending', 'trashed')"/>
+                    <button name="action_refresh_status" type="object"
+                            string="ตรวจสถานะบนเว็บ" icon="fa-search"
+                            invisible="not post_id and sync_state not in ('synced', 'trashed')"/>
+                    <button name="action_open_withdraw_wizard" type="object"
+                            string="ถอนประกาศ" icon="fa-eye-slash"
+                            groups="purchase.group_purchase_manager"
+                            invisible="not post_id or sync_state == 'trashed' or display_state == 'withdrawn'"
+                            confirm="ข่าวจะถูกซ่อนจากหน้าเว็บทันทีโดยไม่ต้องรออนุมัติ ถ้าเป็นการยกเลิกจัดซื้อจัดจ้างจริง ให้ส่งประกาศยกเลิกแทน ดำเนินการต่อ?"/>
+                    <button name="action_reset_draft" type="object"
+                            string="กลับเป็นยังไม่ส่ง"
+                            invisible="sync_state not in ('queued', 'failed')"/>
+                    <field name="display_state" widget="statusbar"
+                           statusbar_visible="draft,queued,awaiting_review,published"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <field name="has_source" invisible="1"/>
+                        <button name="action_open_source" type="object"
+                                class="oe_stat_button" icon="fa-file-text-o"
+                                string="เอกสารต้นทาง"
+                                invisible="not has_source"/>
+                        <button name="action_open_public_url" type="object"
+                                class="oe_stat_button" icon="fa-globe"
+                                string="ดูข่าวบนเว็บ"
+                                invisible="not public_url"/>
+                        <button name="action_view_logs" type="object"
+                                class="oe_stat_button" icon="fa-history">
+                            <field name="log_count" widget="statinfo" string="ประวัติการส่ง"/>
+                        </button>
+                    </div>
+                    <div class="alert alert-warning" role="alert"
+                         invisible="display_state != 'pending_approval'">
+                        เว็บรับฉบับแก้ไขแล้ว แต่ข่าวบนเว็บยังเป็นฉบับเดิม จนกว่าเจ้าหน้าที่เว็บจะอนุมัติ
+                    </div>
+                    <div class="alert alert-warning" role="alert"
+                         invisible="display_state != 'rejected'">
+                        เจ้าหน้าที่เว็บไม่อนุมัติฉบับแก้ไขล่าสุด ข่าวบนเว็บยังเป็นฉบับเดิม
+                    </div>
+                    <div class="alert alert-danger" role="alert"
+                         invisible="not last_error">
+                        <field name="last_error" nolabel="1"/>
+                    </div>
+                    <div class="oe_title">
+                        <label for="title"/>
+                        <h1><field name="title" placeholder="หัวข้อประกาศ"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="erp_ref" readonly="post_id"/>
+                            <field name="announce_type" readonly="post_id"/>
+                            <field name="requisition_id" options="{'no_create': True}"/>
+                            <field name="method"/>
+                            <field name="egp_project_no"/>
+                            <field name="external_url" widget="url"/>
+                        </group>
+                        <group>
+                            <field name="announce_date"/>
+                            <field name="fiscal_year" options="{'format': false}"/>
+                            <field name="budget"/>
+                            <field name="department"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="เนื้อหา" name="content">
+                            <field name="content"
+                                   placeholder="ว่างไว้ ระบบจะสร้างเนื้อหาจากหัวข้อ เลข e-GP วงเงิน และวิธีจัดหา"/>
+                            <group>
+                                <field name="excerpt"/>
+                            </group>
+                        </page>
+                        <page string="ไฟล์แนบ" name="files">
+                            <group>
+                                <field name="attachment_policy"/>
+                            </group>
+                            <field name="file_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="title"/>
+                                    <field name="datas" filename="name"/>
+                                    <field name="website_file_url" widget="url" readonly="1"/>
+                                </list>
+                            </field>
+                            <div class="text-muted">
+                                รับ pdf, doc, docx, xls, xlsx, zip, jpg, jpeg, png ไม่เกิน 10 MB ต่อไฟล์ และไม่เกิน 20 ไฟล์
+                                ลิงก์ไฟล์บนเว็บเปิดได้เมื่อข่าวเผยแพร่แล้วเท่านั้น
+                            </div>
+                        </page>
+                        <page string="ผลจากเว็บ" name="remote">
+                            <group>
+                                <group>
+                                    <field name="website_status"/>
+                                    <field name="last_action"/>
+                                    <field name="public_url" widget="url"/>
+                                    <field name="synced_at"/>
+                                    <field name="withdrawn_at"/>
+                                </group>
+                                <group>
+                                    <field name="pending_title"/>
+                                    <field name="pending_received_at"/>
+                                    <field name="rejected_at"/>
+                                    <field name="retry_count"/>
+                                    <field name="next_retry_at"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_web_announcement_search" model="ir.ui.view">
+        <field name="name">procurement.web.announcement.search</field>
+        <field name="model">procurement.web.announcement</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="erp_ref"/>
+                <field name="title"/>
+                <field name="requisition_id"/>
+                <field name="egp_project_no"/>
+                <filter name="filter_attention" string="ต้องติดตาม"
+                        domain="[('display_state', 'in', ('failed', 'trashed', 'rejected', 'pending_approval'))]"/>
+                <filter name="filter_queued" string="รอส่ง"
+                        domain="[('display_state', '=', 'queued')]"/>
+                <filter name="filter_published" string="เผยแพร่แล้ว"
+                        domain="[('display_state', '=', 'published')]"/>
+                <separator/>
+                <group expand="0" string="จัดกลุ่ม">
+                    <filter name="group_type" string="ประเภทประกาศ" context="{'group_by': 'announce_type'}"/>
+                    <filter name="group_state" string="สถานะ" context="{'group_by': 'display_state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_web_announcement" model="ir.actions.act_window">
+        <field name="name">ประกาศเว็บไซต์โรงพยาบาล</field>
+        <field name="res_model">procurement.web.announcement</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_web_announcement_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">ยังไม่มีประกาศที่ส่งขึ้นเว็บไซต์โรงพยาบาล</p>
+            <p>กดปุ่ม "ส่งขึ้นเว็บไซต์โรงพยาบาล" จากประกาศผู้ชนะ เอกสาร e-GP หรือรายการแผน
+               หรือสร้างประกาศยกเลิก สขร.1 ราคากลาง จากเมนูนี้</p>
+        </field>
+    </record>
+</odoo>

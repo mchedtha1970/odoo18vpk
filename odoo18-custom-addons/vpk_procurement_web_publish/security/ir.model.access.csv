@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_web_announcement_user,web.announcement.user,model_procurement_web_announcement,purchase.group_purchase_user,1,1,1,0
+access_web_announcement_manager,web.announcement.manager,model_procurement_web_announcement,purchase.group_purchase_manager,1,1,1,1
+access_web_announcement_file_user,web.announcement.file.user,model_procurement_web_announcement_file,purchase.group_purchase_user,1,1,1,1
+access_web_announcement_log_user,web.announcement.log.user,model_procurement_web_announcement_log,purchase.group_purchase_user,1,0,0,0
+access_web_announcement_log_system,web.announcement.log.system,model_procurement_web_announcement_log,base.group_system,1,0,0,1
+access_web_method_map_user,web.method.map.user,model_procurement_web_method_map,purchase.group_purchase_user,1,0,0,0
+access_web_method_map_manager,web.method.map.manager,model_procurement_web_method_map,purchase.group_purchase_manager,1,1,1,1
+access_web_withdraw_wizard_manager,web.withdraw.wizard.manager,model_procurement_web_withdraw_wizard,purchase.group_purchase_manager,1,1,1,0
