@@ -220,7 +220,7 @@ class ProcurementDocumentValues(models.AbstractModel):
             if request and "work_acceptance_committee_ids" in request._fields:
                 members = request.work_acceptance_committee_ids
         for member in members.sorted(
-            key=lambda m: (0 if m.approve_role == "chairman" else 1, m.id)
+            key=lambda m: (0 if m.approve_role == "chairman" else 1, m.sequence, m.id)
         ):
             employee = member.employee_id
             position = ""

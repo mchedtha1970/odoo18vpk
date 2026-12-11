@@ -59,7 +59,8 @@
                         context="{'default_committee_type': 'price_mid'}"
                         readonly="is_editable == False"
                     >
-                        <list editable="bottom">
+                        <list editable="bottom" default_order="sequence">
+                            <field name="sequence" widget="handle"/>
                             <field name="committee_type" column_invisible="1"/>
                             <field
                                 name="employee_id"
@@ -116,6 +117,19 @@
                                 groups="purchase_request.group_purchase_request_user,purchase.group_purchase_user"/>
                     </div>
                 </group>
+            </xpath>
+            <!-- ลากเรียง: จัดซื้อจัดจ้าง + ตรวจรับ (คู่กับราคากลางด้านบน) -->
+            <xpath expr="//page[@name='committee']//field[@name='procurement_committee_ids']/list" position="attributes">
+                <attribute name="default_order">sequence</attribute>
+            </xpath>
+            <xpath expr="//page[@name='committee']//field[@name='work_acceptance_committee_ids']/list" position="attributes">
+                <attribute name="default_order">sequence</attribute>
+            </xpath>
+            <xpath expr="//page[@name='committee']//field[@name='procurement_committee_ids']/list/field[@name='employee_id']" position="before">
+                <field name="sequence" widget="handle"/>
+            </xpath>
+            <xpath expr="//page[@name='committee']//field[@name='work_acceptance_committee_ids']/list/field[@name='employee_id']" position="before">
+                <field name="sequence" widget="handle"/>
             </xpath>
         </field>
     </record>

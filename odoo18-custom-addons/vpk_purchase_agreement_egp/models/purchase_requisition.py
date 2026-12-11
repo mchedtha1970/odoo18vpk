@@ -356,9 +356,10 @@ class PurchaseRequisition(models.Model):
                     "confirm_reply_date": member.confirm_reply_date,
                     "confirm_note": member.confirm_note,
                     "confirm_requested_by": member.confirm_requested_by.id,
+                    "sequence": member.sequence,
                 }
             )
-            for member in members
+            for member in members.sorted(key=lambda m: (m.sequence, m.id))
         ]
 
     def _copy_committees_from_purchase_request(self):

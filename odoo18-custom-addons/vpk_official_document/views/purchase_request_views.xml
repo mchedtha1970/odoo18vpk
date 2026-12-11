@@ -71,6 +71,15 @@
                                    decoration-muted="state == 'cancelled'"/>
                             <button name="action_open_form" type="object" string="เปิด" icon="fa-external-link"/>
                             <button
+                                name="action_open_send_wizard"
+                                type="object"
+                                string="ส่งลงนาม"
+                                icon="fa-paper-plane"
+                                class="btn-primary"
+                                groups="purchase.group_purchase_user,purchase_request.group_purchase_request_user"
+                                invisible="signature_state != 'not_sent' or state in ('cancelled', 'approved', 'to_approve', 'sent_for_sign')"
+                            />
+                            <button
                                 name="action_delete_from_request"
                                 type="object"
                                 string="ลบ"

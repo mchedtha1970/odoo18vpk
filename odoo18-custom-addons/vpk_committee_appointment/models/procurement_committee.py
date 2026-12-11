@@ -17,7 +17,9 @@ def html_notify_body(template, **values):
 
 class ProcurementCommittee(models.Model):
     _inherit = "procurement.committee"
+    _order = "sequence, id"
 
+    sequence = fields.Integer(string="ลำดับ", default=10)
     committee_type = fields.Selection(
         selection_add=[
             ("price_mid", "คณะกรรมการกำหนดคุณลักษณะและราคากลาง"),
@@ -81,6 +83,26 @@ class ProcurementCommittee(models.Model):
         ),
     ]
 
+    @api.model
+    def _next_sequence(self, vals):
+        committee_type = vals.get("committee_type")
+        request_id = vals.get("request_id")
+        requisition_id = vals.get("requisition_id")
+        if not committee_type or not (request_id or requisition_id):
+            return 10
+        domain = [("committee_type", "=", committee_type)]
+        if request_id:
+            domain.append(("request_id", "=", request_id))
+        if requisition_id:
+            domain.append(("requisition_id", "=", requisition_id))
+        last = self.search(domain, order="sequence desc, id desc", limit=1)
+        return (last.sequence or 0) + 10
+
+    def _ensure_sequence_vals(self, vals):
+        if isinstance(vals, dict) and not vals.get("sequence"):
+            return dict(vals, sequence=self._next_sequence(vals))
+        return vals
+
     @api.model_create_multi
     def create(self, vals_list):
         """Reuse an existing row when the form resends a saved member as a new line."""
@@ -131,7 +153,9 @@ class ProcurementCommittee(models.Model):
                 to_create.append(vals)
         to_create.extend(incomplete)
         if to_create:
-            records |= super().create(to_create)
+            records |= super().create(
+                [self._ensure_sequence_vals(vals) for vals in to_create]
+            )
         return records
 
     def _check_committee_reply_only(self):
