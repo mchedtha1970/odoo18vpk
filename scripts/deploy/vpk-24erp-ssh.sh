@@ -52,7 +52,7 @@ if [ -n "${SSHPASS_BIN}" ]; then
 fi
 
 EXPECT_PASS="${SSH_PASS}" EXPECT_HOST="${SSH_HOST}" EXPECT_WRAP="${REMOTE_WRAP}" expect <<'EOF'
-set timeout 900
+set timeout 1800
 log_user 1
 set pass $env(EXPECT_PASS)
 set host $env(EXPECT_HOST)
