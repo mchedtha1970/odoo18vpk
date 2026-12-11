@@ -4,9 +4,20 @@
 .o_field_widget.o_vpk_pdf_icon_field.o_field_empty {
     display: inline-flex !important;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     min-width: 32px;
     min-height: 32px;
+    max-width: 100%;
+}
+
+.o_vpk_pdf_icon_wrap {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.o_vpk_pdf_icon_filename {
+    max-width: 14rem;
+    line-height: 1.2;
 }
 
 .o_vpk_pdf_icon {

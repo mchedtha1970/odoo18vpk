@@ -38,7 +38,8 @@
                 <attribute name="string">รายชื่อคณะกรรมการ</attribute>
             </xpath>
             <xpath expr="//page[@name='committee']" position="after">
-                <page string="เอกสารราชการที่เกี่ยวข้อง" name="related_official_documents">
+                <page string="เอกสารราชการที่เกี่ยวข้อง" name="related_official_documents"
+                      invisible="1">
                     <div class="mb-2 d-flex flex-wrap gap-2 align-items-center">
                         <button
                             name="action_open_add_official_document_wizard"

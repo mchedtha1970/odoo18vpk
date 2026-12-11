@@ -55,6 +55,10 @@ export class VpkPdfIconField extends Component {
 
     get fileName() {
         const data = this.props.record?.data || {};
+        const fieldVal = data[this.props.name];
+        if (typeof fieldVal === "string" && fieldVal.trim()) {
+            return fieldVal.trim();
+        }
         return data.pdf_filename || "document.pdf";
     }
 
@@ -82,7 +86,7 @@ const vpkPdfIconField = {
     component: VpkPdfIconField,
     supportedTypes: ["many2one", "char", "binary", "boolean"],
     additionalClasses: ["o_vpk_pdf_icon_field"],
-    listViewWidth: 56,
+    listViewWidth: 220,
     fieldDependencies: [
         // Keep only fields shared by studio + official documents.
         // Do not depend on pdf_attachment_id: studio documents use pdf_file instead.
