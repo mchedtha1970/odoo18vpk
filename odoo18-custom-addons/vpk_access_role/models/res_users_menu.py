@@ -150,6 +150,20 @@ class ResUsers(models.Model):
             self.env.registry.clear_cache()
         return res
 
+    def action_vpk_clear_allowed_menus(self):
+        self.ensure_one()
+        self._vpk_check_menu_visibility_write()
+        role_menus = self._vpk_role_menus()
+        role_ids = set(role_menus.ids)
+        hide_tops = role_menus.filtered(
+            lambda menu: not menu.parent_id or menu.parent_id.id not in role_ids
+        )
+        self.write({
+            "vpk_hidden_menu_ids": [(6, 0, hide_tops.ids)],
+            "vpk_grant_menu_ids": [(5, 0, 0)],
+        })
+        return {"type": "ir.actions.client", "tag": "soft_reload"}
+
     def action_open_vpk_menu_pick_wizard(self):
         self.ensure_one()
         self._vpk_check_menu_visibility_write()

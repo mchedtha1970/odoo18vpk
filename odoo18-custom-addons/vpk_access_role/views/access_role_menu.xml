@@ -73,18 +73,40 @@
                         <page string="เมนูที่ให้สิทธิ" name="vpk_menu_access">
                             <field name="vpk_role_menu_ids" invisible="1"/>
                             <div class="alert alert-info d-flex align-items-center justify-content-between" role="alert">
-                                <span>กดเลือกเมนู เลือกแอป แล้วติ๊กเมนูย่อยที่ต้องการ กดตกลงเพื่อบันทึกลงรายการนี้</span>
-                                <button
-                                    name="action_open_vpk_menu_pick_wizard"
-                                    type="object"
-                                    string="เลือกเมนู"
-                                    class="btn btn-primary btn-sm ms-3"
-                                />
+                                <span>กดเลือกเมนู เลือกแอป แล้วติ๊กเมนูย่อยที่ต้องการ กดตกลงเพื่อบันทึกลงรายการนี้ ลบได้ทีละแถว หรือล้างทั้งรายการ</span>
+                                <div class="d-flex gap-2 ms-3">
+                                    <button
+                                        name="action_vpk_clear_allowed_menus"
+                                        type="object"
+                                        string="ล้างรายการ"
+                                        class="btn btn-secondary btn-sm"
+                                        invisible="not vpk_allowed_menu_ids"
+                                        confirm="ล้างเมนูที่ให้สิทธิทั้งหมดของผู้ใช้นี้?"
+                                    />
+                                    <button
+                                        name="action_open_vpk_menu_pick_wizard"
+                                        type="object"
+                                        string="เลือกเมนู"
+                                        class="btn btn-primary btn-sm"
+                                    />
+                                </div>
                             </div>
-                            <field name="vpk_allowed_menu_ids" nolabel="1" readonly="1">
+                            <field
+                                name="vpk_allowed_menu_ids"
+                                nolabel="1"
+                                readonly="1"
+                                context="{'vpk_menu_target_user_id': id}"
+                            >
                                 <list create="0" delete="0">
                                     <field name="vpk_root_menu_id" string="แอป"/>
                                     <field name="complete_name" string="เมนู"/>
+                                    <button
+                                        name="action_vpk_remove_from_user_allowed"
+                                        type="object"
+                                        string="ลบ"
+                                        icon="fa-trash"
+                                        title="ลบเมนูนี้ออกจากสิทธิ"
+                                    />
                                 </list>
                             </field>
                         </page>

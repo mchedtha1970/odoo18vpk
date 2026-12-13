@@ -222,6 +222,22 @@ class IrUiMenu(models.Model):
             return visible_ids
         return self._vpk_subtract_hidden_menus(visible_ids, hidden)
 
+    def action_vpk_remove_from_user_allowed(self):
+        """ลบเมนูนี้ออกจากรายการเมนูที่ให้สิทธิ ของผู้ใช้ที่เปิดฟอร์มอยู่"""
+        user_id = self.env.context.get("vpk_menu_target_user_id")
+        user = self.env["res.users"].browse(user_id).exists()
+        if not user:
+            raise UserError(_("ไม่พบผู้ใช้ที่จะลบเมนู"))
+        user._vpk_check_menu_visibility_write()
+        subtree = self.sudo().with_context(**{"ir.ui.menu.full_list": True}).search(
+            [("id", "child_of", self.ids)]
+        )
+        user.write({
+            "vpk_grant_menu_ids": [(3, menu_id) for menu_id in subtree.ids],
+            "vpk_hidden_menu_ids": [(4, menu_id) for menu_id in self.ids],
+        })
+        return {"type": "ir.actions.client", "tag": "soft_reload"}
+
     def action_vpk_enable_menu(self):
         self._vpk_check_menu_admin_access()
         self.write({"active": True})
