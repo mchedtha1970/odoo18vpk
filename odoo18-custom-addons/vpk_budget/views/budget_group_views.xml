@@ -42,7 +42,13 @@
                                     <field name="sequence" widget="handle"/>
                                     <field name="code"/>
                                     <field name="name"/>
-                                    <field name="active"/>
+                                    <field name="group_product_categ_id" column_invisible="1"/>
+                                    <field
+                                        name="product_categ_id"
+                                        domain="[('id', 'child_of', group_product_categ_id)] if group_product_categ_id else []"
+                                        options="{'no_create': True}"
+                                    />
+                                    <field name="active" widget="boolean_toggle"/>
                                 </list>
                             </field>
                         </page>

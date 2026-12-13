@@ -4,13 +4,27 @@
         <field name="name">vpk.budget.material.sub.type.list</field>
         <field name="model">vpk.budget.material.sub.type</field>
         <field name="arch" type="xml">
-            <list>
+            <list editable="bottom">
+                <header>
+                    <button
+                        name="action_link_product_category"
+                        type="object"
+                        string="ผูกหมวดสินค้าตามชื่อ"
+                        display="always"
+                    />
+                </header>
                 <field name="sequence" widget="handle"/>
                 <field name="code"/>
                 <field name="name"/>
                 <field name="budget_group_id"/>
-                <field name="product_categ_id" optional="show"/>
-                <field name="active"/>
+                <field name="group_product_categ_id" column_invisible="1"/>
+                <field
+                    name="product_categ_id"
+                    domain="[('id', 'child_of', group_product_categ_id)] if group_product_categ_id else []"
+                    options="{'no_create': True}"
+                    optional="show"
+                />
+                <field name="active" widget="boolean_toggle"/>
             </list>
         </field>
     </record>
@@ -33,7 +47,20 @@
                         <group>
                             <field name="budget_group_id"/>
                             <field name="code"/>
-                            <field name="product_categ_id" options="{'no_create': True}"/>
+                            <field name="group_product_categ_id" invisible="1"/>
+                            <field
+                                name="product_categ_id"
+                                domain="[('id', 'child_of', group_product_categ_id)] if group_product_categ_id else []"
+                                options="{'no_create': True}"
+                                placeholder="เลือกหมวดสินค้าที่ต้องการผูก"
+                            />
+                            <button
+                                name="action_link_product_category"
+                                type="object"
+                                string="ผูกหมวดสินค้าตามชื่อ"
+                                class="btn-secondary"
+                                invisible="product_categ_id"
+                            />
                         </group>
                         <group>
                             <field name="sequence"/>
