@@ -2,6 +2,8 @@ from . import res_config_settings
 from . import res_groups
 from . import res_users
 from . import res_users_rbac
+from . import ir_ui_menu
+from . import res_users_menu
 from . import tier_validation
 from . import guards_budget_procurement
 from . import guards_stock

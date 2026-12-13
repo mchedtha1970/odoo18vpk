@@ -1,6 +1,6 @@
 {
     "name": "VPK บทบาทการใช้งาน",
-    "version": "18.0.2.0.7",
+    "version": "18.0.2.1.0",
     "category": "Administration",
     "summary": "สิทธิ์ตามบทบาท (RBAC) 51 บทบาท ตาม docs/authorize-access-matrix/role-design.md",
     "author": "VPK",
@@ -42,6 +42,7 @@
         "security/vpk_access_role_rbac_overrides.xml",
         "views/res_users_views.xml",
         "views/access_role_menu.xml",
+        "views/menu_visibility_views.xml",
         "views/res_config_settings_views.xml",
         "data/vpk_access_role_bootstrap.xml",
     ],

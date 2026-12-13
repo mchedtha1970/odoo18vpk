@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- =========================================================
+         1. เปิด-ปิดเมนูทั้งระบบ (Global Menu Visibility Manager)
+         ========================================================= -->
+    <record id="view_vpk_menu_visibility_list" model="ir.ui.view">
+        <field name="name">ir.ui.menu.list.vpk.visibility</field>
+        <field name="model">ir.ui.menu</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="เปิด-ปิดเมนู" create="0" delete="0" decoration-muted="not active">
+                <field name="vpk_root_menu_id" string="แอปหลัก" optional="show"/>
+                <field name="complete_name" string="ชื่อเมนู"/>
+                <field name="sequence" string="ลำดับ" optional="hide"/>
+                <field name="vpk_role_group_ids" string="บทบาท RBAC" widget="many2many_tags" optional="show"/>
+                <field name="vpk_hidden_user_count" string="ซ่อนรายบุคคล" optional="show"/>
+                <field name="active" string="เปิดใช้งาน" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_vpk_menu_visibility_form" model="ir.ui.view">
+        <field name="name">ir.ui.menu.form.vpk.visibility</field>
+        <field name="model">ir.ui.menu</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <form string="ตั้งค่าการเปิด-ปิดเมนู" create="0" delete="0">
+                <header>
+                    <button
+                        name="action_vpk_enable_menu"
+                        type="object"
+                        string="เปิดใช้งานเมนูนี้"
+                        class="btn-primary"
+                        invisible="active"
+                    />
+                    <button
+                        name="action_vpk_disable_menu"
+                        type="object"
+                        string="ปิดใช้งานเมนูนี้"
+                        class="btn-secondary"
+                        invisible="not active"
+                    />
+                    <button
+                        name="action_vpk_enable_with_children"
+                        type="object"
+                        string="เปิดพร้อมเมนูย่อย"
+                        invisible="not child_id"
+                    />
+                    <button
+                        name="action_vpk_disable_with_children"
+                        type="object"
+                        string="ปิดพร้อมเมนูย่อย"
+                        invisible="not child_id"
+                    />
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="ปิดใช้งาน" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="complete_name" string="ชื่อเมนู"/>
+                        <h1><field name="complete_name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="name" string="ชื่อย่อ" readonly="1"/>
+                            <field name="vpk_root_menu_id" string="แอปหลัก" readonly="1"/>
+                            <field name="parent_id" string="เมนูแม่" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="active" string="เปิดใช้งานทั้งระบบ" widget="boolean_toggle"/>
+                            <field name="sequence" string="ลำดับ" readonly="1"/>
+                            <field name="vpk_hidden_user_count" string="จำนวนผู้ใช้ที่ซ่อน"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="เมนูย่อย" name="vpk_menu_children" invisible="not child_id">
+                            <field name="child_id" context="{'ir.ui.menu.full_list': True, 'active_test': False}">
+                                <list create="0" delete="0" decoration-muted="not active">
+                                    <field name="sequence" string="ลำดับ"/>
+                                    <field name="name" string="ชื่อเมนูย่อย"/>
+                                    <field name="vpk_role_group_ids" string="บทบาท RBAC" widget="many2many_tags"/>
+                                    <field name="vpk_hidden_user_count" string="ซ่อนรายบุคคล"/>
+                                    <field name="active" string="เปิดใช้งาน" widget="boolean_toggle"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="ซ่อนจากผู้ใช้เฉพาะราย" name="vpk_menu_hidden_users">
+                            <div class="alert alert-info" role="alert">
+                                ผู้ใช้ที่เลือกด้านล่างจะไม่เห็นเมนูนี้ (รวมถึงเมนูย่อยทั้งหมด) แม้จะมีสิทธิ์ตามบทบาทก็ตาม
+                            </div>
+                            <field
+                                name="vpk_hidden_user_ids"
+                                nolabel="1"
+                                options="{'no_create': True}"
+                                domain="[('share', '=', False)]"
+                            >
+                                <list>
+                                    <field name="name"/>
+                                    <field name="login"/>
+                                    <field name="vpk_role_codes"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="บทบาท / กลุ่มสิทธิ์ที่มองเห็น" name="vpk_menu_groups">
+                            <group>
+                                <field
+                                    name="vpk_role_group_ids"
+                                    widget="many2many_tags"
+                                    options="{'no_create': True}"
+                                />
+                            </group>
+                            <group string="กลุ่มสิทธิ์ทั้งหมด (สำหรับผู้ดูแลระบบ)" groups="base.group_system">
+                                <field name="groups_id" nolabel="1" options="{'no_create': True}"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_vpk_menu_visibility_search" model="ir.ui.view">
+        <field name="name">ir.ui.menu.search.vpk.visibility</field>
+        <field name="model">ir.ui.menu</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <search string="ค้นหาเมนู">
+                <field name="name" string="ชื่อเมนู"/>
+                <field name="complete_name" string="เส้นทางเมนู"/>
+                <field name="vpk_root_menu_id" string="แอปหลัก"/>
+                <field name="parent_id" string="เมนูแม่"/>
+                <field name="vpk_role_group_ids" string="บทบาท RBAC"/>
+                <field name="vpk_hidden_user_ids" string="ซ่อนจากผู้ใช้"/>
+                <filter name="filter_root_apps" string="แอปหลัก (ระดับบนสุด)" domain="[('parent_id', '=', False)]"/>
+                <separator/>
+                <filter name="filter_active" string="เปิดใช้งาน" domain="[('active', '=', True)]"/>
+                <filter name="filter_inactive" string="ปิดใช้งาน" domain="[('active', '=', False)]"/>
+                <separator/>
+                <filter name="filter_has_hidden_users" string="มีการซ่อนรายบุคคล" domain="[('vpk_hidden_user_ids', '!=', False)]"/>
+                <group expand="0" string="จัดกลุ่มตาม">
+                    <filter name="group_by_root" string="แอปหลัก" context="{'group_by': 'vpk_root_menu_id'}"/>
+                    <filter name="group_by_parent" string="เมนูแม่" context="{'group_by': 'parent_id'}"/>
+                    <filter name="group_by_active" string="สถานะเปิด/ปิด" context="{'group_by': 'active'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_vpk_access_role_menus" model="ir.actions.act_window">
+        <field name="name">เปิด-ปิดเมนู</field>
+        <field name="res_model">ir.ui.menu</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'ir.ui.menu.full_list': True, 'active_test': False, 'search_default_group_by_root': 1}</field>
+        <field name="search_view_id" ref="view_vpk_menu_visibility_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_vpk_menu_visibility_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_vpk_menu_visibility_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">จัดการเปิด-ปิดเมนูในระบบ</p>
+            <p>สลับสวิตช์ในคอลัมน์ <b>เปิดใช้งาน</b> เพื่อเปิดหรือปิดเมนูทั้งระบบ หรือคลิกเข้าไปในเมนูเพื่อซ่อนเฉพาะผู้ใช้รายบุคคล</p>
+        </field>
+    </record>
+
+    <!-- Bulk Server Actions บนหน้าเปิด-ปิดเมนู -->
+    <record id="action_vpk_menu_bulk_enable" model="ir.actions.server">
+        <field name="name">เปิดใช้งานเมนูที่เลือก</field>
+        <field name="model_id" ref="base.model_ir_ui_menu"/>
+        <field name="binding_model_id" ref="base.model_ir_ui_menu"/>
+        <field name="binding_view_types">list</field>
+        <field name="groups_id" eval="[(4, ref('base.group_erp_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_vpk_enable_menu()</field>
+    </record>
+
+    <record id="action_vpk_menu_bulk_disable" model="ir.actions.server">
+        <field name="name">ปิดใช้งานเมนูที่เลือก</field>
+        <field name="model_id" ref="base.model_ir_ui_menu"/>
+        <field name="binding_model_id" ref="base.model_ir_ui_menu"/>
+        <field name="binding_view_types">list</field>
+        <field name="groups_id" eval="[(4, ref('base.group_erp_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_vpk_disable_menu()</field>
+    </record>
+
+    <record id="action_vpk_menu_bulk_enable_children" model="ir.actions.server">
+        <field name="name">เปิดใช้งานพร้อมเมนูย่อย</field>
+        <field name="model_id" ref="base.model_ir_ui_menu"/>
+        <field name="binding_model_id" ref="base.model_ir_ui_menu"/>
+        <field name="binding_view_types">list</field>
+        <field name="groups_id" eval="[(4, ref('base.group_erp_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_vpk_enable_with_children()</field>
+    </record>
+
+    <record id="action_vpk_menu_bulk_disable_children" model="ir.actions.server">
+        <field name="name">ปิดใช้งานพร้อมเมนูย่อย</field>
+        <field name="model_id" ref="base.model_ir_ui_menu"/>
+        <field name="binding_model_id" ref="base.model_ir_ui_menu"/>
+        <field name="binding_view_types">list</field>
+        <field name="groups_id" eval="[(4, ref('base.group_erp_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = records.action_vpk_disable_with_children()</field>
+    </record>
+
+    <!-- เมนู เปิด-ปิดเมนู ภายใต้ กำหนดสิทธิ์ และ การตั้งค่า -->
+    <menuitem
+        id="menu_vpk_access_role_menus"
+        name="เปิด-ปิดเมนู"
+        parent="menu_vpk_access_role_root"
+        action="action_vpk_access_role_menus"
+        sequence="15"
+        groups="base.group_erp_manager"/>
+
+    <menuitem
+        id="menu_vpk_access_role_menus_settings"
+        name="เปิด-ปิดเมนู"
+        parent="base.menu_administration"
+        action="action_vpk_access_role_menus"
+        sequence="2"
+        groups="base.group_system"/>
+
+    <!-- =========================================================
+         2. เปิด-ปิดเมนูรายผู้ใช้แบบสวิตช์ (Per-User Toggle List)
+         ========================================================= -->
+    <record id="view_vpk_user_menu_line_list" model="ir.ui.view">
+        <field name="name">vpk.user.menu.line.list</field>
+        <field name="model">vpk.user.menu.line</field>
+        <field name="arch" type="xml">
+            <list string="เปิด-ปิดเมนูรายผู้ใช้" create="0" delete="0" decoration-muted="not is_visible">
+                <header>
+                    <button
+                        name="action_vpk_show_selected"
+                        type="object"
+                        string="เปิดแสดงที่เลือก"
+                        class="btn-primary"
+                    />
+                    <button
+                        name="action_vpk_hide_selected"
+                        type="object"
+                        string="ปิดแสดงที่เลือก"
+                        class="btn-secondary"
+                    />
+                    <button
+                        name="action_vpk_reset_all_visible"
+                        type="object"
+                        string="รีเซ็ตเปิดทั้งหมด"
+                        confirm="เปิดแสดงเมนูทั้งหมดตามสิทธิ์บทบาทของผู้ใช้นี้?"
+                    />
+                </header>
+                <field name="root_menu_id" string="แอปหลัก" readonly="1"/>
+                <field name="complete_name" string="ชื่อเมนู" readonly="1"/>
+                <field name="menu_level" string="ระดับ" readonly="1" optional="hide"/>
+                <field name="is_protected" column_invisible="1"/>
+                <field name="is_visible" string="เปิดแสดง" widget="boolean_toggle" readonly="is_protected"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_vpk_user_menu_line_search" model="ir.ui.view">
+        <field name="name">vpk.user.menu.line.search</field>
+        <field name="model">vpk.user.menu.line</field>
+        <field name="arch" type="xml">
+            <search string="ค้นหาเมนูของผู้ใช้">
+                <field name="complete_name" string="ชื่อเมนู"/>
+                <field name="root_menu_id" string="แอปหลัก"/>
+                <filter name="filter_root_only" string="แอปหลักเท่านั้น" domain="[('menu_level', '=', 0)]"/>
+                <separator/>
+                <filter name="filter_visible" string="เปิดแสดง" domain="[('is_visible', '=', True)]"/>
+                <filter name="filter_hidden" string="ปิดอยู่" domain="[('is_visible', '=', False)]"/>
+                <group expand="0" string="จัดกลุ่มตาม">
+                    <filter name="group_by_root" string="แอปหลัก" context="{'group_by': 'root_menu_id'}"/>
+                    <filter name="group_by_visible" string="สถานะเปิด/ปิด" context="{'group_by': 'is_visible'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+</odoo>

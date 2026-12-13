@@ -10,6 +10,7 @@
                 <field name="vpk_department_analytic_ids" widget="many2many_tags"/>
                 <field name="vpk_role_labels"/>
                 <field name="vpk_role_codes"/>
+                <field name="vpk_hidden_menu_count" string="เมนูที่ปิด" optional="show"/>
             </list>
         </field>
     </record>
@@ -68,6 +69,32 @@
                                 />
                             </group>
                             <field name="vpk_role_group_ids" widget="many2many_checkboxes" nolabel="1"/>
+                        </page>
+                        <page string="เปิด-ปิดเมนู" name="vpk_menu_access">
+                            <div class="alert alert-info d-flex align-items-center justify-content-between" role="alert">
+                                <span>
+                                    ซ่อนเมนูเฉพาะผู้ใช้นี้ (รวมเมนูย่อยภายใต้เมนูที่เลือก) โดยไม่กระทบผู้ใช้อื่นในบทบาทเดียวกัน
+                                </span>
+                                <button
+                                    name="action_open_vpk_user_menu_manager"
+                                    type="object"
+                                    string="เปิด-ปิดเมนูแบบสวิตช์"
+                                    class="btn btn-primary btn-sm ms-3"
+                                />
+                            </div>
+                            <field
+                                name="vpk_hidden_menu_ids"
+                                nolabel="1"
+                                context="{'ir.ui.menu.full_list': True, 'active_test': False}"
+                                domain="[('active', '=', True)]"
+                                options="{'no_create': True}"
+                            >
+                                <list>
+                                    <field name="vpk_root_menu_id" string="แอปหลัก"/>
+                                    <field name="complete_name" string="ชื่อเมนูที่ปิด"/>
+                                    <field name="active" string="สถานะระบบ"/>
+                                </list>
+                            </field>
                         </page>
                         <page string="ยกเว้นการแบ่งแยกหน้าที่" name="vpk_sod">
                             <group>
