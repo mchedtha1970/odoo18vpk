@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_vpk_budget_multiyear_list" model="ir.ui.view">
+        <field name="name">vpk.budget.multiyear.list</field>
+        <field name="model">vpk.budget.multiyear</field>
+        <field name="arch" type="xml">
+            <list string="ทะเบียนงบผูกพันข้ามปี"
+                  decoration-info="state == 'submitted'"
+                  decoration-success="state in ('active', 'done')"
+                  decoration-muted="state == 'cancelled'">
+                <field name="name"/>
+                <field name="project_name"/>
+                <field name="analytic_account_id"/>
+                <field name="fund_source_id"/>
+                <field name="start_fiscal_year" string="ปีเริ่ม"/>
+                <field name="end_fiscal_year" string="ปีสิ้นสุด"/>
+                <field name="total_approved_amount" sum="รวมวงเงินผูกพัน"/>
+                <field name="allocated_amount" sum="รวมจัดสรรแล้ว"/>
+                <field name="disbursed_amount" sum="รวมเบิกจ่าย"/>
+                <field name="remaining_amount" sum="รวมคงเหลือ"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'submitted'"
+                       decoration-success="state in ('active', 'done')"
+                       decoration-muted="state == 'cancelled'"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_multiyear_form" model="ir.ui.view">
+        <field name="name">vpk.budget.multiyear.form</field>
+        <field name="model">vpk.budget.multiyear</field>
+        <field name="arch" type="xml">
+            <form string="งบผูกพันข้ามปี">
+                <header>
+                    <button name="action_submit" string="ส่งอนุมัติ" type="object"
+                            class="oe_highlight" invisible="state != 'draft'"/>
+                    <button name="action_approve" string="อนุมัติผูกพันข้ามปี" type="object"
+                            class="oe_highlight" invisible="state not in ('draft', 'submitted')"
+                            groups="vpk_budget.group_vpk_budget_manager"/>
+                    <button name="action_allocate_all_lines" string="จัดสรรลงแผนงบประจำปี" type="object"
+                            class="btn-primary" invisible="state != 'active'"
+                            groups="vpk_budget.group_vpk_budget_manager"/>
+                    <button name="action_mark_done" string="ปิดโครงการ (เสร็จสิ้น)" type="object"
+                            invisible="state != 'active'"
+                            groups="vpk_budget.group_vpk_budget_manager"/>
+                    <button name="action_cancel" string="ยกเลิก" type="object"
+                            invisible="state in ('done', 'cancelled')"/>
+                    <button name="action_reset_draft" string="ย้อนกลับเป็นร่าง" type="object"
+                            invisible="state != 'cancelled'"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,submitted,active,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_budget_request" type="object"
+                                class="oe_stat_button" icon="fa-file-text-o"
+                                invisible="not request_id">
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">ใบของบต้นเรื่อง</span>
+                            </div>
+                        </button>
+                        <button name="action_view_budget_lines" type="object"
+                                class="oe_stat_button" icon="fa-list-alt"
+                                invisible="budget_line_count == 0">
+                            <field name="budget_line_count" widget="statinfo" string="รายการงบ"/>
+                        </button>
+                        <button name="action_view_carryovers" type="object"
+                                class="oe_stat_button" icon="fa-forward">
+                            <field name="carryover_count" widget="statinfo" string="กันเงินเหลื่อมปี"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <label for="name" string="เลขที่งบผูกพันข้ามปี"/>
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                        <label for="project_name"/>
+                        <h3>
+                            <field name="project_name" readonly="state not in ('draft', 'submitted')"
+                                   placeholder="เช่น โครงการก่อสร้างอาคารผู้ป่วยนอก (ปีงบ 2569–2571)"/>
+                        </h3>
+                    </div>
+                    <group>
+                        <group string="ข้อมูลงบประมาณและหน่วยงาน">
+                            <field name="analytic_account_id" readonly="state != 'draft'"/>
+                            <field name="fund_source_id" readonly="state != 'draft'"/>
+                            <field name="general_budget_id" readonly="state != 'draft'"/>
+                            <field name="budget_group_id" readonly="state != 'draft'"/>
+                            <field name="construction_location" readonly="state in ('done', 'cancelled')"/>
+                            <field name="requester_id" readonly="state != 'draft'"/>
+                            <field name="company_id" groups="base.group_multi_company" readonly="1"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="ช่วงปีงบประมาณและเอกสารอ้างอิง">
+                            <field name="request_id" readonly="1" invisible="not request_id"/>
+                            <field name="start_fiscal_year" readonly="state != 'draft'"/>
+                            <field name="end_fiscal_year" readonly="state != 'draft'"/>
+                            <field name="purchase_order_id" readonly="state in ('done', 'cancelled')"/>
+                            <field name="contract_ref" readonly="state in ('done', 'cancelled')"/>
+                            <field name="approval_doc_no" readonly="state in ('done', 'cancelled')"/>
+                            <field name="approval_date" readonly="state in ('done', 'cancelled')"/>
+                            <field name="approved_by_id" readonly="1" invisible="not approved_by_id"/>
+                            <field name="approved_date" readonly="1" invisible="not approved_date"/>
+                        </group>
+                    </group>
+                    <group string="สรุปวงเงินทั้งโครงการ">
+                        <group>
+                            <field name="total_approved_amount" readonly="1"/>
+                            <field name="allocated_amount" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="disbursed_amount" readonly="1"/>
+                            <field name="remaining_amount" readonly="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="แผนแบ่งวงเงินรายปีงบประมาณ" name="lines">
+                            <field name="line_ids" readonly="state in ('done', 'cancelled')">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="fiscal_year"/>
+                                    <field name="annual_budget_id"/>
+                                    <field name="planned_amount" sum="รวมวงเงินผูกพัน"/>
+                                    <field name="budget_line_id" readonly="1"/>
+                                    <field name="disbursed_amount" readonly="1" sum="รวมเบิกจ่าย"/>
+                                    <field name="remaining_amount" readonly="1" sum="รวมคงเหลือ"/>
+                                    <field name="state" widget="badge"
+                                           decoration-info="state == 'planned'"
+                                           decoration-success="state in ('allocated', 'done')"/>
+                                    <field name="note"/>
+                                    <button name="action_create_budget_line" type="object"
+                                            string="จัดสรรลงแผนงบ" icon="fa-plus-circle"
+                                            invisible="budget_line_id or parent.state != 'active'"
+                                            groups="vpk_budget.group_vpk_budget_manager"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="company_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="หมายเหตุ / รายละเอียดเพิ่มเติม" name="note">
+                            <field name="note" placeholder="ระบุรายละเอียดสัญญา เงื่อนไขงวดงาน หรือมติอนุมัติก่อหนี้ผูกพันข้ามปี..."/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_multiyear_search" model="ir.ui.view">
+        <field name="name">vpk.budget.multiyear.search</field>
+        <field name="model">vpk.budget.multiyear</field>
+        <field name="arch" type="xml">
+            <search string="ค้นหางบผูกพันข้ามปี">
+                <field name="name"/>
+                <field name="project_name"/>
+                <field name="analytic_account_id"/>
+                <field name="fund_source_id"/>
+                <field name="contract_ref"/>
+                <field name="start_fiscal_year"/>
+                <filter string="กำลังใช้งาน" name="active_only" domain="[('state', '=', 'active')]"/>
+                <filter string="รออนุมัติ" name="submitted" domain="[('state', '=', 'submitted')]"/>
+                <group expand="0" string="จัดกลุ่มตาม">
+                    <filter string="แหล่งเงิน" name="grp_fund" context="{'group_by': 'fund_source_id'}"/>
+                    <filter string="หน่วยงาน" name="grp_dept" context="{'group_by': 'analytic_account_id'}"/>
+                    <filter string="สถานะ" name="grp_state" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_vpk_budget_multiyear" model="ir.actions.act_window">
+        <field name="name">ทะเบียนงบผูกพันข้ามปี</field>
+        <field name="res_model">vpk.budget.multiyear</field>
+        <field name="view_mode">list,form,pivot,graph</field>
+        <field name="search_view_id" ref="view_vpk_budget_multiyear_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                ยังไม่มีทะเบียนงบผูกพันข้ามปี
+            </p>
+            <p>
+                บันทึกโครงการหรือสัญญาที่ผูกพันงบประมาณต่อเนื่องมากกว่า 1 ปีงบประมาณ แบ่งสัดส่วนรายปี และจัดสรรลงแผนงบประมาณประจำปีได้จากหน้านี้
+            </p>
+        </field>
+    </record>
+</odoo>

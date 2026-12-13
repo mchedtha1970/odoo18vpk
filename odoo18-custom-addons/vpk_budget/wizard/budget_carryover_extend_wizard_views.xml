@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_vpk_budget_carryover_extend_wizard_form" model="ir.ui.view">
+        <field name="name">vpk.budget.carryover.extend.wizard.form</field>
+        <field name="model">vpk.budget.carryover.extend.wizard</field>
+        <field name="arch" type="xml">
+            <form string="ขอขยายเวลาการกันเงินไว้เบิกเหลื่อมปี">
+                <group>
+                    <group>
+                        <field name="carryover_id"/>
+                        <field name="extension_no"/>
+                        <field name="old_expiry_date"/>
+                        <field name="new_expiry_date"/>
+                    </group>
+                    <group>
+                        <field name="approval_doc_no"/>
+                        <field name="approval_date"/>
+                        <field name="submit_immediately"/>
+                    </group>
+                </group>
+                <group string="เหตุผลความจำเป็น">
+                    <field name="reason" nolabel="1"
+                           placeholder="ระบุเหตุผลที่ต้องขอขยายระยะเวลาเบิกจ่ายเงินกันเหลื่อมปี..."/>
+                </group>
+                <footer>
+                    <button name="action_confirm" string="สร้างคำขอขยายเวลา" type="object" class="btn-primary"/>
+                    <button string="ยกเลิก" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

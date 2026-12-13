@@ -426,10 +426,23 @@ class VpkBudgetMonitor(models.AbstractModel):
             elif req_line.qty_addition:
                 request_kind = "expand"
         unit_price = req_line.unit_price if req_line else 0.0
+        first_line = blines[:1]
+        multiyear = first_line.multiyear_line_id.multiyear_id if first_line and first_line.multiyear_line_id else False
+        if request:
+            request_name = request.name
+        elif multiyear:
+            request_name = _("งบผูกพัน %s") % multiyear.name
+        else:
+            request_name = _("ตั้งตรงในแผนงบประมาณ")
+        construction_location = (
+            (req_line.construction_location if req_line else "")
+            or (multiyear.construction_location if multiyear else "")
+            or (multiyear.request_line_id.construction_location if multiyear and multiyear.request_line_id else "")
+        )
         return {
             "key": f"{request.id if request else 0}-{req_line.id if req_line else blines[:1].id}",
-            "request_id": request.id if request else 0,
-            "request_name": request.name if request else _("ตั้งตรงในแผนงบประมาณ"),
+            "request_id": request.id if request else (multiyear.request_id.id if multiyear and multiyear.request_id else 0),
+            "request_name": request_name,
             "request_line_id": req_line.id if req_line else 0,
             "plan_type": request.plan_type if request else "in_plan",
             "department_id": department.id if department else 0,
@@ -447,7 +460,7 @@ class VpkBudgetMonitor(models.AbstractModel):
             "age_text": age_text,
             "quantity": (req_line.requested_quantity or req_line.quantity) if req_line else 0.0,
             "unit_price": unit_price,
-            "construction_location": req_line.construction_location if req_line else "",
+            "construction_location": construction_location,
             "stage": stage,
             "stage_label": STAGE_LABEL[stage],
             "decision": decision,
@@ -476,7 +489,14 @@ class VpkBudgetMonitor(models.AbstractModel):
         if section in SECTION_LABEL:
             return section
         if blines:
-            type_key, _label = Budget._expense_type_meta(blines[:1])
+            first_line = blines[:1]
+            my_req_line = first_line.multiyear_line_id.multiyear_id.request_line_id if first_line.multiyear_line_id else False
+            if my_req_line and my_req_line.section_key in SECTION_LABEL:
+                return my_req_line.section_key
+            post_section = getattr(first_line.general_budget_id, "section_key", False)
+            if post_section in SECTION_LABEL:
+                return post_section
+            type_key, _label = Budget._expense_type_meta(first_line)
             return {
                 "operating": "material",
                 "personnel": "material",
@@ -488,6 +508,7 @@ class VpkBudgetMonitor(models.AbstractModel):
     @api.model
     def _item_category(self, section, request, req_line, blines):
         line = blines[:1]
+        multiyear = line.multiyear_line_id.multiyear_id if line and line.multiyear_line_id else False
         if section == "material":
             group = (req_line.budget_group_id if req_line else False) or line.budget_group_id
             sub = (req_line.material_sub_type_id if req_line else False) or line.material_sub_type_id
@@ -502,7 +523,12 @@ class VpkBudgetMonitor(models.AbstractModel):
             return category, name.strip()
         post = (req_line.budget_post_id if req_line else False) or line.general_budget_id
         category = post.name if post else SECTION_LABEL.get(section, "")
-        name = ((req_line.item_name if req_line else "") or (request.name if request else "") or category).strip()
+        name = (
+            (req_line.item_name if req_line else "")
+            or (multiyear.project_name if multiyear else "")
+            or (request.name if request else "")
+            or category
+        ).strip()
         return category, name
 
     @api.model

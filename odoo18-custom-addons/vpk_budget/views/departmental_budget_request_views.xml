@@ -64,6 +64,17 @@
                     />
                 </header>
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button
+                            name="action_view_multiyears"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-calendar-check-o"
+                            invisible="multiyear_count == 0"
+                        >
+                            <field name="multiyear_count" widget="statinfo" string="งบผูกพันข้ามปี"/>
+                        </button>
+                    </div>
                     <field name="company_id" invisible="1"/>
                     <field name="can_edit_request_content" invisible="1"/>
                     <field name="can_edit_allocation" invisible="1"/>
@@ -460,6 +471,11 @@
                                         sum="รวมงบประมาณที่ได้รับ"
                                         readonly="not parent.can_edit_allocation"
                                     />
+                                    <field name="is_multiyear" string="ผูกพันข้ามปี" readonly="not parent.can_edit_request_content"/>
+                                    <field name="multiyear_years" string="จำนวนปี" readonly="not parent.can_edit_request_content or not is_multiyear" optional="show"/>
+                                    <field name="multiyear_end_fiscal_year" string="ถึงปีงบ" readonly="1" optional="show"/>
+                                    <field name="multiyear_total_amount" string="วงเงินผูกพันรวม" readonly="not parent.can_edit_request_content or not is_multiyear" optional="show"/>
+                                    <field name="multiyear_id" string="ทะเบียนผูกพัน" readonly="1" optional="show"/>
                                     <field name="construction_request_improvement" string="ขอปรับปรุง" readonly="not parent.can_edit_request_content"/>
                                     <field name="construction_request_expansion" string="ขอขยาย/ต่อเติม" readonly="not parent.can_edit_request_content"/>
                                     <field name="reason" readonly="not parent.can_edit_request_content"/>

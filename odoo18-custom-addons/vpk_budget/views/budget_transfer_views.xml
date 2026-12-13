@@ -1,0 +1,419 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================== -->
+    <!-- 1. vpk.budget.transfer (ใบขอโอนย้ายงบประมาณ + Tier Validation)      -->
+    <!-- ================================================================== -->
+    <record id="view_vpk_budget_transfer_list" model="ir.ui.view">
+        <field name="name">vpk.budget.transfer.list</field>
+        <field name="model">vpk.budget.transfer</field>
+        <field name="arch" type="xml">
+            <list string="ใบขอโอนย้ายงบประมาณ"
+                  decoration-info="state == 'submitted'"
+                  decoration-warning="state == 'in_progress'"
+                  decoration-success="state == 'done'"
+                  decoration-danger="state == 'reversed'"
+                  decoration-muted="state == 'cancelled'">
+                <field name="name"/>
+                <field name="date"/>
+                <field name="fiscal_year" string="ปีงบ"/>
+                <field name="annual_budget_id"/>
+                <field name="transfer_type"/>
+                <field name="requester_id"/>
+                <field name="line_count" string="รายการ"/>
+                <field name="total_transfer_amount" sum="รวมยอดขอโอน"/>
+                <field name="validation_status" string="สถานะอนุมัติ" optional="show"/>
+                <field name="approved_by_id" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-info="state in ('draft', 'submitted')"
+                       decoration-warning="state == 'in_progress'"
+                       decoration-success="state == 'done'"
+                       decoration-danger="state == 'reversed'"
+                       decoration-muted="state == 'cancelled'"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_transfer_form" model="ir.ui.view">
+        <field name="name">vpk.budget.transfer.form</field>
+        <field name="model">vpk.budget.transfer</field>
+        <field name="arch" type="xml">
+            <form string="ใบขอโอนย้ายงบประมาณ">
+                <header>
+                    <button name="action_load_default_approvers"
+                            string="โหลดผู้อนุมัติตามเกณฑ์"
+                            type="object"
+                            invisible="state != 'draft'"
+                            groups="vpk_budget.group_vpk_budget_user"/>
+                    <button name="action_submit"
+                            string="ส่งขออนุมัติโอน"
+                            type="object"
+                            class="oe_highlight"
+                            invisible="state != 'draft'"
+                            groups="vpk_budget.group_vpk_budget_user"/>
+                    <button name="action_reverse_transfer"
+                            string="กลับรายการโอน"
+                            type="object"
+                            class="btn-danger"
+                            confirm="ยืนยันกลับรายการโอนงบประมาณนี้? ระบบจะคืนยอดต้นทาง ลดยอดปลายทาง และบันทึกตารางประวัติการเปลี่ยนแปลง"
+                            invisible="state != 'done'"
+                            groups="vpk_budget.group_vpk_budget_manager"/>
+                    <button name="action_cancel"
+                            string="ยกเลิก"
+                            type="object"
+                            invisible="state not in ('draft', 'submitted', 'in_progress')"
+                            groups="vpk_budget.group_vpk_budget_user"/>
+                    <button name="action_reset_draft"
+                            string="ตั้งเป็นร่าง"
+                            type="object"
+                            invisible="state != 'cancelled'"
+                            groups="vpk_budget.group_vpk_budget_manager"/>
+                    <field name="validation_status" invisible="1"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,submitted,in_progress,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_history" type="object"
+                                class="oe_stat_button" icon="fa-history"
+                                invisible="history_count == 0">
+                            <field name="history_count" widget="statinfo" string="ประวัติปรับยอด"/>
+                        </button>
+                    </div>
+                    <div class="alert alert-success" role="alert" invisible="state != 'done'">
+                        <strong>โอนย้ายงบประมาณเรียบร้อยแล้ว!</strong>
+                        ยอดแผนงบต้นทางและปลายทางถูกปรับปรุงพร้อมบันทึกตารางประวัติยอดเดิม–ยอดเปลี่ยนแปลงแล้ว
+                    </div>
+                    <div class="alert alert-danger" role="alert" invisible="state != 'reversed'">
+                        <strong>กลับรายการโอนแล้ว!</strong>
+                        ระบบคืนยอดงบประมาณกลับไปยังต้นทางและบันทึกประวัติการกลับรายการครบถ้วนแล้ว
+                    </div>
+                    <div class="oe_title">
+                        <label for="name" string="เลขที่ใบขอโอนย้ายงบประมาณ"/>
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="ข้อมูลคำขอโอนงบประมาณ">
+                            <field name="annual_budget_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="fiscal_year" readonly="state != 'draft'"/>
+                            <field name="transfer_type" readonly="state != 'draft'"/>
+                            <field name="date" readonly="state != 'draft'"/>
+                            <field name="requester_id" readonly="state != 'draft'"/>
+                            <field name="company_id" groups="base.group_multi_company" readonly="1"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group string="วงเงินและเอกสารอ้างอิง">
+                            <field name="total_transfer_amount" readonly="1" class="fw-bold"/>
+                            <field name="approval_doc_no" readonly="state in ('reversed', 'cancelled')"/>
+                            <field name="approval_date" readonly="state in ('reversed', 'cancelled')"/>
+                            <field name="approved_by_id" readonly="1" invisible="not approved_by_id"/>
+                            <field name="approved_date" readonly="1" invisible="not approved_date"/>
+                            <field name="reversed_by_id" readonly="1" invisible="not reversed_by_id"/>
+                            <field name="reversed_date" readonly="1" invisible="not reversed_date"/>
+                        </group>
+                    </group>
+                    <group string="เหตุผลความจำเป็นในการโอนย้ายงบประมาณ">
+                        <field name="reason" nolabel="1" colspan="2"
+                               readonly="state != 'draft'"
+                               placeholder="ระบุเหตุผลความจำเป็นในการโอนย้ายงบประมาณระหว่างหน่วยงานหรือหมวดงบประมาณ..."/>
+                    </group>
+                    <notebook>
+                        <page string="รายการคู่โอนงบประมาณ (ต้นทาง → ปลายทาง)" name="lines">
+                            <div class="alert alert-info" role="alert" invisible="state != 'draft'">
+                                เลือกรายการงบต้นทางและปลายทาง หรือติ๊ก <strong>สร้างรายการงบปลายทางใหม่</strong> หากหน่วยงาน/หมวดปลายทางยังไม่มีรายการงบในแผนงบปีนี้
+                                ระบบจะตรวจสอบยอด <strong>ต้นทางคงเหลือโอนได้</strong> อัตโนมัติ (Hard Block ห้ามโอนเกินยอดคงเหลือหลังหักใช้จริง/จอง PR/ผูกพัน PO/กันเหลื่อมปี)
+                            </div>
+                            <field name="line_ids" readonly="state != 'draft'">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="annual_budget_id" column_invisible="1"/>
+                                    <field name="company_id" column_invisible="1"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="transfer_state" column_invisible="1"/>
+                                    <field name="source_budget_line_id" options="{'no_create': True}"/>
+                                    <field name="source_analytic_account_id" optional="show"/>
+                                    <field name="source_general_budget_id" optional="show"/>
+                                    <field name="source_planned_before" readonly="1" optional="show"/>
+                                    <field name="source_available_before" readonly="1" optional="show"/>
+                                    <field name="create_dest_line" string="สร้างปลายทางใหม่"/>
+                                    <field name="dest_budget_line_id"
+                                           readonly="create_dest_line"
+                                           required="not create_dest_line"
+                                           options="{'no_create': True}"/>
+                                    <field name="dest_analytic_account_id"
+                                           readonly="not create_dest_line"
+                                           required="create_dest_line"
+                                           optional="show"/>
+                                    <field name="dest_general_budget_id"
+                                           readonly="not create_dest_line"
+                                           required="create_dest_line"
+                                           optional="show"/>
+                                    <field name="dest_fund_source_id"
+                                           readonly="not create_dest_line"
+                                           required="create_dest_line"
+                                           optional="hide"/>
+                                    <field name="transfer_amount" sum="รวมยอดขอโอน"/>
+                                    <field name="source_planned_after" readonly="1" optional="show"/>
+                                    <field name="dest_planned_before" readonly="1" optional="show"/>
+                                    <field name="dest_planned_after" readonly="1" optional="show"/>
+                                    <field name="note" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="ประวัติยอดเงินเดิม–ยอดเปลี่ยนแปลง (Audit Trail)" name="history"
+                              invisible="history_count == 0">
+                            <field name="history_ids" readonly="1">
+                                <list decoration-danger="delta_amount &lt; 0"
+                                      decoration-success="delta_amount &gt; 0">
+                                    <field name="change_date"/>
+                                    <field name="change_type" widget="badge"
+                                           decoration-danger="change_type in ('transfer_out', 'reverse_out')"
+                                           decoration-success="change_type in ('transfer_in', 'reverse_in')"
+                                           decoration-info="change_type == 'manual_adjust'"/>
+                                    <field name="analytic_account_id"/>
+                                    <field name="general_budget_id"/>
+                                    <field name="amount_before"/>
+                                    <field name="delta_amount"/>
+                                    <field name="amount_after"/>
+                                    <field name="counterpart_analytic_account_id"/>
+                                    <field name="approved_by_id"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_transfer_search" model="ir.ui.view">
+        <field name="name">vpk.budget.transfer.search</field>
+        <field name="model">vpk.budget.transfer</field>
+        <field name="arch" type="xml">
+            <search string="ค้นหาใบขอโอนย้ายงบประมาณ">
+                <field name="name"/>
+                <field name="annual_budget_id"/>
+                <field name="requester_id"/>
+                <field name="approval_doc_no"/>
+                <field name="reason"/>
+                <filter string="ร่าง" name="draft" domain="[('state', '=', 'draft')]"/>
+                <filter string="รออนุมัติ / กำลังพิจารณา" name="pending"
+                        domain="[('state', 'in', ('submitted', 'in_progress'))]"/>
+                <filter string="อนุมัติและโอนงบแล้ว" name="done" domain="[('state', '=', 'done')]"/>
+                <filter string="กลับรายการแล้ว" name="reversed" domain="[('state', '=', 'reversed')]"/>
+                <separator/>
+                <filter string="รอฉันอนุมัติ" name="needs_review"
+                        domain="[('reviewer_ids', 'in', uid), ('state', 'in', ('submitted', 'in_progress'))]"/>
+                <filter string="คำขอของฉัน" name="my_transfers" domain="[('requester_id', '=', uid)]"/>
+                <group expand="0" string="จัดกลุ่มตาม">
+                    <filter string="แผนงบประมาณ" name="grp_budget" context="{'group_by': 'annual_budget_id'}"/>
+                    <filter string="ประเภทการโอน" name="grp_type" context="{'group_by': 'transfer_type'}"/>
+                    <filter string="สถานะ" name="grp_state" context="{'group_by': 'state'}"/>
+                    <filter string="ปีงบประมาณ" name="grp_fy" context="{'group_by': 'fiscal_year'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_transfer_pivot" model="ir.ui.view">
+        <field name="name">vpk.budget.transfer.pivot</field>
+        <field name="model">vpk.budget.transfer</field>
+        <field name="arch" type="xml">
+            <pivot string="สรุปการโอนย้ายงบประมาณ">
+                <field name="fiscal_year" type="row"/>
+                <field name="transfer_type" type="row"/>
+                <field name="state" type="col"/>
+                <field name="total_transfer_amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_vpk_budget_transfer" model="ir.actions.act_window">
+        <field name="name">ใบขอโอนย้ายงบประมาณ</field>
+        <field name="res_model">vpk.budget.transfer</field>
+        <field name="view_mode">list,form,pivot</field>
+        <field name="search_view_id" ref="view_vpk_budget_transfer_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                สร้างใบขอโอนย้ายงบประมาณระหว่างหน่วยงานหรือหมวดงบประมาณ
+            </p>
+            <p>
+                รองรับการอนุมัติตามลำดับขั้น (Tier Validation), Hard Block ตรวจสอบงบคงเหลือโอนได้อัตโนมัติ
+                และบันทึกตารางประวัติยอดเงินเดิม–ยอดเปลี่ยนแปลงทุกครั้ง
+            </p>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!-- 2. vpk.budget.adjustment.history (ตารางประวัติยอดเงินเดิม-ใหม่)    -->
+    <!-- ================================================================== -->
+    <record id="view_vpk_budget_adjustment_history_list" model="ir.ui.view">
+        <field name="name">vpk.budget.adjustment.history.list</field>
+        <field name="model">vpk.budget.adjustment.history</field>
+        <field name="arch" type="xml">
+            <list string="ประวัติการเปลี่ยนแปลงยอดงบประมาณ"
+                  create="0" edit="0" delete="0"
+                  decoration-danger="delta_amount &lt; 0"
+                  decoration-success="delta_amount &gt; 0">
+                <field name="change_date"/>
+                <field name="fiscal_year" string="ปีงบ"/>
+                <field name="transfer_id"/>
+                <field name="change_type" widget="badge"
+                       decoration-danger="change_type in ('transfer_out', 'reverse_out')"
+                       decoration-success="change_type in ('transfer_in', 'reverse_in')"
+                       decoration-info="change_type == 'manual_adjust'"/>
+                <field name="analytic_account_id"/>
+                <field name="general_budget_id"/>
+                <field name="fund_source_id" optional="show"/>
+                <field name="amount_before"/>
+                <field name="delta_amount" sum="สุทธิการเปลี่ยนแปลง"/>
+                <field name="amount_after"/>
+                <field name="available_before" optional="hide"/>
+                <field name="available_after" optional="hide"/>
+                <field name="counterpart_analytic_account_id" optional="show"/>
+                <field name="counterpart_general_budget_id" optional="hide"/>
+                <field name="approved_by_id" optional="show"/>
+                <field name="reason" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_adjustment_history_form" model="ir.ui.view">
+        <field name="name">vpk.budget.adjustment.history.form</field>
+        <field name="model">vpk.budget.adjustment.history</field>
+        <field name="arch" type="xml">
+            <form string="รายละเอียดประวัติการเปลี่ยนแปลงยอดงบประมาณ" create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <group string="รายการงบประมาณที่เปลี่ยนแปลง">
+                            <field name="change_date"/>
+                            <field name="change_type" widget="badge"/>
+                            <field name="fiscal_year"/>
+                            <field name="budget_id"/>
+                            <field name="budget_line_id"/>
+                            <field name="analytic_account_id"/>
+                            <field name="general_budget_id"/>
+                            <field name="fund_source_id"/>
+                            <field name="budget_group_id" invisible="not budget_group_id"/>
+                        </group>
+                        <group string="ยอดเงินเดิม – ยอดเปลี่ยนแปลง – ยอดใหม่">
+                            <field name="currency_id" invisible="1"/>
+                            <field name="amount_before"/>
+                            <field name="delta_amount" class="fw-bold"/>
+                            <field name="amount_after" class="fw-bold"/>
+                            <field name="available_before"/>
+                            <field name="available_after"/>
+                            <field name="transfer_id" invisible="not transfer_id"/>
+                            <field name="approval_doc_no" invisible="not approval_doc_no"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="คู่โอน (ถ้ามี)" invisible="not counterpart_budget_line_id">
+                            <field name="counterpart_budget_line_id"/>
+                            <field name="counterpart_analytic_account_id"/>
+                            <field name="counterpart_general_budget_id"/>
+                        </group>
+                        <group string="ผู้เกี่ยวข้อง">
+                            <field name="requested_by_id"/>
+                            <field name="approved_by_id"/>
+                            <field name="executed_by_id"/>
+                        </group>
+                    </group>
+                    <group string="เหตุผล / รายละเอียด">
+                        <field name="reason" nolabel="1" colspan="2"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_adjustment_history_search" model="ir.ui.view">
+        <field name="name">vpk.budget.adjustment.history.search</field>
+        <field name="model">vpk.budget.adjustment.history</field>
+        <field name="arch" type="xml">
+            <search string="ค้นหาประวัติการเปลี่ยนแปลงยอดงบประมาณ">
+                <field name="transfer_id"/>
+                <field name="analytic_account_id"/>
+                <field name="general_budget_id"/>
+                <field name="fund_source_id"/>
+                <field name="approval_doc_no"/>
+                <field name="reason"/>
+                <filter string="โอนออก (-)" name="out_only" domain="[('change_type', '=', 'transfer_out')]"/>
+                <filter string="โอนเข้า (+)" name="in_only" domain="[('change_type', '=', 'transfer_in')]"/>
+                <filter string="กลับรายการโอน" name="reverse_only"
+                        domain="[('change_type', 'in', ('reverse_out', 'reverse_in'))]"/>
+                <filter string="ปรับปรุงยอดโดยตรง" name="manual_only"
+                        domain="[('change_type', '=', 'manual_adjust')]"/>
+                <group expand="0" string="จัดกลุ่มตาม">
+                    <filter string="หน่วยงาน" name="grp_dept" context="{'group_by': 'analytic_account_id'}"/>
+                    <filter string="หมวดงบประมาณ" name="grp_post" context="{'group_by': 'general_budget_id'}"/>
+                    <filter string="ประเภทการเปลี่ยนแปลง" name="grp_type" context="{'group_by': 'change_type'}"/>
+                    <filter string="ใบขอโอนงบ" name="grp_transfer" context="{'group_by': 'transfer_id'}"/>
+                    <filter string="แผนงบประมาณ" name="grp_budget" context="{'group_by': 'budget_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_adjustment_history_pivot" model="ir.ui.view">
+        <field name="name">vpk.budget.adjustment.history.pivot</field>
+        <field name="model">vpk.budget.adjustment.history</field>
+        <field name="arch" type="xml">
+            <pivot string="สรุปประวัติการเปลี่ยนแปลงยอดงบประมาณ">
+                <field name="analytic_account_id" type="row"/>
+                <field name="general_budget_id" type="row"/>
+                <field name="change_type" type="col"/>
+                <field name="delta_amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_vpk_budget_adjustment_history" model="ir.actions.act_window">
+        <field name="name">ประวัติการเปลี่ยนแปลงยอดงบประมาณ</field>
+        <field name="res_model">vpk.budget.adjustment.history</field>
+        <field name="view_mode">list,form,pivot</field>
+        <field name="search_view_id" ref="view_vpk_budget_adjustment_history_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                ยังไม่มีประวัติการเปลี่ยนแปลงยอดงบประมาณ
+            </p>
+            <p>
+                ระบบจะบันทึกยอดเงินเดิม ยอดเปลี่ยนแปลง (+/-) และยอดเงินใหม่ทุกครั้งที่มีการโอนย้ายงบประมาณหรือปรับปรุงแผนงบประมาณ
+            </p>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!-- 3. Menus under งบประมาณ → โอนย้ายงบประมาณ                           -->
+    <!-- ================================================================== -->
+    <menuitem
+        id="menu_vpk_budget_transfer_section"
+        name="โอนย้ายงบประมาณ"
+        parent="menu_vpk_budget_root"
+        sequence="22"
+        groups="group_vpk_budget_user"
+    />
+
+    <menuitem
+        id="menu_vpk_budget_transfer"
+        name="ใบขอโอนย้ายงบประมาณ"
+        parent="menu_vpk_budget_transfer_section"
+        action="action_vpk_budget_transfer"
+        sequence="10"
+        groups="group_vpk_budget_user"
+    />
+
+    <menuitem
+        id="menu_vpk_budget_adjustment_history"
+        name="ประวัติการเปลี่ยนแปลงยอดงบประมาณ"
+        parent="menu_vpk_budget_transfer_section"
+        action="action_vpk_budget_adjustment_history"
+        sequence="20"
+        groups="group_vpk_budget_user"
+    />
+</odoo>

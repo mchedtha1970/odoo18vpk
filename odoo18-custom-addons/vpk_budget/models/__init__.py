@@ -19,4 +19,7 @@ from . import budget_strategy
 from . import account_analytic_account
 from . import budget_monitor
 from . import budget_notify_rule
+from . import budget_multiyear
+from . import budget_carryover
+from . import budget_transfer
 from . import ir_websocket

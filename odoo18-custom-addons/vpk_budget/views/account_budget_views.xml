@@ -23,6 +23,10 @@
                                     <field name="fund_source_id"/>
                                     <field name="budget_group_id"/>
                                     <field name="plan_type"/>
+                                    <field name="budget_nature"/>
+                                    <field name="multiyear_line_id" readonly="1" invisible="not multiyear_line_id"/>
+                                    <field name="carryover_id" readonly="1" invisible="not carryover_id"/>
+                                    <field name="carryover_expiry_date" readonly="1" invisible="not carryover_id"/>
                                     <field name="request_id" readonly="1"/>
                                     <field name="request_line_id" readonly="1"/>
                                     <field name="planned_amount"/>
@@ -49,6 +53,7 @@
                                     <field name="practical_amount" readonly="1"/>
                                     <field name="pr_reserved_amount" readonly="1"/>
                                     <field name="po_committed_amount" readonly="1"/>
+                                    <field name="carryover_reserved_amount" readonly="1"/>
                                     <field name="pr_available_amount" readonly="1"/>
                                 </group>
                                 <group>
@@ -56,6 +61,27 @@
                                     <field name="percentage" readonly="1"/>
                                 </group>
                             </group>
+                        </page>
+                        <page string="ประวัติการโอน/เปลี่ยนแปลงงบ" name="adjustment_history" invisible="not id">
+                            <field name="adjustment_history_ids" readonly="1">
+                                <list create="0" edit="0" delete="0"
+                                      decoration-danger="delta_amount &lt; 0"
+                                      decoration-success="delta_amount &gt; 0">
+                                    <field name="change_date"/>
+                                    <field name="change_type" widget="badge"
+                                           decoration-danger="change_type in ('transfer_out', 'reverse_out')"
+                                           decoration-success="change_type in ('transfer_in', 'reverse_in')"
+                                           decoration-info="change_type == 'manual_adjust'"/>
+                                    <field name="transfer_id"/>
+                                    <field name="amount_before"/>
+                                    <field name="delta_amount"/>
+                                    <field name="amount_after"/>
+                                    <field name="counterpart_analytic_account_id"/>
+                                    <field name="approved_by_id"/>
+                                    <field name="reason"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                </list>
+                            </field>
                         </page>
                     </notebook>
                 </sheet>
@@ -89,6 +115,16 @@
                            statusbar_visible="draft,confirm"/>
                 </header>
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_vpk_budget_transfers" type="object"
+                                class="oe_stat_button" icon="fa-exchange">
+                            <field name="vpk_transfer_count" widget="statinfo" string="โอนย้ายงบ"/>
+                        </button>
+                        <button name="action_view_vpk_adjustment_history" type="object"
+                                class="oe_stat_button" icon="fa-history">
+                            <field name="vpk_adjustment_history_count" widget="statinfo" string="ประวัติปรับยอด"/>
+                        </button>
+                    </div>
                     <div class="oe_title">
                         <label for="name" string="ชื่องบประมาณ"/>
                         <h1>

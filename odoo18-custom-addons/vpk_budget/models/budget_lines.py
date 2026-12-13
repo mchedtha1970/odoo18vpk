@@ -42,6 +42,41 @@ class BudgetLines(models.Model):
         default="in_plan",
         index=True,
     )
+    budget_nature = fields.Selection(
+        selection=[
+            ("annual", "งบประจำปี"),
+            ("multiyear", "งบผูกพันข้ามปี"),
+            ("carryover", "เงินกันไว้เบิกเหลื่อมปี"),
+        ],
+        string="ลักษณะงบประมาณ",
+        default="annual",
+        index=True,
+    )
+    multiyear_line_id = fields.Many2one(
+        comodel_name="vpk.budget.multiyear.line",
+        string="งวดงบผูกพันข้ามปี",
+        index=True,
+        readonly=True,
+        copy=False,
+    )
+    carryover_id = fields.Many2one(
+        comodel_name="vpk.budget.carryover",
+        string="เอกสารกันเงินเหลื่อมปี",
+        index=True,
+        readonly=True,
+        copy=False,
+    )
+    carryover_expiry_date = fields.Date(
+        related="carryover_id.current_expiry_date",
+        string="วันครบกำหนดเงินกันเหลื่อมปี",
+        readonly=True,
+    )
+    carryover_reserved_amount = fields.Float(
+        string="งบที่กันไว้เบิกเหลื่อมปี",
+        compute="_compute_pr_budget_amounts",
+        digits=0,
+        help="ยอดเงินที่กันไว้เบิกเหลื่อมปีจากรายการงบนี้ (ไม่ให้นำกลับมาใช้ซ้ำในปีเดิม)",
+    )
     fund_source_id = fields.Many2one(
         comodel_name="vpk.budget.fund.source",
         string="Fund Source",
@@ -73,10 +108,21 @@ class BudgetLines(models.Model):
         compute="_compute_pr_budget_amounts",
         digits=0,
     )
+    adjustment_history_ids = fields.One2many(
+        comodel_name="vpk.budget.adjustment.history",
+        inverse_name="budget_line_id",
+        string="ประวัติการโอน/เปลี่ยนแปลงงบ",
+        readonly=True,
+    )
+    adjustment_history_count = fields.Integer(
+        string="จำนวนประวัติการปรับปรุงงบ",
+        compute="_compute_adjustment_history_count",
+    )
 
     def _compute_pr_budget_amounts(self):
         purchase_request_line = self.env["purchase.request.line"]
         purchase_order_line = self.env["purchase.order.line"]
+        Carryover = self.env["vpk.budget.carryover"]
         for line in self:
             reserved = 0.0
             pr_lines = purchase_request_line.sudo().search(
@@ -100,6 +146,27 @@ class BudgetLines(models.Model):
             for po_line in po_lines:
                 committed += po_line._get_budget_open_committed_amount_company()
 
+            carryovers = Carryover.sudo().search(
+                [
+                    ("source_budget_line_id", "=", line.id),
+                    ("state", "in", ("active", "closed")),
+                ]
+            )
+            carryover_reserved = sum(carryovers.mapped("carryover_amount"))
+            # Avoid double-counting carryovers whose PO open commitment is already in `committed`
+            extra_carryover_deduction = 0.0
+            for co in carryovers:
+                if co.purchase_order_id and co.purchase_order_id.state in ("purchase", "done"):
+                    po_open_on_line = sum(
+                        po_line._get_budget_open_committed_amount_company()
+                        for po_line in po_lines.filtered(lambda l: l.order_id == co.purchase_order_id)
+                    )
+                    extra_carryover_deduction += max(
+                        (co.carryover_amount or 0.0) - po_open_on_line, 0.0
+                    )
+                else:
+                    extra_carryover_deduction += co.carryover_amount or 0.0
+
             actual = (
                 abs(line.practical_amount or 0.0)
                 if line.practical_amount < 0
@@ -107,7 +174,14 @@ class BudgetLines(models.Model):
             )
             line.pr_reserved_amount = reserved
             line.po_committed_amount = committed
-            line.pr_available_amount = (line.planned_amount or 0.0) - actual - reserved - committed
+            line.carryover_reserved_amount = carryover_reserved
+            line.pr_available_amount = (
+                (line.planned_amount or 0.0)
+                - actual
+                - reserved
+                - committed
+                - extra_carryover_deduction
+            )
 
     @api.depends(
         "analytic_account_id",
@@ -235,3 +309,74 @@ class BudgetLines(models.Model):
                 )
             else:
                 line.percentage = 0.0
+
+    @api.depends("adjustment_history_ids")
+    def _compute_adjustment_history_count(self):
+        for line in self:
+            line.adjustment_history_count = len(line.adjustment_history_ids)
+
+    def action_view_adjustment_history(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "ประวัติการเปลี่ยนแปลงยอดงบประมาณ",
+            "res_model": "vpk.budget.adjustment.history",
+            "view_mode": "list,form,pivot",
+            "domain": [("budget_line_id", "=", self.id)],
+        }
+
+    def write(self, vals):
+        """Auto-record manual_adjust audit rows whenever planned_amount is edited directly."""
+        if (
+            "planned_amount" in vals
+            and not self.env.context.get("skip_budget_history_log")
+            and "vpk.budget.adjustment.history" in self.env
+        ):
+            before_map = {}
+            for line in self:
+                before_map[line.id] = (
+                    float(line.planned_amount or 0.0),
+                    float(line.pr_available_amount or 0.0),
+                )
+            res = super().write(vals)
+            History = self.env["vpk.budget.adjustment.history"].sudo()
+            now = fields.Datetime.now()
+            uid = self.env.user.id
+            history_vals = []
+            for line in self:
+                before_amt, before_avail = before_map.get(line.id, (0.0, 0.0))
+                after_amt = float(line.planned_amount or 0.0)
+                delta = after_amt - before_amt
+                if abs(delta) < 0.005:
+                    continue
+                fy = (
+                    str(line.budget_id.date_to.year + 543)
+                    if line.budget_id and line.budget_id.date_to
+                    else str(fields.Date.context_today(line).year + 543)
+                )
+                history_vals.append(
+                    {
+                        "change_date": now,
+                        "fiscal_year": fy,
+                        "budget_id": line.budget_id.id,
+                        "budget_line_id": line.id,
+                        "analytic_account_id": line.analytic_account_id.id if line.analytic_account_id else False,
+                        "general_budget_id": line.general_budget_id.id if line.general_budget_id else False,
+                        "fund_source_id": line.fund_source_id.id if line.fund_source_id else False,
+                        "budget_group_id": line.budget_group_id.id if line.budget_group_id else False,
+                        "change_type": "manual_adjust",
+                        "amount_before": before_amt,
+                        "delta_amount": delta,
+                        "amount_after": after_amt,
+                        "available_before": before_avail,
+                        "available_after": before_avail + delta,
+                        "requested_by_id": uid,
+                        "approved_by_id": uid,
+                        "executed_by_id": uid,
+                        "reason": "ปรับปรุงยอด Planned Amount บนรายการงบประมาณโดยตรง",
+                    }
+                )
+            if history_vals:
+                History.create(history_vals)
+            return res
+        return super().write(vals)

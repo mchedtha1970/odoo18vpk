@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Sequence: ใบขอโอนย้ายงบประมาณ -->
+    <record id="seq_vpk_budget_transfer" model="ir.sequence">
+        <field name="name">ใบขอโอนย้ายงบประมาณ</field>
+        <field name="code">vpk.budget.transfer</field>
+        <field name="prefix">BTR/%(year)s/</field>
+        <field name="padding">4</field>
+        <field name="company_id" eval="False"/>
+    </record>
+
+    <!-- Default Tier Validation Definitions for Budget Transfer -->
+    <record id="tier_definition_budget_transfer_1" model="tier.definition">
+        <field name="name">โอนย้ายงบประมาณ — ลำดับ 1 (หัวหน้างานงบประมาณตรวจสอบ/อนุมัติ)</field>
+        <field name="model_id" ref="model_vpk_budget_transfer"/>
+        <field name="review_type">group</field>
+        <field name="reviewer_group_id" ref="group_vpk_budget_manager"/>
+        <field name="definition_type">domain</field>
+        <field name="definition_domain">[]</field>
+        <field name="sequence">10</field>
+        <field name="approve_sequence" eval="True"/>
+        <field name="company_id" eval="False"/>
+    </record>
+
+    <record id="tier_definition_budget_transfer_2" model="tier.definition">
+        <field name="name">โอนย้ายงบประมาณ — ลำดับ 2 (ผู้บริหารอนุมัติเมื่อ ≥ 100,000 บาท หรือข้ามหน่วยงาน)</field>
+        <field name="model_id" ref="model_vpk_budget_transfer"/>
+        <field name="review_type">group</field>
+        <field name="reviewer_group_id" ref="group_vpk_budget_manager"/>
+        <field name="definition_type">domain</field>
+        <field name="definition_domain">['|', ('total_transfer_amount', '&gt;=', 100000), ('transfer_type', 'in', ('between_dept', 'between_dept_post', 'between_fund'))]</field>
+        <field name="sequence">20</field>
+        <field name="approve_sequence" eval="True"/>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

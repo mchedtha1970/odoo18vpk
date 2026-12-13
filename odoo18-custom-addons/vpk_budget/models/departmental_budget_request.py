@@ -188,6 +188,16 @@ class DepartmentalBudgetRequest(models.Model):
         domain=[("budget_type_id.section_key", "=", "construction")],
         copy=True,
     )
+    multiyear_ids = fields.One2many(
+        comodel_name="vpk.budget.multiyear",
+        inverse_name="request_id",
+        string="ทะเบียนงบผูกพันข้ามปี",
+        readonly=True,
+    )
+    multiyear_count = fields.Integer(
+        string="จำนวนงบผูกพันข้ามปี",
+        compute="_compute_multiyear_count",
+    )
     project_line_ids = fields.One2many(
         comodel_name="departmental.budget.request.line",
         inverse_name="request_id",
@@ -2323,6 +2333,24 @@ class DepartmentalBudgetRequest(models.Model):
                     skip_material_amount_sync=True,
                 ).write({"allocated_qty": alloc_qty})
 
+    @api.depends("multiyear_ids")
+    def _compute_multiyear_count(self):
+        for rec in self:
+            rec.multiyear_count = len(rec.multiyear_ids)
+
+    def action_view_multiyears(self):
+        self.ensure_one()
+        action = {
+            "type": "ir.actions.act_window",
+            "name": _("ทะเบียนงบผูกพันข้ามปี"),
+            "res_model": "vpk.budget.multiyear",
+            "view_mode": "list,form",
+            "domain": [("request_id", "=", self.id)],
+        }
+        if len(self.multiyear_ids) == 1:
+            action.update({"view_mode": "form", "res_id": self.multiyear_ids.id})
+        return action
+
     def action_approve(self):
         for rec in self:
             rec.line_ids._validate_for_submission()
@@ -2338,6 +2366,7 @@ class DepartmentalBudgetRequest(models.Model):
                 )
             rec._ensure_material_detail_allocations_on_approve()
             rec._sync_budget_lines_to_annual_plan()
+            rec._sync_multiyear_from_approved_request()
             rec.write(
                 {
                     "state": "approved",
@@ -2350,12 +2379,172 @@ class DepartmentalBudgetRequest(models.Model):
         self.write({"state": "rejected"})
 
     def action_set_draft(self):
-        budget_lines = self.env["budget.lines"].sudo().search(
-            [("request_id", "in", self.ids)]
-        )
-        if budget_lines:
-            budget_lines.unlink()
+        for rec in self:
+            # Guard: do not allow resetting to draft if a linked multi-year commitment
+            # has already allocated Year 2+ tranches or created carry-overs.
+            for my in rec.multiyear_ids:
+                other_allocated = my.line_ids.filtered(
+                    lambda l: l.budget_line_id and l.budget_line_id.request_id != rec
+                )
+                if other_allocated or my.carryover_ids:
+                    raise ValidationError(
+                        _(
+                            "ไม่สามารถตั้งเป็นร่างได้ เนื่องจากทะเบียนงบผูกพันข้ามปี %s "
+                            "มีการจัดสรรงวดปีถัดไปหรือมีเอกสารกันเงินเหลื่อมปีแล้ว"
+                        )
+                        % my.name
+                    )
+            budget_lines = self.env["budget.lines"].sudo().search(
+                [("request_id", "=", rec.id)]
+            )
+            if budget_lines:
+                # Detach Year 1 multi-year tranche pointer cleanly before unlinking budget_lines
+                linked_tranches = budget_lines.mapped("multiyear_line_id")
+                if linked_tranches:
+                    linked_tranches.sudo().write({"budget_line_id": False, "state": "planned"})
+                budget_lines.unlink()
         self.write({"state": "draft", "budget_record_id": False, "approved_date": False})
+
+    def _sync_multiyear_from_approved_request(self):
+        """Auto-create/sync vpk.budget.multiyear for approved construction lines marked multi-year.
+
+        Year 1 tranche is linked directly to the Year 1 budget.lines created from this request
+        (preventing duplicate budget.lines). Year 2..N tranches stay in 'planned' state so Budget
+        Managers can allocate them directly into future annual budgets (Option A).
+        """
+        self.ensure_one()
+        Multiyear = self.env["vpk.budget.multiyear"].sudo()
+        BudgetLine = self.env["budget.lines"].sudo()
+        start_be = self._fiscal_year_to_be(self.fiscal_year)
+        if not start_be:
+            start_be = fields.Date.context_today(self).year + 543
+
+        multiyear_req_lines = self.line_ids.filtered(lambda l: l.is_multiyear)
+        for req_line in multiyear_req_lines:
+            years = max(int(req_line.multiyear_years or 2), 2)
+            end_be = start_be + years - 1
+            y1_amount = float(req_line.allocated_budget_amount or req_line.total_amount or 0.0)
+            total_amount = max(float(req_line.multiyear_total_amount or 0.0), y1_amount)
+
+            y1_bline = BudgetLine.search(
+                [
+                    ("request_id", "=", self.id),
+                    ("request_line_id", "=", req_line.id),
+                    ("budget_id", "=", self.annual_budget_id.id),
+                ],
+                limit=1,
+            )
+
+            my = req_line.multiyear_id
+            if not my:
+                # Split remaining (total - y1) across Year 2..N (editable later by Budget Manager)
+                remaining = max(total_amount - y1_amount, 0.0)
+                future_years = years - 1
+                tranche_cmds = [
+                    (
+                        0,
+                        0,
+                        {
+                            "sequence": 10,
+                            "fiscal_year": str(start_be),
+                            "annual_budget_id": self.annual_budget_id.id,
+                            "planned_amount": y1_amount,
+                            "budget_line_id": y1_bline.id if y1_bline else False,
+                            "state": "allocated" if y1_bline else "planned",
+                            "note": _("งวดปีที่ 1 (จัดสรรจากใบคำของบก่อสร้าง %s)") % self.name,
+                        },
+                    )
+                ]
+                base_future = round(remaining / future_years, 2) if future_years else 0.0
+                running_future = 0.0
+                for idx in range(1, years):
+                    fy = start_be + idx
+                    if idx == years - 1:
+                        amt = round(max(remaining - running_future, 0.0), 2)
+                    else:
+                        amt = base_future
+                        running_future += amt
+                    if amt <= 0.0:
+                        amt = 1.0
+                    tranche_cmds.append(
+                        (
+                            0,
+                            0,
+                            {
+                                "sequence": 10 * (idx + 1),
+                                "fiscal_year": str(fy),
+                                "planned_amount": amt,
+                                "state": "planned",
+                                "note": _(
+                                    "งวดปีที่ %s (จัดสรรลงแผนงบประจำปี %s โดยตรงจากทะเบียนผูกพัน)"
+                                )
+                                % (idx + 1, fy),
+                            },
+                        )
+                    )
+
+                my = Multiyear.create(
+                    {
+                        "project_name": (req_line.item_name or self.name or "").strip(),
+                        "company_id": self.company_id.id,
+                        "requester_id": self.requester_id.id or self.env.user.id,
+                        "analytic_account_id": self.analytic_account_id.id,
+                        "fund_source_id": self.fund_source_id.id,
+                        "general_budget_id": req_line.budget_post_id.id,
+                        "budget_group_id": req_line.budget_group_id.id if req_line.budget_group_id else False,
+                        "request_id": self.id,
+                        "request_line_id": req_line.id,
+                        "construction_location": req_line.construction_location or False,
+                        "start_fiscal_year": str(start_be),
+                        "end_fiscal_year": str(end_be),
+                        "state": "active",
+                        "approved_by_id": self.env.user.id,
+                        "approved_date": fields.Datetime.now(),
+                        "note": req_line.reason or False,
+                        "line_ids": tranche_cmds,
+                    }
+                )
+                req_line.sudo().write({"multiyear_id": my.id})
+                y1_tranche = my.line_ids.filtered(lambda l: l.fiscal_year == str(start_be))[:1]
+                if y1_bline and y1_tranche:
+                    y1_bline.write(
+                        {
+                            "budget_nature": "multiyear",
+                            "multiyear_line_id": y1_tranche.id,
+                        }
+                    )
+                my.message_post(
+                    body=_(
+                        "สร้างทะเบียนงบผูกพันข้ามปีอัตโนมัติจากใบคำของบก่อสร้าง %s "
+                        "(งวดปีที่ 1 พ.ศ. %s วงเงิน %s บาท เชื่อมโยงเข้าแผนงบแล้ว — ไม่สร้างรายการงบซ้ำ)"
+                    )
+                    % (self.name, start_be, f"{y1_amount:,.2f}")
+                )
+                self.message_post(
+                    body=_(
+                        "สร้างและอนุมัติทะเบียนงบผูกพันข้ามปี %s (%s ปีงบประมาณ พ.ศ. %s–%s วงเงินรวม %s บาท)"
+                    )
+                    % (my.name, years, start_be, end_be, f"{my.total_approved_amount:,.2f}")
+                )
+            else:
+                # Re-sync Year 1 tranche to the newly created Year 1 budget.lines (no duplicates)
+                y1_tranche = my.line_ids.filtered(lambda l: l.fiscal_year == str(start_be))[:1]
+                if y1_tranche:
+                    y1_tranche.write(
+                        {
+                            "annual_budget_id": self.annual_budget_id.id,
+                            "planned_amount": y1_amount,
+                            "budget_line_id": y1_bline.id if y1_bline else False,
+                            "state": "allocated" if y1_bline else "planned",
+                        }
+                    )
+                    if y1_bline:
+                        y1_bline.write(
+                            {
+                                "budget_nature": "multiyear",
+                                "multiyear_line_id": y1_tranche.id,
+                            }
+                        )
 
     @api.model
     def _budget_type_from_code(self, code):
@@ -2411,6 +2600,7 @@ class DepartmentalBudgetRequest(models.Model):
             "request_id": self.id,
             "request_line_id": line.id,
             "plan_type": self.plan_type or "in_plan",
+            "budget_nature": "multiyear" if line.is_multiyear else "annual",
             "budget_group_id": line.budget_group_id.id,
             "material_sub_type_id": line.material_sub_type_id.id,
         }
@@ -2548,6 +2738,33 @@ class DepartmentalBudgetRequestLine(models.Model):
     construction_request_improvement = fields.Boolean(string="ขอปรับปรุง")
     construction_request_expansion = fields.Boolean(
         string="ขอขยาย/ต่อเติม"
+    )
+    is_multiyear = fields.Boolean(
+        string="ผูกพันข้ามปี",
+        default=False,
+        help="ติ๊กเลือกเมื่อเป็นโครงการก่อสร้างผูกพันงบประมาณต่อเนื่องมากกว่า 1 ปีงบประมาณ (งวดปีที่ 2 เป็นต้นไปจัดสรรลงแผนงบตรงจากทะเบียนผูกพัน)",
+    )
+    multiyear_years = fields.Integer(
+        string="จำนวนปีผูกพัน",
+        default=1,
+        help="จำนวนปีงบประมาณที่ผูกพันทั้งหมด เช่น 3 ปี (2569–2571)",
+    )
+    multiyear_end_fiscal_year = fields.Char(
+        string="ถึงปีงบ (พ.ศ.)",
+        compute="_compute_multiyear_end_fiscal_year",
+        store=True,
+    )
+    multiyear_total_amount = fields.Float(
+        string="วงเงินผูกพันรวมทั้งโครงการ",
+        digits=0,
+        help="วงเงินโครงการรวมทุกปีงบประมาณ (ช่อง 'งบประมาณที่ขอ' คือยอดงวดปีที่ 1)",
+    )
+    multiyear_id = fields.Many2one(
+        comodel_name="vpk.budget.multiyear",
+        string="ทะเบียนงบผูกพันข้ามปี",
+        readonly=True,
+        copy=False,
+        index=True,
     )
     target_group = fields.Text(string="กลุ่มเป้าหมาย")
     duration = fields.Char(string="ระยะเวลาดำเนินการ")
@@ -3244,6 +3461,28 @@ class DepartmentalBudgetRequestLine(models.Model):
             if vals:
                 line.write(vals)
 
+    @api.depends("is_multiyear", "multiyear_years", "request_id.fiscal_year")
+    def _compute_multiyear_end_fiscal_year(self):
+        for rec in self:
+            if not rec.is_multiyear or not rec.request_id or not rec.request_id.fiscal_year:
+                rec.multiyear_end_fiscal_year = False
+                continue
+            start_be = rec.request_id._fiscal_year_to_be(rec.request_id.fiscal_year)
+            years = max(int(rec.multiyear_years or 2), 2)
+            rec.multiyear_end_fiscal_year = str(start_be + years - 1) if start_be else False
+
+    @api.onchange("is_multiyear")
+    def _onchange_is_multiyear(self):
+        for rec in self:
+            if rec.is_multiyear:
+                if (rec.multiyear_years or 0) < 2:
+                    rec.multiyear_years = 3
+                if (rec.multiyear_total_amount or 0.0) < (rec.total_amount or 0.0):
+                    rec.multiyear_total_amount = rec.total_amount or 0.0
+            else:
+                rec.multiyear_years = 1
+                rec.multiyear_total_amount = 0.0
+
     def _validate_for_submission(self):
         for rec in self:
             if not rec.budget_post_id:
@@ -3260,3 +3499,23 @@ class DepartmentalBudgetRequestLine(models.Model):
                 continue
             if not rec.item_name:
                 raise ValidationError(_("Please specify item name/project name."))
+            if rec.is_multiyear:
+                if (rec.multiyear_years or 0) < 2:
+                    raise ValidationError(
+                        _(
+                            "รายการ '%s' ระบุเป็นงบผูกพันข้ามปี กรุณาระบุจำนวนปีผูกพันอย่างน้อย 2 ปี"
+                        )
+                        % (rec.item_name or "")
+                    )
+                if (rec.multiyear_total_amount or 0.0) < (rec.total_amount or 0.0):
+                    raise ValidationError(
+                        _(
+                            "รายการ '%s' วงเงินผูกพันรวมทั้งโครงการ (%s บาท) "
+                            "ต้องไม่น้อยกว่างบประมาณงวดปีที่ 1 (%s บาท)"
+                        )
+                        % (
+                            rec.item_name or "",
+                            f"{(rec.multiyear_total_amount or 0.0):,.2f}",
+                            f"{(rec.total_amount or 0.0):,.2f}",
+                        )
+                    )

@@ -48,6 +48,46 @@ class Budget(models.Model):
     vpk_target_q1_pct = fields.Float(string="เป้าเบิกจ่ายสะสม ไตรมาส 1 (%)", default=32.0)
     vpk_target_q2_pct = fields.Float(string="เป้าเบิกจ่ายสะสม ไตรมาส 2 (%)", default=54.0)
     vpk_target_q3_pct = fields.Float(string="เป้าเบิกจ่ายสะสม ไตรมาส 3 (%)", default=77.0)
+    vpk_transfer_count = fields.Integer(
+        string="จำนวนใบโอนงบ",
+        compute="_compute_vpk_transfer_history_counts",
+    )
+    vpk_adjustment_history_count = fields.Integer(
+        string="ประวัติเปลี่ยนแปลงงบ",
+        compute="_compute_vpk_transfer_history_counts",
+    )
+
+    def _compute_vpk_transfer_history_counts(self):
+        Transfer = self.env["vpk.budget.transfer"]
+        History = self.env["vpk.budget.adjustment.history"]
+        for rec in self:
+            rec.vpk_transfer_count = Transfer.search_count(
+                [("annual_budget_id", "=", rec.id)]
+            )
+            rec.vpk_adjustment_history_count = History.search_count(
+                [("budget_id", "=", rec.id)]
+            )
+
+    def action_view_vpk_budget_transfers(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "ใบขอโอนย้ายงบประมาณ",
+            "res_model": "vpk.budget.transfer",
+            "view_mode": "list,form,pivot",
+            "domain": [("annual_budget_id", "=", self.id)],
+            "context": {"default_annual_budget_id": self.id},
+        }
+
+    def action_view_vpk_adjustment_history(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": "ประวัติการเปลี่ยนแปลงยอดงบประมาณ",
+            "res_model": "vpk.budget.adjustment.history",
+            "view_mode": "list,form,pivot",
+            "domain": [("budget_id", "=", self.id)],
+        }
     vpk_target_q4_pct = fields.Float(string="เป้าเบิกจ่ายสะสม ไตรมาส 4 (%)", default=100.0)
     vpk_idle_alert_days = fields.Integer(
         string="แจ้งเตือนอนุมัติแล้วแต่ยังไม่เริ่มจัดซื้อเกิน (วัน)",

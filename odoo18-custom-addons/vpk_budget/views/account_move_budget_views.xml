@@ -19,6 +19,12 @@
                     invisible="move_type not in ('in_invoice', 'in_refund')"
                     readonly="state != 'draft'"
                 />
+                <field
+                    name="budget_carryover_id"
+                    options="{'no_create': True}"
+                    invisible="move_type not in ('in_invoice', 'in_refund')"
+                    readonly="state != 'draft'"
+                />
             </xpath>
             <!-- Budget fields on invoice line list -->
             <xpath expr="//field[@name='invoice_line_ids']/list/field[@name='price_subtotal']" position="after">

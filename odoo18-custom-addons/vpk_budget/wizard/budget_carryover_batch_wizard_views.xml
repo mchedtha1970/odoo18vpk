@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_vpk_budget_carryover_batch_wizard_form" model="ir.ui.view">
+        <field name="name">vpk.budget.carryover.batch.wizard.form</field>
+        <field name="model">vpk.budget.carryover.batch.wizard</field>
+        <field name="arch" type="xml">
+            <form string="คัดกรองรายการขอกันเงินไว้เบิกเหลื่อมปีปลายปี">
+                <group>
+                    <group string="เงื่อนไขปีงบประมาณ">
+                        <field name="source_fiscal_year"/>
+                        <field name="target_fiscal_year"/>
+                        <field name="initial_expiry_date"/>
+                        <field name="target_budget_id"/>
+                    </group>
+                    <group string="ตัวกรองเพิ่มเติม">
+                        <field name="fund_source_id"/>
+                        <field name="analytic_account_id"/>
+                        <field name="company_id" invisible="1"/>
+                    </group>
+                </group>
+                <group>
+                    <field name="default_reason"/>
+                </group>
+                <div class="mb-2">
+                    <button name="action_load_candidates" string="ค้นหารายการ PO ผูกพันค้างจ่าย"
+                            type="object" class="btn-secondary" icon="fa-search"/>
+                </div>
+                <field name="line_ids">
+                    <list editable="bottom" create="0" delete="1">
+                        <field name="selected" widget="boolean_toggle"/>
+                        <field name="purchase_order_id"/>
+                        <field name="partner_id"/>
+                        <field name="analytic_account_id"/>
+                        <field name="fund_source_id"/>
+                        <field name="general_budget_id"/>
+                        <field name="carryover_amount" sum="รวมยอดขอกันเงิน"/>
+                        <field name="source_budget_line_id" optional="hide"/>
+                        <field name="currency_id" column_invisible="1"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_create_carryovers" string="สร้างคำขอกันเงินตามที่เลือก"
+                            type="object" class="btn-primary"/>
+                    <button string="ปิด" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_vpk_budget_carryover_batch_wizard" model="ir.actions.act_window">
+        <field name="name">คัดกรองรายการขอกันเงินปลายปี</field>
+        <field name="res_model">vpk.budget.carryover.batch.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem
+        id="menu_vpk_budget_carryover_batch_wizard"
+        name="คัดกรองรายการขอกันเงินปลายปี"
+        parent="menu_vpk_budget_carryover_root"
+        action="action_vpk_budget_carryover_batch_wizard"
+        sequence="40"
+        groups="group_budget_request_budget_unit,group_vpk_budget_manager"
+    />
+</odoo>
