@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="vpk_access_role.MenuTreeField">
+        <div class="vpk-menu-tree">
+            <div class="vpk-menu-tree__head">
+                <span class="vpk-menu-tree__check-col">ให้สิทธิ</span>
+                <span>เมนูย่อย</span>
+            </div>
+            <t t-foreach="visibleLines" t-as="line" t-key="line.record.id">
+                <div class="vpk-menu-tree__row" t-attf-style="padding-left: {{ line.level * 22 + 8 }}px">
+                    <button
+                        t-if="line.hasChildren"
+                        type="button"
+                        class="btn btn-link vpk-menu-tree__chevron"
+                        t-on-click.stop="() => this.toggleCollapse(line)"
+                        t-att-aria-label="treeState.collapsed[line.id] ? 'ขยาย' : 'ยุบ'"
+                    >
+                        <i t-att-class="treeState.collapsed[line.id] ? 'fa fa-caret-right' : 'fa fa-caret-down'"/>
+                    </button>
+                    <span t-else="" class="vpk-menu-tree__chevron"/>
+                    <CheckBox value="line.selected" onChange.bind="(checked) => this.onToggleSelected(line, checked)"/>
+                    <span t-att-class="line.hasChildren ? 'vpk-menu-tree__folder' : 'vpk-menu-tree__leaf'" t-esc="line.name"/>
+                </div>
+            </t>
+        </div>
+    </t>
+</templates>

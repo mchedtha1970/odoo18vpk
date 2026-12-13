@@ -208,14 +208,17 @@ class IrUiMenu(models.Model):
     @api.model
     def _visible_menu_ids(self, debug=False):
         visible_ids = set(super()._visible_menu_ids(debug=debug))
-        if (
-            not visible_ids
-            or self.env.is_superuser()
-            or self.env.context.get("vpk_ignore_user_hidden_menus")
-        ):
+        if self.env.is_superuser() or self.env.context.get("vpk_ignore_user_hidden_menus"):
             return visible_ids
-        hidden = self.env.user.sudo().vpk_hidden_menu_ids
-        if not hidden:
+        user = self.env.user.sudo()
+        for menu in user.vpk_grant_menu_ids:
+            visible_ids.add(menu.id)
+            parent = menu.parent_id
+            while parent:
+                visible_ids.add(parent.id)
+                parent = parent.parent_id
+        hidden = user.vpk_hidden_menu_ids
+        if not hidden or not visible_ids:
             return visible_ids
         return self._vpk_subtract_hidden_menus(visible_ids, hidden)
 

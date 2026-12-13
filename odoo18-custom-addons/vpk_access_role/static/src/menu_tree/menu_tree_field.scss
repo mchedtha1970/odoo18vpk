@@ -1,0 +1,57 @@
+.vpk-menu-tree {
+    max-height: 62vh;
+    overflow: auto;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    background: #fff;
+}
+
+.vpk-menu-tree__head,
+.vpk-menu-tree__row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding-right: 12px;
+}
+
+.vpk-menu-tree__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-left: 36px;
+    font-weight: 600;
+    color: #495057;
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.vpk-menu-tree__check-col {
+    width: 52px;
+    flex: 0 0 52px;
+}
+
+.vpk-menu-tree__row {
+    border-bottom: 1px solid #f1f3f5;
+}
+
+.vpk-menu-tree__row:hover {
+    background: #f8f9fa;
+}
+
+.vpk-menu-tree__chevron {
+    width: 18px;
+    flex: 0 0 18px;
+    padding: 0;
+    line-height: 1;
+    color: #6c757d;
+    text-align: center;
+}
+
+.vpk-menu-tree__folder {
+    font-weight: 600;
+}
+
+.vpk-menu-tree__leaf {
+    font-weight: 400;
+}

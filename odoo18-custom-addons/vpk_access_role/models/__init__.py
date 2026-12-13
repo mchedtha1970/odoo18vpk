@@ -4,6 +4,7 @@ from . import res_users
 from . import res_users_rbac
 from . import ir_ui_menu
 from . import res_users_menu
+from . import user_menu_wizard
 from . import tier_validation
 from . import guards_budget_procurement
 from . import guards_stock
