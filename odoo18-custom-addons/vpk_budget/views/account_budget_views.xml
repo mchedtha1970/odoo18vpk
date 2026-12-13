@@ -233,6 +233,7 @@
                         <group>
                             <field name="section_key"/>
                             <field name="account_code" readonly="1"/>
+                            <field name="vpk_linked_product_label" readonly="1"/>
                             <field
                                 name="company_id"
                                 groups="base.group_multi_company"
@@ -263,6 +264,7 @@
             <field name="name" position="after">
                 <field name="section_key"/>
                 <field name="account_code"/>
+                <field name="vpk_linked_product_label" optional="show"/>
             </field>
         </field>
     </record>
