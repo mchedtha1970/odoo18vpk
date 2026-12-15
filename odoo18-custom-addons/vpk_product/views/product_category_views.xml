@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Left sidebar: category tree; picking a node lists every category below it -->
+    <record id="product_category_search_view_searchpanel" model="ir.ui.view">
+        <field name="name">product.category.search.searchpanel</field>
+        <field name="model">product.category</field>
+        <field name="inherit_id" ref="product.product_category_search_view"/>
+        <field name="arch" type="xml">
+            <search position="inside">
+                <searchpanel view_types="list">
+                    <field name="parent_id"
+                           string="ลำดับชั้นหมวดสินค้า"
+                           icon="fa-sitemap"
+                           enable_counters="1"
+                           expand="1"/>
+                </searchpanel>
+            </search>
+        </field>
+    </record>
+
+    <record id="product_category_form_view_full_width" model="ir.ui.view">
+        <field name="name">product.category.form.full.width</field>
+        <field name="model">product.category</field>
+        <field name="inherit_id" ref="product.product_category_form_view"/>
+        <field name="arch" type="xml">
+            <form position="attributes">
+                <attribute name="class" add="o_vpk_full_form" separator=" "/>
+            </form>
+        </field>
+    </record>
+</odoo>
