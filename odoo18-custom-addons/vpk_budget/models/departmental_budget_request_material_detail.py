@@ -351,9 +351,13 @@ class DepartmentalBudgetRequestMaterialDetail(models.Model):
         "material_sub_type_id.product_categ_id",
         "material_sub_type_id.budget_group_id.product_categ_id",
         "budget_post_id",
+        "budget_post_id.product_categ_id",
     )
     def _compute_filter_product_categ_id(self):
         for detail in self:
+            if detail.budget_post_id.product_categ_id:
+                detail.filter_product_categ_id = detail.budget_post_id.product_categ_id
+                continue
             request = detail.request_id
             subtype = detail.material_sub_type_id
             if not subtype and request and detail.budget_post_id:

@@ -132,7 +132,7 @@ class VpkBudgetMaterialDetailImportWizard(models.TransientModel):
             sheet.set_column(col, col, width)
         row = 1
         for post, subtype in targets:
-            products = request._products_for_material_subtype(subtype)
+            products = request._products_for_material_subtype(subtype, post)
             for product in products:
                 price = product.standard_price or product.lst_price or 0.0
                 sheet.write_string(row, 0, product.default_code or "", code_fmt)
@@ -177,7 +177,7 @@ class VpkBudgetMaterialDetailImportWizard(models.TransientModel):
 
         catalogs = []
         for post, subtype in targets:
-            products = self._products_for_subtype(request, subtype)
+            products = self._products_for_subtype(request, subtype, post)
             by_code, by_name = self._product_indexes(products)
             catalogs.append((post, subtype, by_code, by_name))
         existing = {
@@ -345,8 +345,8 @@ class VpkBudgetMaterialDetailImportWizard(models.TransientModel):
             return None, _("ไม่พบรายการในหมวดที่เลือก")
         return None, _("รายการนี้อยู่ได้หลายหมวด กรุณาระบุคอลัมน์หมวดงบประมาณ")
 
-    def _products_for_subtype(self, request, subtype):
-        categs = request._product_categories_for_material_load(subtype)
+    def _products_for_subtype(self, request, subtype, budget_post=None):
+        categs = request._product_categories_for_material_load(subtype, budget_post)
         if not categs:
             raise ValidationError(
                 _("ไม่พบหมวดสินค้าสำหรับกลุ่มวัสดุ \"%s\"")

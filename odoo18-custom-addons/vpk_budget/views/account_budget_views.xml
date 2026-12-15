@@ -233,11 +233,30 @@
                         <group>
                             <field name="section_key"/>
                             <field name="account_code" readonly="1"/>
-                            <field name="vpk_linked_product_label" readonly="1"/>
                             <field
                                 name="company_id"
                                 groups="base.group_multi_company"
                                 options="{'no_create': True}"
+                            />
+                        </group>
+                        <group string="หมวดสินค้าที่ใช้ในคำของบ">
+                            <field
+                                name="product_categ_id"
+                                options="{'no_create': True}"
+                                placeholder="เลือกหมวดสินค้า"
+                            />
+                            <field
+                                name="vpk_linked_product_label"
+                                readonly="1"
+                                invisible="not vpk_linked_product_label"
+                            />
+                            <button
+                                name="action_pull_product_category"
+                                type="object"
+                                string="ดึงหมวดสินค้าจากวัสดุ/ครุภัณฑ์"
+                                class="btn-secondary"
+                                invisible="not vpk_linked_product_label"
+                                colspan="2"
                             />
                         </group>
                     </group>
@@ -261,10 +280,21 @@
         <field name="model">account.budget.post</field>
         <field name="inherit_id" ref="base_account_budget.view_budget_post_tree"/>
         <field name="arch" type="xml">
+            <xpath expr="//list" position="inside">
+                <header>
+                    <button
+                        name="action_pull_product_category"
+                        type="object"
+                        string="ดึงหมวดสินค้าจากวัสดุ/ครุภัณฑ์"
+                        display="always"
+                    />
+                </header>
+            </xpath>
             <field name="name" position="after">
                 <field name="section_key"/>
                 <field name="account_code"/>
-                <field name="vpk_linked_product_label" optional="show"/>
+                <field name="product_categ_id" optional="show"/>
+                <field name="vpk_linked_product_label" optional="hide"/>
             </field>
         </field>
     </record>

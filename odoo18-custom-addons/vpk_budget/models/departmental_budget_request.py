@@ -709,9 +709,11 @@ class DepartmentalBudgetRequest(models.Model):
             limit=1,
         )
 
-    def _product_categories_for_material_load(self, subtype):
-        """Prefer product categories matching subtype; else whole budget group."""
+    def _product_categories_for_material_load(self, subtype, budget_post=None):
+        """Budget post category first, then subtype, else whole budget group."""
         self.ensure_one()
+        if budget_post and budget_post.product_categ_id:
+            return budget_post.product_categ_id
         if subtype.product_categ_id:
             return subtype.product_categ_id
         group = subtype.budget_group_id
@@ -915,9 +917,9 @@ class DepartmentalBudgetRequest(models.Model):
             "context": {"default_request_id": self.id},
         }
 
-    def _products_for_material_subtype(self, subtype):
+    def _products_for_material_subtype(self, subtype, budget_post=None):
         self.ensure_one()
-        categs = self._product_categories_for_material_load(subtype)
+        categs = self._product_categories_for_material_load(subtype, budget_post)
         if not categs:
             raise ValidationError(
                 _("ไม่พบหมวดสินค้าสำหรับกลุ่มวัสดุ \"%s\"")
@@ -941,7 +943,7 @@ class DepartmentalBudgetRequest(models.Model):
         vals_list = []
         loaded_targets = []
         for post, subtype in targets:
-            products = self._products_for_material_subtype(subtype).filtered(
+            products = self._products_for_material_subtype(subtype, post).filtered(
                 lambda product: product.id not in existing_ids
             )
             if not products:
@@ -1029,7 +1031,7 @@ class DepartmentalBudgetRequest(models.Model):
                 }
             )
             categs = probe._asset_categories_for_budget_post()
-            product_categs = categs.mapped("product_categ_id")
+            product_categs = post.product_categ_id or categs.mapped("product_categ_id")
             if not product_categs:
                 missing.append(post.display_name)
                 continue
@@ -1047,7 +1049,10 @@ class DepartmentalBudgetRequest(models.Model):
                     continue
                 existing_ids.add(product.id)
                 matched = Category._find_for_product_category(product.categ_id)
-                asset_categ = matched if matched in categs else categs[:1]
+                if not categs:
+                    asset_categ = matched
+                else:
+                    asset_categ = matched if matched in categs else categs[:1]
                 base_seq += 10
                 vals_list.append(
                     {
@@ -2919,11 +2924,18 @@ class DepartmentalBudgetRequestLine(models.Model):
         for line in self:
             line.allowed_asset_categ_ids = categs
 
-    @api.depends("asset_categ_id", "asset_categ_id.product_categ_id")
+    @api.depends(
+        "asset_categ_id",
+        "asset_categ_id.product_categ_id",
+        "budget_post_id.product_categ_id",
+    )
     def _compute_allowed_asset_product_ids(self):
         Product = self.env["product.template"].with_context(active_test=True)
         for line in self:
-            linked = line.asset_categ_id.product_categ_id
+            linked = (
+                line.budget_post_id.product_categ_id
+                or line.asset_categ_id.product_categ_id
+            )
             if not linked:
                 line.allowed_asset_product_ids = Product.browse()
                 continue
@@ -2975,6 +2987,10 @@ class DepartmentalBudgetRequestLine(models.Model):
         post = self.budget_post_id
         if not post or not self._is_asset_line():
             return Category.browse()
+        if post.product_categ_id:
+            linked = Category._find_for_product_category(post.product_categ_id)
+            if linked:
+                return linked
         name = (post.name or "").strip()
         tail = name.split(" - ")[-1].strip()
         tokens = set()
@@ -3004,6 +3020,7 @@ class DepartmentalBudgetRequestLine(models.Model):
         "asset_categ_id.product_categ_id",
         "budget_post_id",
         "budget_post_id.name",
+        "budget_post_id.product_categ_id",
         "section_key",
         "line_type",
         "budget_type_id",
@@ -3011,7 +3028,10 @@ class DepartmentalBudgetRequestLine(models.Model):
     def _compute_filter_asset_product_categ_id(self):
         root = self.env["vpk.budget.asset.category"]._equipment_product_root()
         for line in self:
-            categ = line.asset_categ_id.product_categ_id
+            categ = (
+                line.budget_post_id.product_categ_id
+                or line.asset_categ_id.product_categ_id
+            )
             if not categ and line._is_asset_line():
                 linked = line._asset_categories_for_budget_post().mapped(
                     "product_categ_id"
