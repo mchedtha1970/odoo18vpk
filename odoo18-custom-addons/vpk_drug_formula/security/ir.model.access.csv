@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_vpk_drug_formula_user,vpk.drug.formula user,model_vpk_drug_formula,group_drug_formula_user,1,1,1,0
+access_vpk_drug_formula_manager,vpk.drug.formula manager,model_vpk_drug_formula,mrp.group_mrp_manager,1,1,1,1
+access_vpk_drug_formula_line_user,vpk.drug.formula.line user,model_vpk_drug_formula_line,group_drug_formula_user,1,1,1,1
+access_vpk_drug_formula_line_manager,vpk.drug.formula.line manager,model_vpk_drug_formula_line,mrp.group_mrp_manager,1,1,1,1
+access_vpk_drug_formula_pack_user,vpk.drug.formula.pack user,model_vpk_drug_formula_pack,group_drug_formula_user,1,1,1,1
+access_vpk_drug_formula_pack_manager,vpk.drug.formula.pack manager,model_vpk_drug_formula_pack,mrp.group_mrp_manager,1,1,1,1

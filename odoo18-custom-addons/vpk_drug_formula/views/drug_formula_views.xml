@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_drug_formula_list" model="ir.ui.view">
+        <field name="name">vpk.drug.formula.list</field>
+        <field name="model">vpk.drug.formula</field>
+        <field name="arch" type="xml">
+            <list string="สูตรยาโรงพยาบาล">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="product_id"/>
+                <field name="standard_qty"/>
+                <field name="uom_id"/>
+                <field name="shelf_life_label"/>
+                <field name="formula_type" optional="hide"/>
+                <field name="state" widget="badge" decoration-info="state == 'draft'" decoration-success="state == 'approved'"/>
+                <field name="bom_id" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_drug_formula_form" model="ir.ui.view">
+        <field name="name">vpk.drug.formula.form</field>
+        <field name="model">vpk.drug.formula</field>
+        <field name="arch" type="xml">
+            <form string="สูตรยา">
+                <header>
+                    <button name="action_approve" type="object" string="อนุมัติ" class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_create_bom" type="object" string="สร้าง BoM เพื่อผลิต" class="btn-primary" invisible="state != 'approved'"/>
+                    <button name="action_draft" type="object" string="กลับเป็นร่าง" invisible="state != 'approved'"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,approved"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_bom" type="object" class="oe_stat_button" icon="fa-flask" invisible="not bom_id">
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">BoM</span>
+                            </div>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="เก็บถาวร" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="ชื่อสูตร" readonly="state != 'draft'"/></h1>
+                        <field name="subtitle" placeholder="ความแรง หรือรายละเอียดบนฉลาก" readonly="state != 'draft'"/>
+                    </div>
+                    <group>
+                        <group string="สูตร">
+                            <field name="code" readonly="state != 'draft'"/>
+                            <field name="formula_type" readonly="state != 'draft'"/>
+                            <field name="product_id" domain="[('type', '=', 'consu')]"/>
+                            <label for="standard_qty"/>
+                            <div class="o_row">
+                                <field name="standard_qty" readonly="state != 'draft'"/>
+                                <field name="uom_id" readonly="state != 'draft'"/>
+                            </div>
+                            <label for="shelf_life_value" string="อายุยา"/>
+                            <div class="o_row">
+                                <field name="shelf_life_value" readonly="state != 'draft'"/>
+                                <field name="shelf_life_unit" readonly="state != 'draft'"/>
+                            </div>
+                        </group>
+                        <group string="การผลิต">
+                            <field name="bom_id" readonly="1"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="component_cost_total"/>
+                            <field name="component_cost_per_unit"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="ส่วนประกอบ" name="lines">
+                            <field name="line_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="ingredient_name" readonly="parent.state != 'draft'"/>
+                                    <field name="qty_mode" readonly="parent.state != 'draft'"/>
+                                    <field name="master_qty" readonly="parent.state != 'draft'"/>
+                                    <field name="uom_id" readonly="parent.state != 'draft'"/>
+                                    <field name="product_id" domain="[('type', '=', 'consu')]"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="component_unit_cost"/>
+                                    <field name="component_cost" sum="ต้นทุน"/>
+                                    <field name="component_formula_id"/>
+                                    <field name="note" readonly="parent.state != 'draft'"/>
+                                </list>
+                            </field>
+                            <p class="text-muted">
+                                ปริมาณคงที่ถูกนำไปใส่ BoM ส่วนที่ปรับจนครบปริมาตรจะแสดงเป็นหมายเหตุบน BoM ไม่ใส่เป็นจำนวนคงที่
+                                ผูกสินค้าในคลัง หรือสูตรที่เกี่ยวข้องที่มียาสำเร็จรูป ก่อนกดสร้าง BoM
+                                ต้นทุนอ่านจากราคาทุนของสินค้าคูณปริมาณ
+                            </p>
+                        </page>
+                        <page string="วิธีเตรียม" name="instruction">
+                            <field name="instruction" readonly="state != 'draft'"/>
+                        </page>
+                        <page string="ขนาดบรรจุ" name="packs">
+                            <field name="pack_ids">
+                                <list editable="bottom">
+                                    <field name="name"/>
+                                    <field name="qty"/>
+                                    <field name="uom_id"/>
+                                    <field name="product_id" domain="[('type', '=', 'consu')]"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_drug_formula_search" model="ir.ui.view">
+        <field name="name">vpk.drug.formula.search</field>
+        <field name="model">vpk.drug.formula</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="product_id"/>
+                <filter name="draft" string="ร่าง" domain="[('state', '=', 'draft')]"/>
+                <filter name="approved" string="อนุมัติ" domain="[('state', '=', 'approved')]"/>
+                <filter name="no_product" string="ยังไม่ผูกยาสำเร็จรูป" domain="[('product_id', '=', False)]"/>
+                <filter name="archived" string="เก็บถาวร" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_drug_formula" model="ir.actions.act_window">
+        <field name="name">สูตรยาโรงพยาบาล</field>
+        <field name="res_model">vpk.drug.formula</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">บันทึกสูตรเตรียมยาของโรงพยาบาล</p>
+            <p>อนุมัติสูตร ผูกสินค้าในคลัง แล้วสร้าง BoM เพื่อเปิดใบสั่งผลิต</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_drug_formula"
+        name="สูตรยาโรงพยาบาล"
+        parent="mrp.menu_mrp_bom"
+        action="action_drug_formula"
+        groups="group_drug_formula_user"
+        sequence="15"/>
+</odoo>

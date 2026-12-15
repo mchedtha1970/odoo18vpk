@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mrp_bom_form_drug_formula" model="ir.ui.view">
+        <field name="name">mrp.bom.form.drug.formula</field>
+        <field name="model">mrp.bom</field>
+        <field name="inherit_id" ref="mrp.mrp_bom_form_view"/>
+        <field name="arch" type="xml">
+            <field name="code" position="after">
+                <field name="vpk_drug_formula_id"/>
+                <field name="vpk_qs_component_note" invisible="not vpk_qs_component_note"/>
+            </field>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_drug_formula_user" model="res.groups">
+        <field name="name">สูตรยาโรงพยาบาล</field>
+        <field name="category_id" ref="base.module_category_manufacturing_manufacturing"/>
+        <field name="implied_ids" eval="[(4, ref('mrp.group_mrp_user'))]"/>
+        <field name="comment">บันทึกสูตรเตรียมยา และสร้างบิลวัสดุเพื่อเปิดใบสั่งผลิต</field>
+    </record>
+
+    <record id="mrp.group_mrp_manager" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('group_drug_formula_user'))]"/>
+    </record>
+</odoo>
