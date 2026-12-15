@@ -1,5 +1,10 @@
+import logging
+from datetime import datetime
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
+
+_logger = logging.getLogger(__name__)
 
 
 class BudgetInsufficientError(ValidationError):
@@ -1482,19 +1487,23 @@ class PurchaseRequestLine(models.Model):
     )
     def _compute_budget_line_available_amount(self):
         for line in self:
-            request = line.request_id
-            if (
-                line.product_id
-                and request
-                and request._uses_product_allocation_check()
-            ):
-                line.budget_line_available_amount = request._get_product_budget_remaining(
-                    line.product_id
+            try:
+                with line.env.cr.savepoint():
+                    request = line.request_id
+                    if (
+                        line.product_id
+                        and request
+                        and request._uses_product_allocation_check()
+                    ):
+                        amount = request._get_product_budget_remaining(line.product_id)
+                    else:
+                        amount = line.budget_line_id.pr_available_amount or 0.0
+            except Exception:
+                _logger.exception(
+                    "Skip budget remaining on purchase request line %s", line.id
                 )
-            else:
-                line.budget_line_available_amount = (
-                    line.budget_line_id.pr_available_amount or 0.0
-                )
+                amount = 0.0
+            line.budget_line_available_amount = amount
 
     @api.depends(
         "request_id.budget_analytic_account_id",
@@ -1745,15 +1754,32 @@ class PurchaseRequestLine(models.Model):
                 }
             )
 
+    def _company_currency_amount(self, amount, currency, company, date):
+        """Convert to company currency without aborting the purchase-request line onchange."""
+        self.ensure_one()
+        company = company or self.env.company
+        currency = currency or company.currency_id
+        if not amount or not currency or not company.currency_id:
+            return 0.0
+        if isinstance(date, datetime):
+            date = date.date()
+        date = date or fields.Date.context_today(self)
+        try:
+            with self.env.cr.savepoint():
+                return currency._convert(amount, company.currency_id, company, date)
+        except Exception:
+            _logger.exception(
+                "Skip currency convert on %s %s", self._name, self.id
+            )
+            return 0.0
+
     def _get_budget_reserved_amount_company(self):
         self.ensure_one()
-        company = self.company_id or self.env.company
-        currency = self.currency_id or company.currency_id
-        return currency._convert(
+        return self._company_currency_amount(
             self.budget_reserved_amount or self.estimated_cost or 0.0,
-            company.currency_id,
-            company,
-            self.date_start or fields.Date.context_today(self),
+            self.currency_id,
+            self.company_id,
+            self.date_start,
         )
 
     def _get_budget_transferred_to_po_amount_company(self):

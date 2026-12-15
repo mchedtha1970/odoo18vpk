@@ -1,8 +1,13 @@
 # Copyright 2026 VPK
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 
+import logging
+from datetime import datetime
+
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
+
+_logger = logging.getLogger(__name__)
 
 
 class PurchaseOrder(models.Model):
@@ -291,16 +296,28 @@ class PurchaseOrderLine(models.Model):
                 continue
             line.budget_open_committed_amount = line._get_budget_open_committed_amount_order_currency()
 
-    def _get_budget_line_amount_company(self):
-        """Full PO line untaxed amount in company currency (for confirm check)."""
+    def _budget_amount_in_company_currency(self, amount, date):
         self.ensure_one()
         company = self.company_id or self.env.company
         currency = self.currency_id or company.currency_id
-        return currency._convert(
+        if not amount or not currency or not company.currency_id:
+            return 0.0
+        if isinstance(date, datetime):
+            date = date.date()
+        date = date or fields.Date.context_today(self)
+        try:
+            with self.env.cr.savepoint():
+                return currency._convert(amount, company.currency_id, company, date)
+        except Exception:
+            _logger.exception("Skip currency convert on purchase order line %s", self.id)
+            return 0.0
+
+    def _get_budget_line_amount_company(self):
+        """Full PO line untaxed amount in company currency (for confirm check)."""
+        self.ensure_one()
+        return self._budget_amount_in_company_currency(
             self.price_subtotal or 0.0,
-            company.currency_id,
-            company,
-            self.date_order or fields.Date.context_today(self),
+            self.date_order,
         )
 
     def _get_budget_open_committed_amount_order_currency(self):
@@ -314,13 +331,9 @@ class PurchaseOrderLine(models.Model):
 
     def _get_budget_open_committed_amount_company(self):
         self.ensure_one()
-        company = self.company_id or self.env.company
-        currency = self.currency_id or company.currency_id
-        return currency._convert(
+        return self._budget_amount_in_company_currency(
             self._get_budget_open_committed_amount_order_currency(),
-            company.currency_id,
-            company,
-            self.date_order or fields.Date.context_today(self),
+            self.date_order,
         )
 
     def _get_budget_confirmed_amount_company(self):

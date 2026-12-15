@@ -1,4 +1,8 @@
+import logging
+
 from odoo import api, fields, models
+
+_logger = logging.getLogger(__name__)
 
 
 class BudgetLines(models.Model):
@@ -191,10 +195,41 @@ class BudgetLines(models.Model):
         "date_to",
     )
     def _get_analytic_column(self, analytic_account):
-        """Return the column name in account_analytic_line for this account's plan."""
+        """Return the column name in account_analytic_line for this account's plan.
+
+        A missing project plan or a plan column that was never created must not
+        raise: purchase-request line onchange reads this while adding a line.
+        """
         if not analytic_account or not analytic_account.plan_id:
             return "account_id"
-        return analytic_account.plan_id._column_name()
+        try:
+            column = analytic_account.plan_id._column_name()
+        except Exception:
+            _logger.warning(
+                "Cannot resolve analytic column for account %s plan %s",
+                analytic_account.id,
+                analytic_account.plan_id.id,
+                exc_info=True,
+            )
+            return False
+        if not column or not str(column).replace("_", "").isalnum():
+            return False
+        self.env.cr.execute(
+            """
+            SELECT 1
+              FROM information_schema.columns
+             WHERE table_name = 'account_analytic_line'
+               AND column_name = %s
+            """,
+            (column,),
+        )
+        if not self.env.cr.fetchone():
+            _logger.warning(
+                "Analytic column %s is missing on account_analytic_line",
+                column,
+            )
+            return False
+        return column
 
     def _compute_practical_amount(self):
         for line in self:
@@ -217,6 +252,8 @@ class BudgetLines(models.Model):
         if not (self.analytic_account_id and acc_ids and date_from and date_to):
             return []
         col = self._get_analytic_column(self.analytic_account_id)
+        if not col:
+            return []
         month_expr = "date_trunc('month', aal.date)::date" if by_month else "NULL::date"
         query = """
             SELECT {month_expr} AS month, SUM(aal.amount)
@@ -228,11 +265,20 @@ class BudgetLines(models.Model):
                 AND (aml.budget_line_id IS NULL OR aml.budget_line_id = %s)
             GROUP BY 1
         """.format(col=col, month_expr=month_expr)
-        self.env.cr.execute(
-            query,
-            (self.analytic_account_id.id, date_from, date_to, acc_ids, self.id),
-        )
-        return [(month, amount or 0.0) for month, amount in self.env.cr.fetchall()]
+        try:
+            with self.env.cr.savepoint():
+                self.env.cr.execute(
+                    query,
+                    (self.analytic_account_id.id, date_from, date_to, acc_ids, self.id),
+                )
+                return [
+                    (month, amount or 0.0) for month, amount in self.env.cr.fetchall()
+                ]
+        except Exception:
+            _logger.exception(
+                "Budget practical amount query failed for budget line %s", self.id
+            )
+            return []
 
     @api.depends("planned_amount", "date_from", "date_to", "paid_date", "practical_amount")
     def _compute_theoretical_amount(self):

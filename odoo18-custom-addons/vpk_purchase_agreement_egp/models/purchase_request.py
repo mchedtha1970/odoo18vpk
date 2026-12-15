@@ -59,9 +59,12 @@ class PurchaseRequest(models.Model):
         from_lines = sudo_self.mapped("line_ids.requisition_lines.requisition_id").filtered(
             lambda record: record.requisition_type == "egp_procurement"
         )
+        request_id = self._origin.id if self._origin else False
+        if not isinstance(request_id, int):
+            return from_lines
         from_link = self.env["purchase.requisition"].sudo().search(
             [
-                ("purchase_request_id", "=", self.id),
+                ("purchase_request_id", "=", request_id),
                 ("requisition_type", "=", "egp_procurement"),
             ]
         )

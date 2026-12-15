@@ -1,6 +1,6 @@
 {
     "name": "VPK Purchase FY History - ราคา/ปริมาณที่เคยซื้อในปีงบประมาณ",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.0.1",
     "category": "Purchases",
     "summary": "ตรวจสอบราคาและปริมาณที่เคยซื้อในปีงบประมาณ บน PR/PO และสินค้า",
     "depends": [

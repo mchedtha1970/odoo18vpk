@@ -1,9 +1,12 @@
 # Copyright 2026 VPK
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 
+import logging
 from datetime import timedelta
 
 from odoo import _, api, fields, models
+
+_logger = logging.getLogger(__name__)
 
 
 class PurchaseRequestLine(models.Model):
@@ -68,11 +71,41 @@ class PurchaseRequestLine(models.Model):
         "request_id.date_start",
     )
     def _compute_fy_purchase_history(self):
+        empty = {
+            "label": False,
+            "qty": 0.0,
+            "last_price": 0.0,
+            "avg_price": 0.0,
+            "min_price": 0.0,
+            "max_price": 0.0,
+            "count": 0,
+        }
         for line in self:
-            ref_date = line.request_id.date_start or fields.Date.context_today(line)
-            stats = line._compute_fy_purchase_stats(
-                line.product_id, partner=None, ref_date=ref_date
-            )
+            stats = empty
+            warning = ""
+            try:
+                with line.env.cr.savepoint():
+                    ref_date = line.request_id.date_start or fields.Date.context_today(line)
+                    stats = line._compute_fy_purchase_stats(
+                        line.product_id, partner=None, ref_date=ref_date
+                    )
+                    unit = line.fy_unit_price_estimate
+                    if line.product_id and stats["count"] and unit:
+                        if stats["max_price"] and unit > stats["max_price"] * 1.0001:
+                            warning = _(
+                                "ราคาประมาณสูงกว่าราคาสูงสุดที่เคยซื้อในปีงบฯ (%.2f)"
+                            ) % stats["max_price"]
+                        elif stats["avg_price"] and unit > stats["avg_price"] * 1.2:
+                            warning = _(
+                                "ราคาประมาณสูงกว่าราคาเฉลี่ยปีงบฯ มากกว่า 20%% (เฉลี่ย %.2f)"
+                            ) % stats["avg_price"]
+            except Exception:
+                _logger.exception(
+                    "Skip fiscal-year purchase history on purchase request line %s",
+                    line.id,
+                )
+                stats = empty
+                warning = ""
             line.fy_period_label = stats["label"]
             line.fy_purchased_qty = stats["qty"]
             line.fy_last_price_unit = stats["last_price"]
@@ -80,17 +113,6 @@ class PurchaseRequestLine(models.Model):
             line.fy_min_price_unit = stats["min_price"]
             line.fy_max_price_unit = stats["max_price"]
             line.fy_purchase_count = stats["count"]
-            unit = line.fy_unit_price_estimate
-            warning = ""
-            if line.product_id and stats["count"] and unit:
-                if stats["max_price"] and unit > stats["max_price"] * 1.0001:
-                    warning = _(
-                        "ราคาประมาณสูงกว่าราคาสูงสุดที่เคยซื้อในปีงบฯ (%.2f)"
-                    ) % stats["max_price"]
-                elif stats["avg_price"] and unit > stats["avg_price"] * 1.2:
-                    warning = _(
-                        "ราคาประมาณสูงกว่าราคาเฉลี่ยปีงบฯ มากกว่า 20%% (เฉลี่ย %.2f)"
-                    ) % stats["avg_price"]
             line.fy_price_warning = warning
 
     def action_view_fy_purchase_history(self):
