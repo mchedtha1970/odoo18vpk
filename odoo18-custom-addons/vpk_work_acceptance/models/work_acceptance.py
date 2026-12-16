@@ -5,7 +5,7 @@ from dateutil.relativedelta import relativedelta
 
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError
-from odoo.tools import float_compare
+from odoo.tools import float_compare, float_round
 
 
 class WorkAcceptance(models.Model):
@@ -619,6 +619,78 @@ class WorkAcceptance(models.Model):
         records._vpk_sync_auto_installment()
         return records
 
+    def _vpk_apply_installment_to_lines(self):
+        """PO ที่มีสัญญาคุม: มูลค่างวดไปที่รายการ และต่อชื่องวดท้ายคำอธิบาย."""
+        for wa in self:
+            installment = wa.contract_installment_id
+            if (
+                not installment
+                or installment.auto_from_wa
+                or not wa.contract_id
+                or not wa.wa_line_ids
+            ):
+                continue
+            lines = wa.wa_line_ids
+            if installment.product_id:
+                matched = lines.filtered(
+                    lambda line: line.product_id == installment.product_id
+                )
+                if matched:
+                    lines = matched
+            wa._vpk_set_line_amounts(lines, installment.amount or 0.0)
+            label = (installment.name or "").strip()
+            for line in lines:
+                line.name = wa._vpk_line_name_with_installment(line, label)
+
+    def _vpk_line_name_with_installment(self, line, label):
+        base = (line.purchase_line_id.name or "").strip()
+        if not base:
+            base = (line.name or line.product_id.display_name or "").strip()
+            names = [
+                (name or "").strip()
+                for name in line.wa_id.contract_id.installment_ids.mapped("name")
+            ]
+            for inst_name in sorted(names, key=len, reverse=True):
+                suffix = " %s" % inst_name
+                if inst_name and base.endswith(suffix):
+                    base = base[: -len(suffix)].rstrip()
+                    break
+        if not label:
+            return base
+        suffix = " %s" % label
+        if base.endswith(suffix):
+            return base
+        return "%s%s" % (base, suffix)
+
+    def _vpk_set_line_amounts(self, lines, amount):
+        currency = self.currency_id or self.company_id.currency_id
+        rounding = currency.rounding if currency else 0.01
+        weights = [
+            (line.product_qty or 0.0) * (line.price_unit or 0.0) for line in lines
+        ]
+        total_weight = sum(weights)
+        allocated = 0.0
+        last_index = len(lines) - 1
+        for index, line in enumerate(lines):
+            if index == last_index:
+                share = amount - allocated
+            elif total_weight:
+                share = float_round(
+                    amount * weights[index] / total_weight, precision_rounding=rounding
+                )
+                allocated += share
+            else:
+                share = float_round(amount / len(lines), precision_rounding=rounding)
+                allocated += share
+            qty = line.product_qty or 1.0
+            if not line.product_qty:
+                line.product_qty = qty
+            line.price_unit = share / qty
+
+    @api.onchange("contract_installment_id")
+    def _onchange_contract_installment_id(self):
+        self._vpk_apply_installment_to_lines()
+
     def _vpk_contract_needs_auto_installment(self):
         self.ensure_one()
         contract = self.contract_id
@@ -722,6 +794,8 @@ class WorkAcceptance(models.Model):
             )._load_purchase_order_values()
         if {"purchase_id", "committee_ids"}.intersection(vals):
             self._vpk_notify_committee()
+        if "contract_installment_id" in vals:
+            self.filtered(lambda wa: wa.state == "draft")._vpk_apply_installment_to_lines()
         if {"purchase_id", "wa_line_ids", "contract_installment_id", "date_due"}.intersection(vals):
             self._vpk_sync_auto_installment()
         return result
@@ -746,6 +820,7 @@ class WorkAcceptance(models.Model):
             self.warranty_end_date = False
             return
         self.update(self.purchase_id._prepare_work_acceptance_values(self))
+        self._vpk_apply_installment_to_lines()
 
 
 class WorkAcceptanceCommittee(models.Model):

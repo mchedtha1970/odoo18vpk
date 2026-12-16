@@ -3,7 +3,7 @@
 
 {
     "name": "VPK Work Acceptance",
-    "version": "18.0.1.6.0",
+    "version": "18.0.1.6.1",
     "category": "Purchases",
     "summary": "ระบบบันทึกการรับมอบงาน เชื่อมกับสัญญาและคณะกรรมการตรวจรับ",
     "author": "VPK",
