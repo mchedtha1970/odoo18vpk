@@ -7,6 +7,7 @@ import { registry } from "@web/core/registry";
 import { browser } from "@web/core/browser/browser";
 import { useService } from "@web/core/utils/hooks";
 import { user } from "@web/core/user";
+import { session } from "@web/session";
 import { imageUrl } from "@web/core/utils/urls";
 import { isMacOS } from "@web/core/browser/feature_detection";
 import { rpc } from "@web/core/network/rpc";
@@ -188,6 +189,7 @@ patch(NavBar.prototype, {
             unique: writeDate,
         });
         this.greeting = getGreeting();
+        this.userDepartments = (session.vpk_department_names || []).join(", ");
         onWillUnmount(() => browser.clearTimeout(this.sidebarHoverTimer));
 
         useEffect(

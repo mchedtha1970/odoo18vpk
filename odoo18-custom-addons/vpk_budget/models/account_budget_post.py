@@ -13,6 +13,7 @@ class AccountBudgetPost(models.Model):
     section_key = fields.Selection(
         selection=[
             ("material", "วัสดุ"),
+            ("service", "ใช้สอย"),
             ("asset", "ครุภัณฑ์"),
             ("construction", "ก่อสร้าง"),
             ("project", "โครงการ"),
@@ -32,6 +33,16 @@ class AccountBudgetPost(models.Model):
         help=(
             "หมวดสินค้าที่ใช้กรองและโหลดรายการในคำของบของหมวดงบนี้ "
             "ถ้ากำหนดไว้ ระบบใช้ค่านี้ก่อนหมวดสินค้าของประเภทวัสดุย่อยหรือกลุ่มครุภัณฑ์"
+        ),
+    )
+    form_type_id = fields.Many2one(
+        comodel_name="vpk.budget.request.form.type",
+        string="แบบฟอร์มคำของบ",
+        ondelete="set null",
+        index=True,
+        help=(
+            "ถ้ากำหนด หมวดงบนี้จะแสดงเฉพาะในแบบฟอร์มที่เลือก "
+            "แบบฟอร์มที่มีหมวดงบผูกไว้จะแสดงเฉพาะหมวดงบเหล่านั้น"
         ),
     )
     vpk_linked_product_label = fields.Char(
@@ -57,6 +68,8 @@ class AccountBudgetPost(models.Model):
         text = (name or "").strip().casefold()
         if not text:
             return False
+        if "ค่าใช้สอย" in text:
+            return "service"
         if "ค่าวัสดุ" in text or "หมวดค่าวัสดุ" in text:
             return "material"
         if "ครุภัณฑ์" in text:
@@ -129,7 +142,7 @@ class AccountBudgetPost(models.Model):
     def _vpk_suggested_product_categories(self, subtype_index=None, asset_categories=None):
         """Product categories found from material subtypes or asset groups by post name."""
         self.ensure_one()
-        if self.section_key == "material":
+        if self.section_key in ("material", "service"):
             if subtype_index is None:
                 subtype_index = self._vpk_subtype_index()
             return self._vpk_material_product_categories(subtype_index)

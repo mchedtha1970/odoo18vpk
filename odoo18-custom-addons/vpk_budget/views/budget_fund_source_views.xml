@@ -17,7 +17,7 @@
         <field name="name">vpk.budget.fund.source.form</field>
         <field name="model">vpk.budget.fund.source</field>
         <field name="arch" type="xml">
-            <form string="แหล่งเงิน">
+            <form string="แหล่งเงิน" class="o_vpk_budget_form">
                 <sheet>
                     <field name="active" invisible="1"/>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>

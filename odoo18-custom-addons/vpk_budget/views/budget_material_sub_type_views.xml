@@ -33,7 +33,7 @@
         <field name="name">vpk.budget.material.sub.type.form</field>
         <field name="model">vpk.budget.material.sub.type</field>
         <field name="arch" type="xml">
-            <form string="ประเภทวัสดุย่อย">
+            <form string="ประเภทวัสดุย่อย" class="o_vpk_budget_form">
                 <sheet>
                     <field name="active" invisible="1"/>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
@@ -97,6 +97,93 @@
         <field name="name">ประเภทวัสดุย่อย</field>
         <field name="res_model">vpk.budget.material.sub.type</field>
         <field name="view_mode">list,form</field>
+        <field name="domain">['|', ('budget_group_id', '=', False), ('budget_group_id.code', '!=', 'SERVICE')]</field>
         <field name="search_view_id" ref="view_vpk_budget_material_sub_type_search"/>
+    </record>
+
+    <record id="view_vpk_budget_service_sub_type_list" model="ir.ui.view">
+        <field name="name">vpk.budget.service.sub.type.list</field>
+        <field name="model">vpk.budget.material.sub.type</field>
+        <field name="priority">30</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button
+                        name="action_create_service_budget_posts"
+                        type="object"
+                        string="สร้างหมวดงบที่ยังไม่มี"
+                        display="always"
+                    />
+                </header>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name" string="ชื่อกลุ่มใช้สอย"/>
+                <field name="product_categ_id" optional="show"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_vpk_budget_service_sub_type_form" model="ir.ui.view">
+        <field name="name">vpk.budget.service.sub.type.form</field>
+        <field name="model">vpk.budget.material.sub.type</field>
+        <field name="priority">30</field>
+        <field name="arch" type="xml">
+            <form string="กลุ่มใช้สอย" class="o_vpk_budget_form">
+                <sheet>
+                    <field name="active" invisible="1"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name" string="ชื่อกลุ่มใช้สอย"/>
+                        <h1>
+                            <field name="name" nolabel="1" placeholder="เช่น ค่าจ้างเหมาบริการ"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="sequence"/>
+                            <field name="budget_group_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="group_product_categ_id" invisible="1"/>
+                            <field
+                                name="product_categ_id"
+                                domain="[('id', 'child_of', group_product_categ_id)] if group_product_categ_id else []"
+                                options="{'no_create': True, 'no_open': False}"
+                                placeholder="เลือกหมวดสินค้าใต้หมวดใช้สอย เพื่อกรองรายการในแบบฟอร์ม"
+                            />
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="รายละเอียด" name="description">
+                            <field name="description" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_vpk_budget_service_sub_type" model="ir.actions.act_window">
+        <field name="name">กลุ่มใช้สอย</field>
+        <field name="res_model">vpk.budget.material.sub.type</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('budget_group_id.code', '=', 'SERVICE')]</field>
+        <field name="context">{'vpk_service_sub_type': True}</field>
+        <field name="search_view_id" ref="view_vpk_budget_material_sub_type_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_vpk_budget_service_sub_type_list')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_vpk_budget_service_sub_type_form')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                สร้างกลุ่มใช้สอยในงบประมาณ
+            </p>
+            <p>
+                กลุ่มนี้เป็น master ของโมดูลงบประมาณ ใช้ในแบบฟอร์มคำของบหมวดใช้สอย
+                และผูกหมวดสินค้า (Product Category) เพื่อกรองรายการสินค้า
+                ระบบสร้างหมวดงบประมาณของกลุ่มให้อัตโนมัติ
+            </p>
+        </field>
     </record>
 </odoo>

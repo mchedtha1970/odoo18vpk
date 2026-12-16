@@ -92,6 +92,15 @@
     />
 
     <menuitem
+        id="menu_budget_service_sub_type"
+        name="กลุ่มใช้สอย"
+        parent="menu_vpk_budget_configuration"
+        action="action_vpk_budget_service_sub_type"
+        sequence="19"
+        groups="group_vpk_budget_manager"
+    />
+
+    <menuitem
         id="menu_budget_group"
         name="กลุ่มงบประมาณ-วัสดุ"
         parent="menu_vpk_budget_configuration"

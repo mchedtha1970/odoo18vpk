@@ -26,7 +26,7 @@
         <field name="name">vpk.budget.asset.category.form</field>
         <field name="model">vpk.budget.asset.category</field>
         <field name="arch" type="xml">
-            <form string="กลุ่มครุภัณฑ์">
+            <form string="กลุ่มครุภัณฑ์" class="o_vpk_budget_form">
                 <sheet>
                     <field name="active" invisible="1"/>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>

@@ -7,6 +7,13 @@
         <field name="sequence">10</field>
     </record>
 
+    <record id="budget_type_service" model="vpk.budget.type">
+        <field name="name">ใช้สอย</field>
+        <field name="code">service_budget</field>
+        <field name="section_key">service</field>
+        <field name="sequence">15</field>
+    </record>
+
     <record id="budget_type_asset" model="vpk.budget.type">
         <field name="name">ครุภัณฑ์</field>
         <field name="code">asset_budget</field>

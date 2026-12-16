@@ -68,7 +68,7 @@ class PurchaseRequestBudgetProductWizard(models.TransientModel):
 
     def _include_material(self, budget_post=None):
         section = self._wizard_section_key(budget_post)
-        return not section or section == "material"
+        return not section or section in ("material", "service")
 
     def _include_asset(self, budget_post=None):
         section = self._wizard_section_key(budget_post)

@@ -7,6 +7,7 @@ class VpkBudgetType(models.Model):
     _order = "sequence, name"
 
     CODE_SUPPLIES = "supplies_budget"
+    CODE_SERVICE = "service_budget"
     CODE_ASSET = "asset_budget"
     CODE_CONSTRUCTION = "construction_budget"
     CODE_PROJECT = "project_budget"
@@ -16,6 +17,7 @@ class VpkBudgetType(models.Model):
     section_key = fields.Selection(
         selection=[
             ("material", "พัสดุ"),
+            ("service", "ใช้สอย"),
             ("asset", "ครุภัณฑ์"),
             ("construction", "ก่อสร้าง"),
             ("project", "โครงการ"),

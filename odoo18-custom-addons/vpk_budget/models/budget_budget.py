@@ -490,7 +490,7 @@ class Budget(models.Model):
             return "asset", "งบลงทุน - ครุภัณฑ์"
         if section == "construction" or "ก่อสร้าง" in text:
             return "construction", "งบลงทุน - สิ่งก่อสร้าง"
-        if section == "material" or any(
+        if section in ("material", "service") or any(
             token in text
             for token in ("วัสดุ", "ดำเนินงาน", "ค่าใช้สอย", "สาธารณูปโภค", "ยา", "เวชภัณฑ์")
         ):

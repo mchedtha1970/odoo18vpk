@@ -18,7 +18,7 @@
         <field name="name">vpk.budget.group.form</field>
         <field name="model">vpk.budget.group</field>
         <field name="arch" type="xml">
-            <form string="กลุ่มงบประมาณ">
+            <form string="กลุ่มงบประมาณ" class="o_vpk_budget_form">
                 <sheet>
                     <field name="active" invisible="1"/>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
@@ -78,6 +78,7 @@
         <field name="name">กลุ่มงบประมาณ</field>
         <field name="res_model">vpk.budget.group</field>
         <field name="view_mode">list,form</field>
+        <field name="domain">[('code', '!=', 'SERVICE')]</field>
         <field name="search_view_id" ref="view_vpk_budget_group_search"/>
     </record>
 </odoo>

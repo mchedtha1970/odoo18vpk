@@ -18,7 +18,7 @@
 }
 
 // Full-width budget master/settings forms (same visual width as notebook forms).
-html body.o_web_client.o_vpk_sidebar_menu {
+html body.o_web_client {
     .o_form_view.o_vpk_budget_form {
         max-width: 100% !important;
         min-width: 0 !important;
@@ -28,6 +28,10 @@ html body.o_web_client.o_vpk_sidebar_menu {
             max-width: 100% !important;
             flex: 1 1 auto !important;
             width: auto !important;
+        }
+
+        .o_form_renderer {
+            max-width: 100% !important;
         }
 
         .o_form_sheet_bg {

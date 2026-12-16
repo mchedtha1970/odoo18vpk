@@ -21,16 +21,16 @@ class VpkBudgetRequestLoadWizard(models.TransientModel):
     )
     company_id = fields.Many2one(related="request_id.company_id")
     form_section_key = fields.Char(related="request_id.form_section_key")
+    allowed_budget_post_ids = fields.Many2many(
+        related="request_id.allowed_budget_post_ids",
+    )
     budget_post_ids = fields.Many2many(
         comodel_name="account.budget.post",
         relation="vpk_budget_request_load_wizard_post_rel",
         column1="wizard_id",
         column2="budget_post_id",
         string="หมวดงบประมาณ",
-        domain=(
-            "[('company_id', 'in', [False, company_id]),"
-            " '|', ('section_key', '=', False), ('section_key', '=', form_section_key)]"
-        ),
+        domain="[('id', 'in', allowed_budget_post_ids)]",
     )
 
     def action_load(self):

@@ -1,6 +1,8 @@
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
+from ..models.budget_request_form_type import SERVICE_GROUP_CODE
+
 import base64
 from io import BytesIO
 
@@ -9,6 +11,7 @@ try:
 except ImportError:
     xlsxwriter = None
 
+COVER_SECTIONS = ("material", "service", "asset", "construction", "project")
 
 class DepartmentalBudgetSummaryWizard(models.TransientModel):
     _name = "departmental.budget.request.summary.wizard"
@@ -104,11 +107,13 @@ class DepartmentalBudgetSummaryWizard(models.TransientModel):
     @api.depends("form_type_id", "form_type_id.line_type_ids.section_key")
     def _compute_summary_section(self):
         for wizard in self:
-            wizard.summary_section = (
+            section = (
                 wizard.form_type_id._get_primary_section()
                 if wizard.form_type_id
                 else False
             )
+            # ใช้สอย is summarised with the same product/subtype layout as วัสดุ.
+            wizard.summary_section = "material" if section == "service" else section
 
     @api.model
     def _default_annual_budget(self):
@@ -232,12 +237,15 @@ class DepartmentalBudgetSummaryWizard(models.TransientModel):
 
     def _load_material_summary(self):
         self.ensure_one()
+        line_type = self.env["departmental.budget.request"]._supply_line_type_code(
+            self.form_type_id
+        )
         line_domain = self._base_line_domain() + [
-            ("line_type", "=", "supplies_budget"),
+            ("line_type", "=", line_type),
             (
                 "request_id.form_type_id.line_type_ids.budget_type_id.code",
                 "=",
-                "supplies_budget",
+                line_type,
             ),
         ]
         request_lines = self.env["departmental.budget.request.line"].search(line_domain)
@@ -248,8 +256,12 @@ class DepartmentalBudgetSummaryWizard(models.TransientModel):
             key = line.material_sub_type_id.id
             grouped[key] = grouped.get(key, line.browse()) | line
 
+        group_operator = "=" if line_type == "service_budget" else "!="
         material_sub_types = self.env["vpk.budget.material.sub.type"].search(
-            [("active", "=", True)],
+            [
+                ("active", "=", True),
+                ("budget_group_id.code", group_operator, SERVICE_GROUP_CODE),
+            ],
             order="budget_group_id, sequence, id",
         )
 
@@ -1180,6 +1192,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
         string="รายการใบปะหน้า",
     )
     total_material_amount = fields.Float(compute="_compute_totals", digits=0)
+    total_service_amount = fields.Float(compute="_compute_totals", digits=0)
     total_asset_amount = fields.Float(compute="_compute_totals", digits=0)
     total_asset_above_amount = fields.Float(compute="_compute_totals", digits=0)
     total_asset_below_amount = fields.Float(compute="_compute_totals", digits=0)
@@ -1218,6 +1231,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
 
     @api.depends(
         "line_ids.material_amount",
+        "line_ids.service_amount",
         "line_ids.asset_above_amount",
         "line_ids.asset_below_amount",
         "line_ids.construction_amount",
@@ -1226,6 +1240,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
     def _compute_totals(self):
         for wizard in self:
             wizard.total_material_amount = sum(wizard.line_ids.mapped("material_amount"))
+            wizard.total_service_amount = sum(wizard.line_ids.mapped("service_amount"))
             wizard.total_asset_amount = sum(wizard.line_ids.mapped("asset_amount"))
             wizard.total_asset_above_amount = sum(
                 wizard.line_ids.mapped("asset_above_amount")
@@ -1239,6 +1254,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
             wizard.total_project_amount = sum(wizard.line_ids.mapped("project_amount"))
             wizard.total_amount = (
                 wizard.total_material_amount
+                + wizard.total_service_amount
                 + wizard.total_asset_above_amount
                 + wizard.total_asset_below_amount
                 + wizard.total_construction_amount
@@ -1261,9 +1277,9 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
         self.ensure_one()
         if self.form_type_id:
             section = self.form_type_id._get_primary_section()
-            if section in ("material", "asset", "construction", "project"):
+            if section in COVER_SECTIONS:
                 return (section,)
-        return ("material", "asset", "construction", "project")
+        return COVER_SECTIONS
 
     def _base_line_domain(self):
         self.ensure_one()
@@ -1331,6 +1347,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
                     "analytic_account_id": analytic.id,
                     "department_name": analytic.name or "",
                     "material_amount": 0.0,
+                    "service_amount": 0.0,
                     "asset_above_amount": 0.0,
                     "asset_below_amount": 0.0,
                     "construction_amount": 0.0,
@@ -1340,6 +1357,8 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
             amount = line.total_amount or 0.0
             if line.section_key == "material":
                 vals["material_amount"] += amount
+            elif line.section_key == "service":
+                vals["service_amount"] += amount
             elif line.section_key == "construction":
                 vals["construction_amount"] += amount
             elif line.section_key == "project":
@@ -1356,6 +1375,7 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
         for vals in sorted(grouped.values(), key=lambda item: item["department_name"]):
             if not (
                 vals["material_amount"]
+                or vals["service_amount"]
                 or vals["asset_above_amount"]
                 or vals["asset_below_amount"]
                 or vals["construction_amount"]
@@ -1452,19 +1472,20 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
 
         worksheet.set_column(0, 0, 6)
         worksheet.set_column(1, 1, 42)
-        worksheet.set_column(2, 6, 18)
+        worksheet.set_column(2, 7, 18)
 
         budget_name = self.annual_budget_id.display_name or self.fiscal_year or ""
         title = (
             "รายละเอียดคำขอตั้งแผนเงินบำรุง โรงพยาบาลวชิระภูเก็ต "
             f"งบประมาณ {budget_name}"
         )
-        worksheet.merge_range(0, 0, 0, 6, title, title_fmt)
+        worksheet.merge_range(0, 0, 0, 7, title, title_fmt)
         worksheet.merge_range(1, 0, 2, 0, "ลำดับ", header_fmt)
         worksheet.merge_range(1, 1, 2, 1, "หน่วยงาน/กลุ่มงาน", header_fmt)
-        for col, label in enumerate(("วัสดุ", "ครุภัณฑ์", "สิ่งก่อสร้าง", "โครงการ"), start=2):
+        labels = ("วัสดุ", "ใช้สอย", "ครุภัณฑ์", "สิ่งก่อสร้าง", "โครงการ")
+        for col, label in enumerate(labels, start=2):
             worksheet.merge_range(1, col, 2, col, label, header_fmt)
-        worksheet.merge_range(1, 6, 2, 6, "รวมทั้งหมด", total_header_fmt)
+        worksheet.merge_range(1, 7, 2, 7, "รวมทั้งหมด", total_header_fmt)
 
         row = 3
         for index, line in enumerate(
@@ -1474,18 +1495,20 @@ class DepartmentalBudgetCoverWizard(models.TransientModel):
             worksheet.write(row, 0, index, center_fmt)
             worksheet.write(row, 1, line.department_name or "", cell_fmt)
             worksheet.write_number(row, 2, line.material_amount or 0.0, money_fmt)
-            worksheet.write_number(row, 3, line.asset_amount or 0.0, money_fmt)
-            worksheet.write_number(row, 4, line.construction_amount or 0.0, money_fmt)
-            worksheet.write_number(row, 5, line.project_amount or 0.0, money_fmt)
-            worksheet.write_number(row, 6, line.total_amount or 0.0, money_fmt)
+            worksheet.write_number(row, 3, line.service_amount or 0.0, money_fmt)
+            worksheet.write_number(row, 4, line.asset_amount or 0.0, money_fmt)
+            worksheet.write_number(row, 5, line.construction_amount or 0.0, money_fmt)
+            worksheet.write_number(row, 6, line.project_amount or 0.0, money_fmt)
+            worksheet.write_number(row, 7, line.total_amount or 0.0, money_fmt)
             row += 1
 
         worksheet.merge_range(row, 0, row, 1, "รวม", total_label_fmt)
         worksheet.write_number(row, 2, self.total_material_amount or 0.0, total_money_fmt)
-        worksheet.write_number(row, 3, self.total_asset_amount or 0.0, total_money_fmt)
-        worksheet.write_number(row, 4, self.total_construction_amount or 0.0, total_money_fmt)
-        worksheet.write_number(row, 5, self.total_project_amount or 0.0, total_money_fmt)
-        worksheet.write_number(row, 6, self.total_amount or 0.0, total_money_fmt)
+        worksheet.write_number(row, 3, self.total_service_amount or 0.0, total_money_fmt)
+        worksheet.write_number(row, 4, self.total_asset_amount or 0.0, total_money_fmt)
+        worksheet.write_number(row, 5, self.total_construction_amount or 0.0, total_money_fmt)
+        worksheet.write_number(row, 6, self.total_project_amount or 0.0, total_money_fmt)
+        worksheet.write_number(row, 7, self.total_amount or 0.0, total_money_fmt)
 
         workbook.close()
         output.seek(0)
@@ -1538,6 +1561,11 @@ class DepartmentalBudgetCoverLine(models.TransientModel):
         digits=0,
         readonly=True,
     )
+    service_amount = fields.Float(
+        string="ใช้สอย",
+        digits=0,
+        readonly=True,
+    )
     asset_above_amount = fields.Float(
         string="ครุภัณฑ์ 100,000 บาทขึ้นไป",
         digits=0,
@@ -1573,6 +1601,7 @@ class DepartmentalBudgetCoverLine(models.TransientModel):
 
     @api.depends(
         "material_amount",
+        "service_amount",
         "asset_above_amount",
         "asset_below_amount",
         "construction_amount",
@@ -1583,6 +1612,7 @@ class DepartmentalBudgetCoverLine(models.TransientModel):
             line.asset_amount = line.asset_above_amount + line.asset_below_amount
             line.total_amount = (
                 line.material_amount
+                + line.service_amount
                 + line.asset_above_amount
                 + line.asset_below_amount
                 + line.construction_amount

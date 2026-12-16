@@ -44,7 +44,7 @@
                 <field name="budget_section_key" readonly="state != 'draft'"/>
                 <field name="budget_analytic_account_id" readonly="state != 'draft'"/>
                 <field name="budget_group_id" readonly="state != 'draft'"
-                       invisible="budget_section_key != 'material'"/>
+                       invisible="budget_section_key not in ('material', 'service')"/>
                 <field name="budget_fund_source_id" readonly="state != 'draft'"/>
                 <field name="budget_post_id" readonly="state != 'draft'"
                        domain="[('company_id', '=', company_id)]"/>
@@ -108,7 +108,7 @@
                                    readonly="state != 'draft'"/>
                             <field name="budget_analytic_account_id" readonly="state != 'draft'"/>
                             <field name="budget_group_id" readonly="state != 'draft'"
-                                   invisible="budget_section_key != 'material'"/>
+                                   invisible="budget_section_key not in ('material', 'service')"/>
                             <field name="budget_fund_source_id" readonly="state != 'draft'"/>
                             <field name="budget_post_id" readonly="state != 'draft'"
                                    domain="[('company_id', '=', company_id)]"/>

@@ -4,6 +4,8 @@ from datetime import datetime
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
+from .departmental_budget_request import SUPPLY_SECTIONS
+
 _logger = logging.getLogger(__name__)
 
 
@@ -55,13 +57,14 @@ class PurchaseRequest(models.Model):
     budget_section_key = fields.Selection(
         selection=[
             ("material", "วัสดุ"),
+            ("service", "ใช้สอย"),
             ("asset", "ครุภัณฑ์"),
             ("project", "โครงการ"),
             ("construction", "ก่อสร้าง"),
         ],
         string="ประเภทสิ่งที่จะซื้อ",
         tracking=True,
-        help="วัสดุ / ครุภัณฑ์ / โครงการ / ก่อสร้าง ตามหมวดงบประมาณ",
+        help="วัสดุ / ใช้สอย / ครุภัณฑ์ / โครงการ / ก่อสร้าง ตามหมวดงบประมาณ",
     )
     # Deprecated: kept for DB compatibility after switching to budget_section_key
     budget_form_type_id = fields.Many2one(
@@ -190,7 +193,7 @@ class PurchaseRequest(models.Model):
         groups = details.mapped("budget_group_id") | lines.mapped("budget_group_id")
         if len(posts) == 1:
             vals["budget_post_id"] = posts.id
-        if section == "material" and len(groups) == 1:
+        if section in SUPPLY_SECTIONS and len(groups) == 1:
             vals["budget_group_id"] = groups.id
         return vals
 
@@ -224,7 +227,7 @@ class PurchaseRequest(models.Model):
     @api.onchange("budget_section_key")
     def _onchange_budget_section_key(self):
         """Clear material group when not purchasing supplies/material."""
-        if self.budget_section_key and self.budget_section_key != "material":
+        if self.budget_section_key and self.budget_section_key not in SUPPLY_SECTIONS:
             self.budget_group_id = False
 
     @api.depends("state", "budget_check_state")
@@ -269,7 +272,7 @@ class PurchaseRequest(models.Model):
     def _requires_budget_group(self):
         """กลุ่มงบประมาณ (วัสดุ) ใช้เฉพาะเมื่อประเภทสิ่งที่จะซื้อเป็นวัสดุ."""
         self.ensure_one()
-        return self.budget_section_key == "material"
+        return self.budget_section_key in SUPPLY_SECTIONS
 
     def _format_budget_amount(self, amount):
         self.ensure_one()
@@ -415,7 +418,7 @@ class PurchaseRequest(models.Model):
     def _uses_product_allocation_check(self):
         """วัสดุ/ครุภัณฑ์ เช็คงบจากยอดจัดสรรของสินค้า ไม่ใช้ก้อนหมวดทั้งก้อน."""
         self.ensure_one()
-        return self.budget_section_key in ("material", "asset")
+        return self.budget_section_key in SUPPLY_SECTIONS + ("asset",)
 
     def _allocation_check_date(self):
         self.ensure_one()
@@ -539,7 +542,7 @@ class PurchaseRequest(models.Model):
                 )[:1]
                 if detail:
                     return detail.unit_price
-            if self.budget_section_key != "material":
+            if self.budget_section_key not in SUPPLY_SECTIONS:
                 asset_line = plan.sudo().line_ids.filtered(
                     lambda l: l.asset_product_id == product.product_tmpl_id and l.unit_price > 0
                 )[:1]
@@ -578,7 +581,7 @@ class PurchaseRequest(models.Model):
             )
             if detail:
                 return detail.unit_price or 0.0
-        if self.budget_section_key != "material":
+        if self.budget_section_key not in SUPPLY_SECTIONS:
             domain = [
                 ("asset_product_id", "=", product.product_tmpl_id.id),
                 ("request_id.state", "=", "approved"),

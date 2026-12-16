@@ -13,6 +13,7 @@ TH_MONTHS_FULL = [
 
 SECTIONS = [
     ("material", "งบดำเนินงาน (วัสดุ)", "#10b981"),
+    ("service", "งบดำเนินงาน (ใช้สอย)", "#0ea5e9"),
     ("asset", "งบลงทุน: ครุภัณฑ์", "#6366f1"),
     ("construction", "งบลงทุน: ที่ดินและสิ่งก่อสร้าง", "#f59e0b"),
     ("project", "โครงการ / กิจกรรม", "#ec4899"),
@@ -509,10 +510,11 @@ class VpkBudgetMonitor(models.AbstractModel):
     def _item_category(self, section, request, req_line, blines):
         line = blines[:1]
         multiyear = line.multiyear_line_id.multiyear_id if line and line.multiyear_line_id else False
-        if section == "material":
+        if section in ("material", "service"):
             group = (req_line.budget_group_id if req_line else False) or line.budget_group_id
             sub = (req_line.material_sub_type_id if req_line else False) or line.material_sub_type_id
-            category = group.name if group else _("วัสดุอื่น ๆ")
+            default = _("ใช้สอยอื่น ๆ") if section == "service" else _("วัสดุอื่น ๆ")
+            category = group.name if group else default
             name = (sub.name if sub else "") or (req_line.item_name if req_line else "") or line.general_budget_id.name or category
             return category, name
         if section == "asset":

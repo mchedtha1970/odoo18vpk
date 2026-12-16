@@ -41,7 +41,13 @@
                                     <img class="o_vpk_user_avatar" t-att-src="userAvatar" alt="User"/>
                                 </div>
                                 <div class="o_vpk_user_info">
-                                    <span class="o_vpk_user_name" t-esc="userName"/>
+                                    <span class="o_vpk_user_name" t-esc="userName" t-att-title="userName"/>
+                                    <span
+                                        t-if="userDepartments"
+                                        class="o_vpk_user_department"
+                                        t-esc="userDepartments"
+                                        t-att-title="'หน่วยงานที่รับผิดชอบ: ' + userDepartments"
+                                    />
                                     <span class="o_vpk_user_greeting" t-esc="greeting"/>
                                 </div>
                             </button>

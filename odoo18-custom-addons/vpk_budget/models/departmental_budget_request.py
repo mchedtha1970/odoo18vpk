@@ -6,6 +6,9 @@ from odoo.exceptions import UserError, ValidationError
 
 from .budget_budget import TH_MONTHS
 
+SUPPLY_SECTIONS = ("material", "service")
+SUPPLY_LINE_TYPES = ("supplies_budget", "service_budget")
+
 
 class DepartmentalBudgetRequest(models.Model):
     _name = "departmental.budget.request"
@@ -165,7 +168,7 @@ class DepartmentalBudgetRequest(models.Model):
     material_line_ids = fields.One2many(
         comodel_name="departmental.budget.request.line",
         inverse_name="request_id",
-        domain=[("budget_type_id.section_key", "=", "material")],
+        domain=[("budget_type_id.section_key", "in", SUPPLY_SECTIONS)],
         copy=True,
     )
     material_detail_ids = fields.One2many(
@@ -230,12 +233,14 @@ class DepartmentalBudgetRequest(models.Model):
         column1="request_id",
         column2="budget_post_id",
         string="หมวดงบประมาณ",
-        domain=(
-            "[('company_id', 'in', [False, company_id]),"
-            " '|', ('section_key', '=', False), ('section_key', '=', form_section_key)]"
-        ),
+        domain="[('id', 'in', allowed_budget_post_ids)]",
         copy=False,
         help="เลือกได้มากกว่า 1 หมวด ระบบจะโหลดรายการของทุกหมวดที่เลือก",
+    )
+    allowed_budget_post_ids = fields.Many2many(
+        comodel_name="account.budget.post",
+        string="หมวดงบประมาณที่เลือกได้",
+        compute="_compute_allowed_budget_post_ids",
     )
     load_budget_post_id = fields.Many2one(
         comodel_name="account.budget.post",
@@ -350,6 +355,7 @@ class DepartmentalBudgetRequest(models.Model):
 
         category_totals = {
             "material": {"label": "วัสดุ", "amount": 0.0, "color": "#1b6f60"},
+            "service": {"label": "ใช้สอย", "amount": 0.0, "color": "#3b82a0"},
             "asset_above": {"label": "ครุภัณฑ์ 100,000 บาทขึ้นไป", "amount": 0.0, "color": "#243037"},
             "asset_below": {"label": "ครุภัณฑ์ต่ำกว่า 100,000 บาท", "amount": 0.0, "color": "#5f8f86"},
             "construction": {"label": "สิ่งก่อสร้าง", "amount": 0.0, "color": "#d9783c"},
@@ -529,6 +535,7 @@ class DepartmentalBudgetRequest(models.Model):
         exclusive_by_code = {
             "asset": "asset",
             "material_budget": "material",
+            "service_budget": "service",
             "construction": "construction",
             "project": "project",
         }
@@ -537,13 +544,13 @@ class DepartmentalBudgetRequest(models.Model):
             exclusive = exclusive_by_code.get(form_type.code) if form_type else False
             if exclusive:
                 rec.show_asset_lines = exclusive == "asset"
-                rec.show_material_lines = exclusive == "material"
+                rec.show_material_lines = exclusive in SUPPLY_SECTIONS
                 rec.show_construction_lines = exclusive == "construction"
                 rec.show_project_lines = exclusive == "project"
                 continue
             rec.show_asset_lines = form_type.has_section("asset") if form_type else False
-            rec.show_material_lines = (
-                form_type.has_section("material") if form_type else False
+            rec.show_material_lines = bool(form_type) and any(
+                form_type.has_section(section) for section in SUPPLY_SECTIONS
             )
             rec.show_construction_lines = (
                 form_type.has_section("construction") if form_type else False
@@ -579,6 +586,13 @@ class DepartmentalBudgetRequest(models.Model):
                 form_type._get_primary_section() if form_type else False
             )
 
+    @api.depends("form_type_id", "form_type_id.budget_post_ids", "company_id", "form_section_key")
+    def _compute_allowed_budget_post_ids(self):
+        for rec in self:
+            rec.allowed_budget_post_ids = rec.form_type_id._allowed_budget_posts(
+                rec.company_id
+            )
+
     @api.depends_context("default_form_type_id")
     def _compute_is_form_type_locked(self):
         locked = bool(self.env.context.get("default_form_type_id"))
@@ -593,6 +607,13 @@ class DepartmentalBudgetRequest(models.Model):
 
     def _form_has_line_type(self, *line_types):
         return any(self._form_has_budget_type_code(code) for code in line_types)
+
+    @api.model
+    def _supply_line_type_code(self, form_type):
+        """Budget type code of product-based lines: ใช้สอย forms are kept apart from วัสดุ."""
+        if form_type and form_type.has_section("service"):
+            return "service_budget"
+        return "supplies_budget"
 
     @api.model
     def _fiscal_year_to_be(self, fiscal_year):
@@ -671,7 +692,7 @@ class DepartmentalBudgetRequest(models.Model):
     def _compute_material_sub_type_ids(self):
         for rec in self:
             material_types = rec.line_ids.filtered(
-                lambda line: line.line_type == "supplies_budget"
+                lambda line: line.line_type in SUPPLY_LINE_TYPES
             ).mapped("material_sub_type_id")
             rec.material_sub_type_ids = material_types
 
@@ -679,7 +700,7 @@ class DepartmentalBudgetRequest(models.Model):
     def _compute_budget_group_ids(self):
         for rec in self:
             budget_groups = rec.line_ids.filtered(
-                lambda line: line.line_type == "supplies_budget"
+                lambda line: line.line_type in SUPPLY_LINE_TYPES
             ).mapped("budget_group_id")
             rec.budget_group_ids = budget_groups
 
@@ -773,7 +794,7 @@ class DepartmentalBudgetRequest(models.Model):
             lambda detail: detail.material_sub_type_id
             and detail.material_sub_type_id not in existing
         )
-        if not missing or not self._form_has_line_type("supplies_budget"):
+        if not missing or not self._form_has_line_type(*SUPPLY_LINE_TYPES):
             return
         request = self.with_context(
             skip_budget_request_lock=True, skip_material_detail_sync=True
@@ -801,7 +822,9 @@ class DepartmentalBudgetRequest(models.Model):
             if vals:
                 existing.with_context(skip_budget_request_lock=True).write(vals)
             return existing
-        budget_type = self._budget_type_from_code("supplies_budget")
+        budget_type = self._budget_type_from_code(
+            self._supply_line_type_code(self.form_type_id)
+        )
         return self.env["departmental.budget.request.line"].create(
             {
                 "request_id": self.id,
@@ -1392,7 +1415,7 @@ class DepartmentalBudgetRequest(models.Model):
         if line._is_asset_line():
             qty = line._get_asset_request_quantity() or line.requested_quantity or 0.0
             return qty * (line.unit_price or 0.0)
-        if line.section_key == "material" or line.line_type == "supplies_budget":
+        if line.section_key in SUPPLY_SECTIONS or line.line_type in SUPPLY_LINE_TYPES:
             return line.requested_plan_amount or line.total_amount or 0.0
         return line.total_amount or 0.0
 
@@ -1795,7 +1818,7 @@ class DepartmentalBudgetRequest(models.Model):
 
         seed = (
             line.material_sub_type_id.id
-            if line.line_type == "supplies_budget" and line.material_sub_type_id
+            if line.line_type in SUPPLY_LINE_TYPES and line.material_sub_type_id
             else line.id
         )
         base_amount = (
@@ -1819,7 +1842,7 @@ class DepartmentalBudgetRequest(models.Model):
             amount = round(base_amount * multiplier, 2)
             subtype_id = (
                 line.material_sub_type_id.id
-                if line.line_type == "supplies_budget" and line.material_sub_type_id
+                if line.line_type in SUPPLY_LINE_TYPES and line.material_sub_type_id
                 else False
             )
             ref = (
@@ -2559,9 +2582,15 @@ class DepartmentalBudgetRequest(models.Model):
 
     @api.model
     def _normalize_line_type_commands(self, vals):
+        form_type = (
+            self.env["vpk.budget.request.form.type"].browse(vals["form_type_id"])
+            if vals.get("form_type_id")
+            else self[:1].form_type_id
+        )
+        supply_code = self._supply_line_type_code(form_type)
         line_type_by_field = {
             "asset_line_ids": "asset_budget",
-            "material_line_ids": "supplies_budget",
+            "material_line_ids": supply_code,
             "construction_line_ids": "construction_budget",
             "project_line_ids": "project_budget",
         }
@@ -2579,9 +2608,10 @@ class DepartmentalBudgetRequest(models.Model):
                 ):
                     command_vals = dict(command[2])
                     if not command_vals.get("budget_type_id"):
-                        budget_type = self._budget_type_from_code(
-                            command_vals.get("line_type") or line_type_code
-                        )
+                        code = command_vals.get("line_type") or line_type_code
+                        if field_name == "material_line_ids":
+                            code = line_type_code
+                        budget_type = self._budget_type_from_code(code)
                         if budget_type:
                             command_vals["budget_type_id"] = budget_type.id
                     command_vals.pop("line_type", None)
@@ -3202,7 +3232,7 @@ class DepartmentalBudgetRequestLine(models.Model):
     )
     def _compute_total_amount(self):
         for rec in self:
-            if rec.section_key == "material":
+            if rec.section_key in SUPPLY_SECTIONS:
                 rec.total_amount = rec.requested_plan_amount
             elif rec._is_asset_line():
                 qty = rec._get_asset_request_quantity() or rec.requested_quantity or 0.0
@@ -3404,7 +3434,7 @@ class DepartmentalBudgetRequestLine(models.Model):
             prior_line = line._find_prior_approved_request_line(current_be - 1)
             if prior_line:
                 line.usage_prior_request_name = prior_line.request_id.name
-                if prior_line.line_type == "supplies_budget":
+                if prior_line.line_type in SUPPLY_LINE_TYPES:
                     line.usage_prior_plan_amount = prior_line.prior_year_plan_amount
                     line.usage_prior_disbursed_amount = prior_line.disbursed_amount
                     line.usage_prior_remaining_amount = prior_line.remaining_amount
@@ -3414,7 +3444,7 @@ class DepartmentalBudgetRequestLine(models.Model):
                     line.usage_prior_remaining_amount = (
                         prior_line.total_amount - line.usage_actual_y1
                     )
-            elif line.line_type == "supplies_budget":
+            elif line.line_type in SUPPLY_LINE_TYPES:
                 line.usage_prior_plan_amount = line.prior_year_plan_amount
                 line.usage_prior_disbursed_amount = line.disbursed_amount
                 line.usage_prior_remaining_amount = line.remaining_amount
@@ -3438,7 +3468,7 @@ class DepartmentalBudgetRequestLine(models.Model):
             date_to,
             "{" + ",".join(map(str, account_ids)) + "}",
         ]
-        if self.line_type == "supplies_budget" and self.material_sub_type_id:
+        if self.line_type in SUPPLY_LINE_TYPES and self.material_sub_type_id:
             query += " AND material_sub_type_id = %s"
             params.append(self.material_sub_type_id.id)
         self.env.cr.execute(query, tuple(params))
@@ -3461,7 +3491,7 @@ class DepartmentalBudgetRequestLine(models.Model):
             ("budget_post_id", "=", self.budget_post_id.id),
             ("id", "!=", self.id),
         ]
-        if self.line_type == "supplies_budget" and self.material_sub_type_id:
+        if self.line_type in SUPPLY_LINE_TYPES and self.material_sub_type_id:
             domain.append(("material_sub_type_id", "=", self.material_sub_type_id.id))
         elif self.item_name:
             domain.append(("item_name", "=", self.item_name))
@@ -3469,7 +3499,7 @@ class DepartmentalBudgetRequestLine(models.Model):
 
     def action_apply_usage_history_to_material_line(self):
         for line in self:
-            if line.line_type != "supplies_budget":
+            if line.line_type not in SUPPLY_LINE_TYPES:
                 continue
             vals = {}
             if line.usage_prior_plan_amount:
@@ -3507,7 +3537,7 @@ class DepartmentalBudgetRequestLine(models.Model):
         for rec in self:
             if not rec.budget_post_id:
                 raise ValidationError(_("Please specify budget category."))
-            if rec.line_type == "supplies_budget":
+            if rec.line_type in SUPPLY_LINE_TYPES:
                 if not rec.budget_group_id:
                     raise ValidationError(
                         _("Please specify budget group for material budget lines.")

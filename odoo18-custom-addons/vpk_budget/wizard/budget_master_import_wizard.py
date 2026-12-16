@@ -26,6 +26,8 @@ SECTION_KEY_MAP = {
     "material": "material",
     "พัสดุ": "material",
     "วัสดุ": "material",
+    "service": "service",
+    "ใช้สอย": "service",
     "asset": "asset",
     "ครุภัณฑ์": "asset",
     "construction": "construction",

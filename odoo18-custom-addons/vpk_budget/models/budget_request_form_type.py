@@ -1,4 +1,27 @@
+import logging
+
 from odoo import api, fields, models
+
+_logger = logging.getLogger(__name__)
+
+SECTION_ORDER = ("material", "service", "asset", "construction", "project")
+
+SERVICE_FORM_CODE = "service_budget"
+SERVICE_BUDGET_TYPE_CODE = "service_budget"
+SERVICE_GROUP_CODE = "SERVICE"
+SERVICE_GROUP_NAME = "ค่าใช้สอย"
+SERVICE_CATEG_ROOT = "หมวดใช้สอย"
+# (subtype code, subtype name, product category under SERVICE_CATEG_ROOT)
+SERVICE_SUBTYPES = [
+    ("SVC_HIRE", "ค่าจ้างเหมาบริการ", "ค่าจ้างเหมาบริการ"),
+    ("SVC_REPAIR", "ค่าจ้างซ่อม", "ค่าจ้างซ่อม"),
+    ("SVC_MAINT", "ค่าจ้างบำรุงรักษา", "ค่าจ้างบำรุงรักษา"),
+    ("SVC_RENT", "ค่าเช่า", "ค่าเช่า"),
+    ("SVC_DESIGN", "ค่าจ้างออกแบบ", "ค่าจ้างออกแบบ"),
+    ("SVC_MOVE", "ค่าจ้างย้ายและค่าจ้างติดตั้ง", "ค่าจ้างย้ายและค่าจ้างติดตั้ง"),
+    ("SVC_CONSULT", "ค่าจ้างที่ปรึกษา", "ค่าจ้างที่ปรึกษา"),
+    ("SVC_OTHER", "ค่าใช้สอยอื่น", "ค่าใช้สอย"),
+]
 
 
 class BudgetRequestFormType(models.Model):
@@ -23,6 +46,11 @@ class BudgetRequestFormType(models.Model):
     allowed_line_type_codes = fields.Char(
         compute="_compute_allowed_line_type_codes",
         store=True,
+    )
+    budget_post_ids = fields.One2many(
+        comodel_name="account.budget.post",
+        inverse_name="form_type_id",
+        string="หมวดงบประมาณ",
     )
     request_action_id = fields.Many2one(
         comodel_name="ir.actions.act_window",
@@ -86,16 +114,145 @@ class BudgetRequestFormType(models.Model):
     def _get_summary_menu_name(self):
         self.ensure_one()
         labels = {
-            "material": "หมวดวัสดุ",
+            "material_budget": "หมวดวัสดุ",
+            SERVICE_FORM_CODE: "หมวดใช้สอย",
             "asset": "หมวดพัสดุ",
             "construction": "ก่อสร้าง",
             "project": "โครงการ",
         }
-        return labels.get(self._get_primary_section()) or self._get_request_menu_name()
+        return labels.get(self.code) or self._get_request_menu_name()
+
+    def _allowed_budget_posts(self, company=None):
+        """Budget posts selectable in requests of this form type."""
+        Post = self.env["account.budget.post"]
+        if not self:
+            return Post.browse()
+        self.ensure_one()
+        domain = []
+        if company:
+            domain.append(("company_id", "in", [False, company.id]))
+        section = self._get_primary_section()
+        if section:
+            domain += ["|", ("section_key", "=", False), ("section_key", "=", section)]
+        own = Post.search(domain + [("form_type_id", "=", self.id)])
+        if own:
+            return own
+        return Post.search(domain + [("form_type_id", "=", False)])
+
+    @api.model
+    def _vpk_ensure_service_budget_form(self):
+        """Create the ใช้สอย request form with its group, subtypes and budget posts."""
+        Category = self.env["product.category"]
+        root = Category.search([("complete_name", "=", SERVICE_CATEG_ROOT)], limit=1)
+        if not root:
+            _logger.warning("Skip ใช้สอย budget form: missing category %s", SERVICE_CATEG_ROOT)
+            return self.browse()
+        BudgetType = self.env["vpk.budget.type"].with_context(active_test=False)
+        budget_type = BudgetType.search([("code", "=", SERVICE_BUDGET_TYPE_CODE)], limit=1)
+        if not budget_type:
+            budget_type = BudgetType.create(
+                {
+                    "name": "ใช้สอย",
+                    "code": SERVICE_BUDGET_TYPE_CODE,
+                    "section_key": "service",
+                    "sequence": 15,
+                }
+            )
+
+        form = self.with_context(active_test=False).search(
+            [("code", "=", SERVICE_FORM_CODE)], limit=1
+        )
+        if form:
+            # Earlier versions put the ใช้สอย form on the วัสดุ budget type.
+            supplies = form.line_type_ids.filtered(
+                lambda line: line.budget_type_id.code == "supplies_budget"
+            )
+            if supplies:
+                supplies.write({"budget_type_id": budget_type.id})
+            elif not form.line_type_ids:
+                form.line_type_ids = [
+                    (0, 0, {"budget_type_id": budget_type.id, "name": "ใช้สอย"})
+                ]
+            self.env["departmental.budget.request.line"].with_context(
+                active_test=False
+            ).search(
+                [
+                    ("request_id.form_type_id", "=", form.id),
+                    ("budget_type_id.code", "=", "supplies_budget"),
+                ]
+            ).with_context(skip_budget_request_lock=True).write(
+                {"budget_type_id": budget_type.id}
+            )
+            form.budget_post_ids.filtered(
+                lambda post: post.section_key != "service"
+            ).write({"section_key": "service"})
+        else:
+            form = self.create(
+                {
+                    "name": "แบบฟอร์มตั้งงบหมวดใช้สอย",
+                    "code": SERVICE_FORM_CODE,
+                    "sequence": 15,
+                    "line_type_ids": [
+                        (0, 0, {"budget_type_id": budget_type.id, "name": "ใช้สอย"})
+                    ],
+                }
+            )
+
+        Group = self.env["vpk.budget.group"].with_context(active_test=False)
+        group = Group.search([("code", "=", SERVICE_GROUP_CODE)], limit=1)
+        if not group:
+            group = Group.create(
+                {
+                    "name": SERVICE_GROUP_NAME,
+                    "code": SERVICE_GROUP_CODE,
+                    "sequence": 100,
+                    "product_categ_id": root.id,
+                }
+            )
+
+        SubType = self.env["vpk.budget.material.sub.type"].with_context(active_test=False)
+        Post = self.env["account.budget.post"].with_context(active_test=False)
+        company = self.env.company
+        for seq, (code, name, categ_name) in enumerate(SERVICE_SUBTYPES, start=1):
+            categ = Category.search(
+                [("complete_name", "=", f"{SERVICE_CATEG_ROOT} / {categ_name}")], limit=1
+            )
+            subtype = SubType.search(
+                [("budget_group_id", "=", group.id), ("code", "=", code)], limit=1
+            )
+            if not subtype:
+                subtype = SubType.create(
+                    {
+                        "name": name,
+                        "code": code,
+                        "sequence": seq * 10,
+                        "budget_group_id": group.id,
+                        "product_categ_id": categ.id or False,
+                    }
+                )
+            post_name = f"หมวด{SERVICE_GROUP_NAME} - {SERVICE_GROUP_NAME} - {name}"
+            if Post.search_count([("name", "=", post_name), ("company_id", "=", company.id)]):
+                continue
+            categs = Category.search([("id", "child_of", categ.id)]) if categ else root
+            accounts = categs.mapped("property_account_expense_categ_id")
+            if not accounts:
+                _logger.warning("Skip budget post %s: no expense account on %s", post_name, categ_name)
+                continue
+            Post.create(
+                {
+                    "name": post_name,
+                    "company_id": company.id,
+                    "account_ids": [(6, 0, accounts.ids)],
+                    "section_key": "service",
+                    "product_categ_id": categ.id or root.id,
+                    "form_type_id": form.id,
+                }
+            )
+        return form
 
     def _get_primary_section(self):
         self.ensure_one()
-        for section_key in ("material", "asset", "construction", "project"):
+        for section_key in SECTION_ORDER:
             if self.has_section(section_key):
                 return section_key
         return False
@@ -192,7 +349,7 @@ class BudgetRequestFormType(models.Model):
         ):
             menu_name = form_type._get_request_menu_name()
             form_section = False
-            for section_key in ("material", "asset", "construction", "project"):
+            for section_key in SECTION_ORDER:
                 if form_type.has_section(section_key):
                     form_section = section_key
                     break

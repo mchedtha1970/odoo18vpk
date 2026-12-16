@@ -104,6 +104,7 @@
                             <field name="form_type_code" invisible="1"/>
                             <field name="show_asset_lines" invisible="1"/>
                             <field name="show_material_lines" invisible="1"/>
+                            <field name="form_section_key" invisible="1"/>
                             <field name="show_construction_lines" invisible="1"/>
                             <field name="show_project_lines" invisible="1"/>
                             <field name="has_material_details" invisible="1"/>
@@ -288,6 +289,7 @@
                             <field name="usage_history_be_y2" invisible="1"/>
                             <field name="usage_history_be_y1" invisible="1"/>
                             <field name="plan_year_be" invisible="1"/>
+                            <field name="allowed_budget_post_ids" invisible="1"/>
                             <field
                                 name="material_detail_ids"
                                 context="{'vpk_usage_fiscal_year': fiscal_year}"
@@ -311,7 +313,7 @@
                                         name="budget_post_id"
                                         string="หมวดงบประมาณ"
                                         options="{'no_create': True, 'no_open': True}"
-                                        domain="[('company_id', 'in', [False, company_id]), '|', ('section_key', '=', False), ('section_key', '=', form_section_key)]"
+                                        domain="[('id', 'in', parent.allowed_budget_post_ids)]"
                                         readonly="not parent.can_edit_request_content"
                                     />
                                     <field name="budget_group_id" string="กลุ่มวัสดุ" readonly="1" optional="hide"/>
@@ -371,7 +373,7 @@
                         <page string="แบบตั้งงบภาพรวม" invisible="not show_material_lines">
                             <field
                                 name="material_line_ids"
-                                context="{'default_line_type': 'supplies_budget'}"
+                                context="{'default_line_type': 'service_budget' if form_section_key == 'service' else 'supplies_budget'}"
                                 readonly="not can_edit_request_content and not can_edit_allocation"
                             >
                                 <list editable="bottom">
@@ -656,7 +658,7 @@
                     string="กลุ่มครุภัณฑ์"
                     widget="many2many_tags"
                     optional="show"
-                    column_invisible="context.get('vpk_budget_form_section') == 'material'"
+                    column_invisible="context.get('vpk_budget_form_section') in ('material', 'service')"
                 />
                 <field name="annual_budget_id"/>
                 <field name="fund_source_id" string="แหล่งเงิน"/>

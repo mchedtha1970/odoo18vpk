@@ -188,6 +188,7 @@
                             <field name="sequence" column_invisible="1"/>
                             <field name="department_name"/>
                             <field name="material_amount" sum="รวมวัสดุ"/>
+                            <field name="service_amount" sum="รวมใช้สอย"/>
                             <field name="asset_amount" sum="รวมครุภัณฑ์"/>
                             <field name="construction_amount" sum="รวมสิ่งก่อสร้าง"/>
                             <field name="project_amount" sum="รวมโครงการ"/>
@@ -196,6 +197,7 @@
                     </field>
                     <group class="oe_subtotal_footer" invisible="not line_ids">
                         <field name="total_material_amount"/>
+                        <field name="total_service_amount"/>
                         <field name="total_asset_amount"/>
                         <field name="total_construction_amount"/>
                         <field name="total_project_amount"/>

@@ -18,7 +18,7 @@
         <field name="name">vpk.budget.request.form.type.form</field>
         <field name="model">vpk.budget.request.form.type</field>
         <field name="arch" type="xml">
-            <form string="แบบฟอร์มคำของบ">
+            <form string="แบบฟอร์มคำของบ" class="o_vpk_budget_form">
                 <sheet>
                     <field name="active" invisible="1"/>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
@@ -38,14 +38,32 @@
                         กำหนด Line Type ที่ต้องการแสดงในคำของบประมาณ
                         — แบบตั้งงบพัสดุ / ครุภัณฑ์ / ก่อสร้าง / โครงการ
                     </div>
-                    <field name="line_type_ids">
-                        <list editable="bottom">
-                            <field name="sequence" widget="handle"/>
-                            <field name="budget_type_id"/>
-                            <field name="line_type" column_invisible="1"/>
-                            <field name="name" optional="show"/>
-                        </list>
-                    </field>
+                    <notebook>
+                        <page string="ประเภทงบประมาณ" name="line_types">
+                            <field name="line_type_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="budget_type_id"/>
+                                    <field name="line_type" column_invisible="1"/>
+                                    <field name="name" optional="show"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="หมวดงบประมาณ" name="budget_posts">
+                            <div class="text-muted mb-2">
+                                ถ้ามีหมวดงบผูกไว้ แบบฟอร์มนี้จะแสดงเฉพาะหมวดงบในรายการนี้
+                                ถ้าไม่มี จะแสดงหมวดงบตามกลุ่มแบบฟอร์มที่ยังไม่ผูกกับแบบฟอร์มใด
+                            </div>
+                            <field name="budget_post_ids" context="{'default_form_type_id': id}">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="section_key"/>
+                                    <field name="product_categ_id"/>
+                                    <field name="account_code"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
