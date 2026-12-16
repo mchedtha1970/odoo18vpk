@@ -183,9 +183,12 @@ class BudgetRequestFormType(models.Model):
             ).with_context(skip_budget_request_lock=True).write(
                 {"budget_type_id": budget_type.id}
             )
-            form.budget_post_ids.filtered(
+            # base_account_budget rejects write() on an empty recordset.
+            posts = form.budget_post_ids.filtered(
                 lambda post: post.section_key != "service"
-            ).write({"section_key": "service"})
+            )
+            if posts:
+                posts.write({"section_key": "service"})
         else:
             form = self.create(
                 {
