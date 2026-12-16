@@ -99,6 +99,7 @@ class DepartmentalBudgetRequestMaterialDetail(models.Model):
     total_amount = fields.Float(
         string="มูลค่าที่ของบ",
         compute="_compute_total_amount",
+        inverse="_inverse_total_amount",
         store=True,
         digits=0,
     )
@@ -144,6 +145,59 @@ class DepartmentalBudgetRequestMaterialDetail(models.Model):
         string="อ้างอิงคำของบปีก่อน",
         compute="_compute_usage_history_detail",
     )
+    last_plan_amount = fields.Float(
+        string="งบที่ขอปีล่าสุด (จากแผน)",
+        compute="_compute_last_plan",
+        digits=0,
+        help="ยอดที่ขอของรายการเดียวกันในคำของบที่อนุมัติแล้วของหน่วยงานนี้ ปีงบล่าสุดก่อนปีที่ขอ",
+    )
+    last_plan_reference = fields.Char(
+        string="อ้างอิงแผนปีล่าสุด",
+        compute="_compute_last_plan",
+    )
+
+    @api.depends(
+        "request_id.fiscal_year",
+        "request_id.analytic_account_id",
+        "product_id",
+        "name",
+    )
+    def _compute_last_plan(self):
+        Request = self.env["departmental.budget.request"]
+        for detail in self:
+            detail.last_plan_amount = 0.0
+            detail.last_plan_reference = False
+            request = detail.request_id
+            current_be = Request._fiscal_year_to_be(request.fiscal_year) if request.fiscal_year else 0
+            if not current_be or not request.analytic_account_id:
+                continue
+            domain = [
+                ("request_id.analytic_account_id", "=", request.analytic_account_id.id),
+                ("request_id.state", "=", "approved"),
+            ]
+            if detail.product_id:
+                domain.append(("product_id", "=", detail.product_id.id))
+            elif detail.name:
+                domain.append(("name", "=", detail.name))
+            else:
+                continue
+            if isinstance(detail.id, int):
+                domain.append(("id", "!=", detail.id))
+            by_year = {}
+            for prior in self.sudo().search(domain):
+                prior_be = Request._fiscal_year_to_be(prior.request_id.fiscal_year)
+                if prior_be and prior_be < current_be:
+                    by_year.setdefault(prior_be, self.browse())
+                    by_year[prior_be] |= prior
+            if not by_year:
+                continue
+            latest_be = max(by_year)
+            priors = by_year[latest_be]
+            detail.last_plan_amount = sum(priors.mapped("total_amount"))
+            detail.last_plan_reference = "%s · %s" % (
+                latest_be,
+                ", ".join(sorted(set(priors.mapped("request_id.name")))),
+            )
 
     @api.model
     def _get_usage_qty_year_labels(self, fiscal_year=None):
@@ -184,6 +238,14 @@ class DepartmentalBudgetRequestMaterialDetail(models.Model):
     def _compute_total_amount(self):
         for detail in self:
             detail.total_amount = (detail.quantity or 0.0) * (detail.unit_price or 0.0)
+
+    def _inverse_total_amount(self):
+        """แบบฟอร์มใช้สอยกรอกยอดที่ขอตรง ๆ จึงเก็บเป็น 1 หน่วย × ยอดที่ขอ"""
+        for detail in self:
+            quantity = detail.quantity or 1.0
+            unit_price = (detail.total_amount or 0.0) / quantity
+            if detail.quantity != quantity or detail.unit_price != unit_price:
+                detail.write({"quantity": quantity, "unit_price": unit_price})
 
     @api.depends("allocated_qty", "unit_price")
     def _compute_allocated_amount(self):
@@ -355,30 +417,19 @@ class DepartmentalBudgetRequestMaterialDetail(models.Model):
     )
     def _compute_filter_product_categ_id(self):
         for detail in self:
-            if detail.budget_post_id.product_categ_id:
+            if detail.budget_post_id:
                 detail.filter_product_categ_id = detail.budget_post_id.product_categ_id
                 continue
             request = detail.request_id
             subtype = detail.material_sub_type_id
-            if not subtype and request and detail.budget_post_id:
-                subtype = request._resolve_material_sub_type_from_budget_post(
-                    detail.budget_post_id
-                )
             if subtype.product_categ_id:
                 detail.filter_product_categ_id = subtype.product_categ_id
                 continue
-            categ = detail.product_categ_id or detail._category_from_subtype(
-                detail.material_sub_type_id
-            )
+            categ = detail.product_categ_id or detail._category_from_subtype(subtype)
             if not categ and request:
                 categ = detail._category_from_subtype(request.load_material_sub_type_id)
             if not categ and request and request.load_budget_group_id:
                 categ = request.load_budget_group_id.product_categ_id
-            if not categ and request and detail.budget_post_id:
-                resolved = request._resolve_material_sub_type_from_budget_post(
-                    detail.budget_post_id
-                )
-                categ = detail._category_from_subtype(resolved)
             detail.filter_product_categ_id = categ
 
     def _apply_subtype_from_budget_post(self):

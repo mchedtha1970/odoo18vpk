@@ -253,6 +253,17 @@ class BudgetRequestFormType(models.Model):
             )
         return form
 
+    def _get_request_form_view(self):
+        """ใช้สอยมีแบบฟอร์มของตัวเอง แบบฟอร์มอื่นใช้แบบฟอร์มคำของบหลัก"""
+        if self and self._get_primary_section() == "service":
+            view = self.env.ref(
+                "vpk_budget.view_departmental_budget_request_form_service",
+                raise_if_not_found=False,
+            )
+            if view:
+                return view
+        return self.env.ref("vpk_budget.view_departmental_budget_request_form")
+
     def _get_primary_section(self):
         self.ensure_one()
         for section_key in SECTION_ORDER:
@@ -343,7 +354,6 @@ class BudgetRequestFormType(models.Model):
             "vpk_budget.view_departmental_budget_request_list_by_form_type",
             raise_if_not_found=False,
         ) or self.env.ref("vpk_budget.view_departmental_budget_request_list")
-        form_view = self.env.ref("vpk_budget.view_departmental_budget_request_form")
         search_view = self.env.ref("vpk_budget.view_departmental_budget_request_search")
         user_group = self.env.ref("vpk_budget.group_vpk_budget_user")
 
@@ -351,6 +361,7 @@ class BudgetRequestFormType(models.Model):
             [], order="sequence, name, id"
         ):
             menu_name = form_type._get_request_menu_name()
+            form_view = form_type._get_request_form_view()
             form_section = False
             for section_key in SECTION_ORDER:
                 if form_type.has_section(section_key):

@@ -120,7 +120,7 @@
                             <field name="total_received_budget_amount" string="งบประมาณที่ได้รับ" readonly="1" force_save="1"/>
                         </group>
                     </group>
-                    <group invisible="not show_material_lines" string="โหลดรายการวัสดุ">
+                    <group name="material_load_group" invisible="not show_material_lines" string="โหลดรายการวัสดุ">
                         <div class="o_row" colspan="2">
                             <button
                                 name="action_open_load_wizard"
@@ -279,7 +279,7 @@
                                 </list>
                             </field>
                         </page>
-                        <page string="รายการวัสดุ" invisible="not show_material_lines">
+                        <page name="material_detail_page" string="รายการวัสดุ" invisible="not show_material_lines">
                             <div class="text-muted mb-2">
                                 เพิ่มรายการสินค้าในแท็บนี้ก่อน จากนั้นตรวจยอดรวมในแท็บ
                                 <strong>แบบตั้งงบภาพรวม</strong> — ยอด

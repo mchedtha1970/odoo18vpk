@@ -85,12 +85,6 @@ patch(ListRenderer.prototype, {
                     label: "ราคา/หน่วยนับ",
                 };
             }
-            if (column.name === "total_amount") {
-                return {
-                    ...column,
-                    label: "มูลค่าที่ของบ",
-                };
-            }
             return column;
         });
     },

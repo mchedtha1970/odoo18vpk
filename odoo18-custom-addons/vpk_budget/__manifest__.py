@@ -1,6 +1,6 @@
 {
     "name": "VPK Budget",
-    "version": "18.0.3.10.0",
+    "version": "18.0.3.12.0",
     "category": "Accounting",
     "summary": "งบประมาณ แหล่งเงิน กลุ่มงบประมาณ คำของบ และบัญชีวิเคราะห์",
     "author": "VPK",
@@ -62,6 +62,7 @@
         "wizard/budget_carryover_batch_wizard_views.xml",
         "report/departmental_budget_request_material_report.xml",
         "views/departmental_budget_request_views.xml",
+        "views/departmental_budget_request_service_views.xml",
         "data/budget_request_form_type_menu_sync.xml",
         "views/departmental_budget_summary_wizard_views.xml",
         "wizard/budget_master_import_wizard_views.xml",

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_departmental_budget_request_form_service" model="ir.ui.view">
+        <field name="name">departmental.budget.request.form.service</field>
+        <field name="model">departmental.budget.request</field>
+        <field name="inherit_id" ref="view_departmental_budget_request_form"/>
+        <field name="mode">primary</field>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='material_load_group']" position="attributes">
+                <attribute name="string">โหลดรายการ</attribute>
+            </xpath>
+            <xpath expr="//field[@name='budget_group_ids']" position="attributes">
+                <attribute name="string">กลุ่มใช้สอยในคำขอ</attribute>
+            </xpath>
+            <xpath expr="//field[@name='material_sub_type_ids']" position="attributes">
+                <attribute name="string">ประเภทใช้สอยในคำขอ</attribute>
+            </xpath>
+
+            <xpath expr="//page[@name='material_detail_page']" position="attributes">
+                <attribute name="string">รายการ</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']/div[hasclass('text-muted')]" position="replace">
+                <div class="text-muted mb-2">
+                    เพิ่มรายการในแท็บนี้ โดยเลือกหมวดงบประมาณและรายการ แล้วกรอกยอดในช่อง <strong>งบที่ขอ</strong>
+                    คอลัมน์ <strong>งบที่ขอปีล่าสุด</strong> ดึงจากคำของบที่อนุมัติแล้วของหน่วยงานปีงบล่าสุด
+                </div>
+            </xpath>
+
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='product_id']" position="after">
+                <field name="last_plan_amount" string="งบที่ขอปีล่าสุด" class="o_vpk_amount_right" sum="รวมงบที่ขอปีล่าสุด"/>
+                <field name="last_plan_reference" optional="show"/>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='budget_group_id']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='material_sub_type_id']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='product_uom_id']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='product_purchase_uom_id']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='usage_qty_y3']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='usage_qty_y2']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='usage_qty_y1']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='opening_qty']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='opening_amount']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='plan_usage_qty']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='quantity']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='unit_price']" position="attributes">
+                <attribute name="column_invisible">1</attribute>
+            </xpath>
+            <xpath expr="//page[@name='material_detail_page']//field[@name='material_detail_ids']/list/field[@name='total_amount']" position="attributes">
+                <attribute name="string">งบที่ขอ</attribute>
+                <attribute name="sum">รวมงบที่ขอ</attribute>
+                <attribute name="readonly">not parent.can_edit_request_content</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

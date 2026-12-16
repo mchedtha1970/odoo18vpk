@@ -731,9 +731,9 @@ class DepartmentalBudgetRequest(models.Model):
         )
 
     def _product_categories_for_material_load(self, subtype, budget_post=None):
-        """Budget post category first, then subtype, else whole budget group."""
+        """Budget post category only; without a post use the subtype, else its budget group."""
         self.ensure_one()
-        if budget_post and budget_post.product_categ_id:
+        if budget_post:
             return budget_post.product_categ_id
         if subtype.product_categ_id:
             return subtype.product_categ_id
@@ -943,6 +943,11 @@ class DepartmentalBudgetRequest(models.Model):
     def _products_for_material_subtype(self, subtype, budget_post=None):
         self.ensure_one()
         categs = self._product_categories_for_material_load(subtype, budget_post)
+        if not categs and budget_post:
+            raise ValidationError(
+                _("หมวดงบ \"%s\" ยังไม่ได้ระบุหมวดสินค้า (Product Category)")
+                % (budget_post.display_name,)
+            )
         if not categs:
             raise ValidationError(
                 _("ไม่พบหมวดสินค้าสำหรับกลุ่มวัสดุ \"%s\"")
@@ -1054,7 +1059,7 @@ class DepartmentalBudgetRequest(models.Model):
                 }
             )
             categs = probe._asset_categories_for_budget_post()
-            product_categs = post.product_categ_id or categs.mapped("product_categ_id")
+            product_categs = post.product_categ_id
             if not product_categs:
                 missing.append(post.display_name)
                 continue
@@ -1096,7 +1101,7 @@ class DepartmentalBudgetRequest(models.Model):
         if not vals_list:
             if missing and not loaded_posts:
                 raise ValidationError(
-                    _("ไม่พบกลุ่มครุภัณฑ์ของหมวด: %s") % ", ".join(missing)
+                    _("หมวดงบยังไม่ได้ระบุหมวดสินค้า (Product Category): %s") % ", ".join(missing)
                 )
             return {
                 "type": "ir.actions.client",
@@ -2053,6 +2058,11 @@ class DepartmentalBudgetRequest(models.Model):
             sees_all = user.has_group("vpk_access_role.group_role_all_exe")
         return sees_all
 
+    def get_formview_id(self, access_uid=None):
+        if len(self) == 1 and self.form_type_id:
+            return self.form_type_id._get_request_form_view().id
+        return super().get_formview_id(access_uid=access_uid)
+
     @api.model
     def action_open_budget_requests(self, form_type_id=False):
         """Open budget requests. Highest budget roles are not limited to their own."""
@@ -2075,7 +2085,9 @@ class DepartmentalBudgetRequest(models.Model):
             "vpk_budget.view_departmental_budget_request_list_by_form_type",
             raise_if_not_found=False,
         ) or self.env.ref("vpk_budget.view_departmental_budget_request_list")
-        form_view = self.env.ref("vpk_budget.view_departmental_budget_request_form")
+        form_view = self.env["vpk.budget.request.form.type"].browse(
+            form_type_id or []
+        )._get_request_form_view()
         search_view = self.env.ref("vpk_budget.view_departmental_budget_request_search")
         return {
             "type": "ir.actions.act_window",
@@ -2957,15 +2969,13 @@ class DepartmentalBudgetRequestLine(models.Model):
     @api.depends(
         "asset_categ_id",
         "asset_categ_id.product_categ_id",
+        "budget_post_id",
         "budget_post_id.product_categ_id",
     )
     def _compute_allowed_asset_product_ids(self):
         Product = self.env["product.template"].with_context(active_test=True)
         for line in self:
-            linked = (
-                line.budget_post_id.product_categ_id
-                or line.asset_categ_id.product_categ_id
-            )
+            linked = line._asset_product_categ()
             if not linked:
                 line.allowed_asset_product_ids = Product.browse()
                 continue
@@ -3056,21 +3066,19 @@ class DepartmentalBudgetRequestLine(models.Model):
         "budget_type_id",
     )
     def _compute_filter_asset_product_categ_id(self):
-        root = self.env["vpk.budget.asset.category"]._equipment_product_root()
         for line in self:
-            categ = (
-                line.budget_post_id.product_categ_id
-                or line.asset_categ_id.product_categ_id
-            )
-            if not categ and line._is_asset_line():
-                linked = line._asset_categories_for_budget_post().mapped(
-                    "product_categ_id"
-                )
-                if len(linked) == 1:
-                    categ = linked
-            if not categ and line._is_asset_line():
-                categ = root
-            line.filter_asset_product_categ_id = categ
+            line.filter_asset_product_categ_id = line._asset_product_categ()
+
+    def _asset_product_categ(self):
+        """หมวดสินค้าของหมวดงบเท่านั้น ถ้าไม่มีหมวดงบใช้กลุ่มครุภัณฑ์ที่เลือก ว่างทั้งคู่ใช้ครุภัณฑ์ทั้งหมด"""
+        self.ensure_one()
+        if self.budget_post_id:
+            categ = self.budget_post_id.product_categ_id
+        else:
+            categ = self.asset_categ_id.product_categ_id
+        if not categ and self._is_asset_line():
+            categ = self.env["vpk.budget.asset.category"]._equipment_product_root()
+        return categ
 
     @api.onchange("budget_post_id")
     def _onchange_budget_post_id_asset_category(self):

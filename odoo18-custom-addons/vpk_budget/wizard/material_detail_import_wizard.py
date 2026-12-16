@@ -347,6 +347,11 @@ class VpkBudgetMaterialDetailImportWizard(models.TransientModel):
 
     def _products_for_subtype(self, request, subtype, budget_post=None):
         categs = request._product_categories_for_material_load(subtype, budget_post)
+        if not categs and budget_post:
+            raise ValidationError(
+                _("หมวดงบ \"%s\" ยังไม่ได้ระบุหมวดสินค้า (Product Category)")
+                % (budget_post.display_name,)
+            )
         if not categs:
             raise ValidationError(
                 _("ไม่พบหมวดสินค้าสำหรับกลุ่มวัสดุ \"%s\"")

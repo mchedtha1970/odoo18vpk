@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 from odoo import _, api, fields, models
+from odoo.exceptions import ValidationError
+
+PRODUCT_CATEG_SECTIONS = ("material", "service", "asset")
 
 
 class AccountBudgetPost(models.Model):
@@ -32,7 +35,7 @@ class AccountBudgetPost(models.Model):
         index=True,
         help=(
             "หมวดสินค้าที่ใช้กรองและโหลดรายการในคำของบของหมวดงบนี้ "
-            "ถ้ากำหนดไว้ ระบบใช้ค่านี้ก่อนหมวดสินค้าของประเภทวัสดุย่อยหรือกลุ่มครุภัณฑ์"
+            "ต้องระบุสำหรับหมวดงบวัสดุ ใช้สอย และครุภัณฑ์"
         ),
     )
     form_type_id = fields.Many2one(
@@ -44,11 +47,6 @@ class AccountBudgetPost(models.Model):
             "ถ้ากำหนด หมวดงบนี้จะแสดงเฉพาะในแบบฟอร์มที่เลือก "
             "แบบฟอร์มที่มีหมวดงบผูกไว้จะแสดงเฉพาะหมวดงบเหล่านั้น"
         ),
-    )
-    vpk_linked_product_label = fields.Char(
-        string="หมวดสินค้าที่พบจากวัสดุ/ครุภัณฑ์",
-        compute="_compute_vpk_linked_product_label",
-        help="หมวดสินค้าที่หาได้จากประเภทวัสดุย่อยหรือกลุ่มครุภัณฑ์ตามชื่อหมวดงบ",
     )
 
     @api.depends("account_ids", "account_ids.code", "account_ids.name")
@@ -90,122 +88,13 @@ class AccountBudgetPost(models.Model):
             elif not post.section_key:
                 post.section_key = False
 
-    def _vpk_subtype_index(self):
-        index = {}
-        subtypes = self.env["vpk.budget.material.sub.type"].search([("active", "=", True)])
-        for subtype in subtypes:
-            group_name = (subtype.budget_group_id.name or "").strip()
-            subtype_name = (subtype.name or "").strip()
-            if group_name and subtype_name:
-                index[(group_name, subtype_name)] = subtype
-            if subtype_name and subtype_name not in index:
-                index[subtype_name] = subtype
-        return index
-
-    def _vpk_material_product_categories(self, subtype_index):
-        self.ensure_one()
-        parts = [part.strip() for part in (self.name or "").split(" - ") if part.strip()]
-        subtype_name = parts[-1] if parts else ""
-        group_name = parts[-2] if len(parts) >= 2 else ""
-        subtype = subtype_index.get((group_name, subtype_name)) or subtype_index.get(subtype_name)
-        if not subtype:
-            return self.env["product.category"]
-        if subtype.product_categ_id:
-            return subtype.product_categ_id
-        return subtype.budget_group_id.product_categ_id
-
-    def _vpk_asset_product_categories(self, asset_categories):
-        self.ensure_one()
-        name = (self.name or "").strip()
-        tail = name.split(" - ")[-1].strip()
-        tokens = set()
-        for piece in tail.replace("และ", "\n").splitlines():
-            piece = piece.strip(" /")
-            if len(piece) >= 4 and piece != "ครุภัณฑ์":
-                tokens.add(piece)
-        matched = asset_categories.filtered(
-            lambda category: category.name
-            and (
-                category.name in name
-                or any(token in category.name or category.name in token for token in tokens)
-            )
-        )
-        if len(matched) > 1:
-            names = set(matched.mapped("name"))
-            matched = matched.filtered(
-                lambda category: not any(
-                    other != category.name and category.name in other for other in names
-                )
-            )
-        return matched.mapped("product_categ_id")
-
-    def _vpk_suggested_product_categories(self, subtype_index=None, asset_categories=None):
-        """Product categories found from material subtypes or asset groups by post name."""
-        self.ensure_one()
-        if self.section_key in ("material", "service"):
-            if subtype_index is None:
-                subtype_index = self._vpk_subtype_index()
-            return self._vpk_material_product_categories(subtype_index)
-        if self.section_key == "asset":
-            if asset_categories is None:
-                asset_categories = self.env["vpk.budget.asset.category"].search(
-                    [("active", "=", True)]
-                )
-            return self._vpk_asset_product_categories(asset_categories)
-        return self.env["product.category"]
-
-    @api.depends("name", "section_key")
-    def _compute_vpk_linked_product_label(self):
-        subtype_index = self._vpk_subtype_index()
-        asset_categories = self.env["vpk.budget.asset.category"].search([("active", "=", True)])
+    @api.constrains("section_key", "product_categ_id")
+    def _check_product_categ_required(self):
         for post in self:
-            categories = post._vpk_suggested_product_categories(
-                subtype_index, asset_categories
-            )
-            post.vpk_linked_product_label = ", ".join(categories.mapped("complete_name"))
-
-    def _vpk_fill_product_categ_from_suggestion(self, overwrite=False):
-        """Copy the single suggested category; return (filled, ambiguous, missing) posts."""
-        Post = self.env["account.budget.post"]
-        filled = ambiguous = missing = Post
-        subtype_index = self._vpk_subtype_index()
-        asset_categories = self.env["vpk.budget.asset.category"].search([("active", "=", True)])
-        for post in self:
-            if post.product_categ_id and not overwrite:
-                continue
-            categories = post._vpk_suggested_product_categories(
-                subtype_index, asset_categories
-            )
-            if len(categories) == 1:
-                if post.product_categ_id != categories:
-                    post.product_categ_id = categories
-                filled |= post
-            elif categories:
-                ambiguous |= post
-            else:
-                missing |= post
-        return filled, ambiguous, missing
-
-    def action_pull_product_category(self):
-        posts = self or self.search([("product_categ_id", "=", False)])
-        filled, ambiguous, missing = posts._vpk_fill_product_categ_from_suggestion(
-            overwrite=bool(self)
-        )
-        message = _("ดึงหมวดสินค้าแล้ว %s หมวดงบ") % len(filled)
-        if ambiguous:
-            message += _(" | พบหลายหมวดสินค้า ต้องเลือกเอง %s หมวดงบ") % len(ambiguous)
-        if missing:
-            message += _(" | ไม่พบหมวดสินค้า %s หมวดงบ") % len(missing)
-        return {
-            "type": "ir.actions.client",
-            "tag": "display_notification",
-            "params": {
-                "title": _("หมวดงบประมาณ"),
-                "message": message,
-                "type": "success" if filled else "warning",
-                "next": {"type": "ir.actions.client", "tag": "reload"},
-            },
-        }
+            if post.section_key in PRODUCT_CATEG_SECTIONS and not post.product_categ_id:
+                raise ValidationError(
+                    _("หมวดงบ %s ต้องระบุหมวดสินค้า (Product Category)") % post.display_name
+                )
 
     @api.model_create_multi
     def create(self, vals_list):
