@@ -149,8 +149,8 @@
                                     type="object"
                                     string="ล้างรายการ"
                                     class="btn-secondary"
-                                    invisible="not can_edit_request_content or not has_material_details"
-                                    confirm="ระบบจะลบรายการสินค้าที่โหลดไว้ และยอดคำขอที่คำนวณจากรายการเหล่านี้จะกลับเป็นศูนย์ ต้องการดำเนินการต่อหรือไม่?"
+                                    invisible="not can_edit_request_content or (not has_material_details and not material_line_ids)"
+                                    confirm="ระบบจะลบรายการที่โหลดไว้ และรายการในแท็บแบบตั้งงบภาพรวม ยอดคำขอจะกลับเป็นศูนย์ ต้องการดำเนินการต่อหรือไม่?"
                                 />
                                 <button
                                     name="action_fill_demo_material_detail_qty_price"
@@ -280,10 +280,14 @@
                             </field>
                         </page>
                         <page name="material_detail_page" string="รายการวัสดุ" invisible="not show_material_lines">
-                            <div class="text-muted mb-2">
+                            <div class="text-muted mb-2" invisible="form_section_key == 'service'">
                                 เพิ่มรายการสินค้าในแท็บนี้ก่อน จากนั้นตรวจยอดรวมในแท็บ
                                 <strong>แบบตั้งงบภาพรวม</strong> — ยอด
                                 <strong>คำขอตั้งแผนปีงบ</strong> จะถูกคำนวณตามประเภทวัสดุอัตโนมัติ
+                            </div>
+                            <div class="text-muted mb-2" invisible="form_section_key != 'service'">
+                                เพิ่มรายการในแท็บนี้ โดยเลือกหมวดงบประมาณและรายการ แล้วกรอกยอดในช่อง <strong>งบที่ขอ</strong>
+                                คอลัมน์ <strong>งบที่ขอปีล่าสุด</strong> ดึงจากคำของบที่อนุมัติแล้วของหน่วยงานปีงบล่าสุด
                             </div>
                             <field name="usage_history_be_y3" invisible="1"/>
                             <field name="usage_history_be_y2" invisible="1"/>
@@ -308,6 +312,7 @@
                                         options="{'no_create': True, 'no_open': True}"
                                         optional="hide"
                                         readonly="not parent.can_edit_request_content"
+                                        column_invisible="parent.form_section_key == 'service'"
                                     />
                                     <field
                                         name="budget_post_id"
@@ -316,7 +321,7 @@
                                         domain="[('id', 'in', parent.allowed_budget_post_ids)]"
                                         readonly="not parent.can_edit_request_content"
                                     />
-                                    <field name="budget_group_id" string="กลุ่มวัสดุ" readonly="1" optional="hide"/>
+                                    <field name="budget_group_id" string="กลุ่มวัสดุ" readonly="1" optional="hide" column_invisible="parent.form_section_key == 'service'"/>
                                     <field
                                         name="product_id"
                                         string="รายการ"
@@ -324,32 +329,42 @@
                                         domain="[('purchase_ok', '=', True), ('categ_id', 'child_of', filter_product_categ_id)]"
                                         readonly="not parent.can_edit_request_content"
                                     />
+                                    <field
+                                        name="last_plan_amount"
+                                        string="งบที่ขอปีล่าสุด"
+                                        class="o_vpk_amount_right"
+                                        sum="รวมงบที่ขอปีล่าสุด"
+                                        column_invisible="parent.form_section_key != 'service'"
+                                    />
+                                    <field name="last_plan_reference" optional="show" column_invisible="parent.form_section_key != 'service'"/>
                                     <field name="name" optional="hide" readonly="not parent.can_edit_request_content"/>
                                     <field
                                         name="product_uom_id"
                                         string="หน่วยนับ"
                                         options="{'no_create': True, 'no_open': True}"
                                         readonly="not parent.can_edit_request_content"
+                                        column_invisible="parent.form_section_key == 'service'"
                                     />
                                     <field
                                         name="product_purchase_uom_id"
                                         options="{'no_create': True, 'no_open': True}"
                                         readonly="1"
                                         optional="show"
+                                        column_invisible="parent.form_section_key == 'service'"
                                     />
-                                    <field name="usage_qty_y3" class="o_vpk_usage_qty_col" readonly="not parent.can_edit_request_content"/>
-                                    <field name="usage_qty_y2" class="o_vpk_usage_qty_col" readonly="not parent.can_edit_request_content"/>
-                                    <field name="usage_qty_y1" class="o_vpk_usage_qty_col" readonly="not parent.can_edit_request_content"/>
-                                    <field name="opening_qty" string="ปริมาณคงเหลือยกมา" sum="รวมปริมาณคงเหลือยกมา" readonly="not parent.can_edit_request_content"/>
-                                    <field name="opening_amount" string="มูลค่าคงเหลือยกมา" class="o_vpk_amount_right" sum="รวมมูลค่าคงเหลือยกมา" readonly="not parent.can_edit_request_content"/>
-                                    <field name="plan_usage_qty" class="o_vpk_plan_col" sum="รวมปริมาณใช้" optional="hide" readonly="not parent.can_edit_request_content"/>
-                                    <field name="quantity" class="o_vpk_plan_col" sum="รวมปริมาณที่ของบ" readonly="not parent.can_edit_request_content"/>
-                                    <field name="unit_price" string="ราคา/หน่วยนับ" class="o_vpk_plan_col" readonly="not parent.can_edit_request_content"/>
+                                    <field name="usage_qty_y3" class="o_vpk_usage_qty_col" readonly="not parent.can_edit_request_content" column_invisible="parent.form_section_key == 'service'"/>
+                                    <field name="usage_qty_y2" class="o_vpk_usage_qty_col" readonly="not parent.can_edit_request_content" column_invisible="parent.form_section_key == 'service'"/>
+                                    <field name="usage_qty_y1" class="o_vpk_usage_qty_col" readonly="not parent.can_edit_request_content" column_invisible="parent.form_section_key == 'service'"/>
+                                    <field name="opening_qty" string="ปริมาณคงเหลือยกมา" sum="รวมปริมาณคงเหลือยกมา" readonly="not parent.can_edit_request_content" column_invisible="parent.form_section_key == 'service'"/>
+                                    <field name="opening_amount" string="มูลค่าคงเหลือยกมา" class="o_vpk_amount_right" sum="รวมมูลค่าคงเหลือยกมา" readonly="not parent.can_edit_request_content" column_invisible="parent.form_section_key == 'service'"/>
+                                    <field name="plan_usage_qty" class="o_vpk_plan_col" sum="รวมปริมาณใช้" optional="hide" readonly="not parent.can_edit_request_content" column_invisible="parent.form_section_key == 'service'"/>
+                                    <field name="quantity" class="o_vpk_plan_col" sum="รวมปริมาณที่ของบ" readonly="not parent.can_edit_request_content" column_invisible="parent.form_section_key == 'service'"/>
+                                    <field name="unit_price" string="ราคา/หน่วยนับ" class="o_vpk_plan_col" readonly="not parent.can_edit_request_content" column_invisible="parent.form_section_key == 'service'"/>
                                     <field
                                         name="total_amount"
                                         string="มูลค่าที่ของบ"
                                         class="o_vpk_plan_col o_vpk_amount_right"
-                                        readonly="1"
+                                        readonly="parent.form_section_key != 'service' or not parent.can_edit_request_content"
                                         sum="รวมมูลค่าที่ของบ"
                                     />
                                     <field

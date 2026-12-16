@@ -307,7 +307,7 @@ class CommitteeAppointment(models.Model):
             for line in rec.line_ids:
                 user = line.employee_id.user_id if line.employee_id else False
                 if user:
-                    rec.activity_schedule(
+                    rec.with_context(mail_activity_quick_update=True).activity_schedule(
                         "mail.mail_activity_data_todo",
                         user_id=user.id,
                         summary=_("แต่งตั้งคณะกรรมการ — %s") % rec.name,

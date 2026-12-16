@@ -290,7 +290,10 @@ class PurchaseRequest(models.Model):
             existing_activity = lines.mapped("confirm_activity_id").filtered(
                 lambda act: act.exists() and act.user_id == user
             )[:1]
-            activity = existing_activity or self.activity_schedule(
+            # message_notify ข้างบนแจ้งกรรมการแล้ว ไม่ให้ Odoo ส่งแจ้งเตือนมอบหมายกิจกรรมซ้ำ
+            activity = existing_activity or self.with_context(
+                mail_activity_quick_update=True
+            ).activity_schedule(
                 "mail.mail_activity_data_todo",
                 user_id=user.id,
                 summary=_("ยืนยันการเป็นกรรมการ — %s") % self.name,

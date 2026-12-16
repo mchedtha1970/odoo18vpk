@@ -807,6 +807,21 @@ class DepartmentalBudgetRequest(models.Model):
             request._ensure_material_overview_line(subtype, post)
         self.invalidate_recordset(["material_line_ids"])
 
+    def _remove_material_overview_lines_without_details(self):
+        """Drop overview lines whose subtype no longer has product detail lines."""
+        self.ensure_one()
+        used = self.material_detail_ids.mapped("material_sub_type_id")
+        stale = self.material_line_ids.filtered(
+            lambda line: not line.material_sub_type_id
+            or line.material_sub_type_id not in used
+        )
+        if stale:
+            stale.with_context(
+                skip_budget_request_lock=True, skip_material_detail_sync=True
+            ).unlink()
+            self.invalidate_recordset(["material_line_ids", "line_ids"])
+        return len(stale)
+
     def _ensure_material_overview_line(self, subtype, budget_post):
         """Ensure overview material line exists for the loaded subtype."""
         self.ensure_one()
@@ -994,6 +1009,8 @@ class DepartmentalBudgetRequest(models.Model):
                         "quantity": self._demo_material_detail_quantity(seed),
                     }
                 )
+        if self._remove_material_overview_lines_without_details():
+            self._sync_header_totals()
         if not vals_list:
             return {
                 "type": "ir.actions.client",
@@ -1002,6 +1019,7 @@ class DepartmentalBudgetRequest(models.Model):
                     "title": _("โหลดรายการสินค้า"),
                     "message": _("รายการในหมวดที่เลือกถูกโหลดครบแล้ว"),
                     "type": "warning",
+                    "next": {"type": "ir.actions.client", "tag": "reload"},
                 },
             }
         self.env["departmental.budget.request.material.detail"].with_context(
@@ -1283,13 +1301,14 @@ class DepartmentalBudgetRequest(models.Model):
         if not self.show_material_lines:
             raise ValidationError(_("ใช้ได้เฉพาะแบบฟอร์มคำของบวัสดุ"))
         details = self.material_detail_ids
-        if not details:
+        if not details and not self.material_line_ids:
             raise ValidationError(_("ไม่มีรายการสินค้าให้ล้าง"))
         count = len(details)
         details.with_context(
             skip_budget_request_lock=True,
             skip_material_amount_sync=True,
         ).unlink()
+        overview_count = self._remove_material_overview_lines_without_details()
         self.with_context(skip_budget_request_lock=True).write(
             {
                 "load_material_sub_type_id": False,
@@ -1305,7 +1324,8 @@ class DepartmentalBudgetRequest(models.Model):
             "tag": "display_notification",
             "params": {
                 "title": _("ล้างรายการสินค้า"),
-                "message": _("ล้างรายการสินค้าแล้ว %s รายการ") % count,
+                "message": _("ล้างรายการแล้ว %(details)s รายการ และรายการแบบตั้งงบภาพรวม %(overview)s รายการ")
+                % {"details": count, "overview": overview_count},
                 "type": "success",
                 "next": {"type": "ir.actions.client", "tag": "reload"},
             },

@@ -8,6 +8,8 @@ from . import res_users_menu
 from . import user_menu_wizard
 from . import tier_validation
 from . import guards_budget_procurement
+from . import departmental_budget_request
+from . import budget_notify_rule
 from . import guards_stock
 from . import guards_finance
 from . import guards_asset_maintenance

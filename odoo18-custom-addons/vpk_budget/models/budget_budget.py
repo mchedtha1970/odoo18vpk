@@ -857,13 +857,25 @@ class Budget(models.Model):
             )
         return unique
 
+    def _vpk_fiscal_year_be(self):
+        """ปีงบ พ.ศ. ของเล่ม: ปีในชื่อเล่ม ถ้าไม่มีใช้ปีของวันสิ้นสุด (ปีงบราชการเริ่ม 1 ต.ค. ของปีก่อน)"""
+        self.ensure_one()
+        named = [
+            token
+            for token in (self.name or "").replace(".", " ").split()
+            if token.isdigit() and len(token) == 4 and token.startswith("25")
+        ]
+        if named:
+            return named[0]
+        return str((self.date_to or self.date_from or fields.Date.context_today(self)).year + 543)
+
     @api.model
     def _get_fiscal_year_budgets(self, fiscal_year=None):
         budgets = self.search([])
         year_options = []
         budget_by_year = {}
         for budget in budgets:
-            be_year = str((budget.date_from or fields.Date.context_today(self)).year + 543)
+            be_year = budget._vpk_fiscal_year_be()
             year_options.append(be_year)
             budget_by_year.setdefault(be_year, self.env["budget.budget"])
             budget_by_year[be_year] |= budget
