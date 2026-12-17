@@ -2,7 +2,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl-3.0).
 {
     "name": "VPK รายงานบัญชี",
-    "version": "18.0.1.0.3",
+    "version": "18.0.1.0.4",
     "category": "Accounting/Accounting",
     "summary": "รวบรวมแบบพิมพ์รายงานบัญชีของโรงพยาบาล เช่น ใบสำคัญการลงบัญชี",
     "description": """

@@ -73,6 +73,17 @@
                         .vpk-jv .cheque { font-size: 14pt !important; white-space: pre-line; }
                         .vpk-jv .grid tbody tr.line td { border-top: 0; border-bottom: 0; }
                         .vpk-jv .grid tbody tr.total td { border-top: 1px solid #000; }
+                        .vpk-jv .grid thead { display: table-header-group; }
+                        .vpk-jv .grid tfoot { display: table-footer-group; }
+                        .vpk-jv .grid tr { page-break-inside: avoid; }
+                        .vpk-jv .grid tfoot td {
+                            height: 0 !important;
+                            padding: 0 !important;
+                            border: 0 !important;
+                            border-top: 1px solid #000 !important;
+                            line-height: 0;
+                            font-size: 0 !important;
+                        }
                         .vpk-jv .amount-text { vertical-align: middle; }
                         .vpk-jv .total-label { text-align: center; vertical-align: middle; }
                         .vpk-jv .bottom { width: 100%; border-collapse: collapse; margin-top: -1px; }
@@ -125,6 +136,9 @@
                                                 <th style="width: 15%;">เครดิต</th>
                                             </tr>
                                         </thead>
+                                        <tfoot>
+                                            <tr><td colspan="4"/></tr>
+                                        </tfoot>
                                         <tbody>
                                             <tr class="line" t-foreach="o._vpk_voucher_lines()" t-as="line">
                                                 <td>
