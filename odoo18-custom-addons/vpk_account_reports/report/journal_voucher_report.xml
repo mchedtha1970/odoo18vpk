@@ -65,93 +65,123 @@
                             padding: 1px 6px;
                             vertical-align: top;
                         }
-                        .vpk-jv .grid th { text-align: center; height: 28px; }
-                        .vpk-jv .grid td { height: 22px; }
+                        .vpk-jv .docno { text-align: right; }
+                        .vpk-jv .grid th { text-align: center; height: 8mm; }
+                        .vpk-jv .grid td { height: 6.5mm; }
                         .vpk-jv .num { text-align: right; white-space: nowrap; }
                         .vpk-jv .code { text-align: center; white-space: nowrap; }
                         .vpk-jv .cheque { font-size: 14pt !important; white-space: pre-line; }
-                        .vpk-jv .note { min-height: 36px; border: 1px solid #000; border-top: 0; padding: 4px 8px; }
-                        .vpk-jv .signs { width: 100%; border-collapse: collapse; margin-top: 0; }
-                        .vpk-jv .signs td {
+                        .vpk-jv .grid tbody tr.line td { border-top: 0; border-bottom: 0; }
+                        .vpk-jv .grid tbody tr.total td { border-top: 1px solid #000; }
+                        .vpk-jv .amount-text { vertical-align: middle; }
+                        .vpk-jv .total-label { text-align: center; vertical-align: middle; }
+                        .vpk-jv .bottom { width: 100%; border-collapse: collapse; margin-top: -1px; }
+                        .vpk-jv .bottom td.explain {
                             border: 1px solid #000;
-                            width: 33.33%;
-                            text-align: center;
-                            height: 110px;
-                            vertical-align: bottom;
-                            padding: 8px 6px 10px;
+                            height: 58mm;
+                            vertical-align: top;
+                            padding: 1.5mm 3mm 3mm;
                         }
+                        .vpk-jv .explain .label {
+                            display: inline-block;
+                            width: 24mm;
+                            font-family: "THSarabunNew-Bold", "THSarabunNew", sans-serif !important;
+                        }
+                        .vpk-jv .bottom > tbody > tr > td.slot {
+                            border: 1px solid #000;
+                            border-top: 0;
+                            width: 33.33%;
+                            height: 38mm;
+                            padding: 0;
+                            vertical-align: top;
+                        }
+                        .vpk-jv .sign-inner { width: 100%; height: 38mm; border-collapse: collapse; }
+                        .vpk-jv .sign-inner td { border: 0 !important; padding: 0 2mm; text-align: center; vertical-align: middle; }
                         .vpk-jv .sign-role { font-size: 16pt !important; }
-                        .vpk-jv .sign-name { font-size: 14pt !important; margin-top: 28px; }
+                        .vpk-jv .sign-name { font-size: 15pt !important; }
+                        .vpk-jv .sign-pos { font-size: 14pt !important; vertical-align: bottom !important; padding-bottom: 1.5mm !important; }
                     </style>
                     <div class="vpk-jv">
                         <table class="meta">
                             <tr>
-                                <td/>
-                                <td style="width: 42mm; text-align: right;">
-                                    <div>เลขที่ <span t-esc="o._vpk_voucher_number()"/></div>
-                                    <div style="text-align: left; margin-top: 4px;">
-                                        <div><span class="box"><t t-if="side == 'in'">✓</t></span>ด้านรับ</div>
-                                        <div><span class="box"><t t-if="side == 'out'">✓</t></span>ด้านจ่าย</div>
-                                        <div><span class="box"><t t-if="side == 'general'">✓</t></span>ทั่วไป</div>
-                                    </div>
+                                <td>&#160;</td>
+                                <td style="width: 46mm;">
+                                    <div class="docno">เลขที่ <span t-esc="o._vpk_voucher_number()"/></div>
+                                    <div><span class="box"><t t-if="side == 'in'">✓</t></span>ด้านรับ</div>
+                                    <div><span class="box"><t t-if="side == 'out'">✓</t></span>ด้านจ่าย</div>
+                                    <div><span class="box"><t t-if="side == 'general'">✓</t></span>ทั่วไป</div>
                                 </td>
                             </tr>
                         </table>
                         <p class="title">ใบสำคัญการลงบัญชี</p>
                         <p class="sub">ส่วนราชการ <span t-esc="o._vpk_voucher_agency()"/></p>
-                        <p class="sub">วันที่ <span t-esc="o._vpk_voucher_date_text()"/></p>
+                        <p class="sub" style="margin-bottom: 2mm;">วันที่ <span t-esc="o._vpk_voucher_date_text()"/></p>
                         <table class="grid">
-                            <thead>
-                                <tr>
-                                    <th style="width: 46%;">รายการ</th>
-                                    <th style="width: 24%;">รหัสบัญชี</th>
-                                    <th style="width: 15%;">เดบิต</th>
-                                    <th style="width: 15%;">เครดิต</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr t-foreach="o._vpk_voucher_lines()" t-as="line">
-                                    <td>
-                                        <div t-esc="line['label']"/>
-                                        <div t-if="line['cheque']" class="cheque" t-esc="line['cheque']"/>
-                                    </td>
-                                    <td class="code" t-esc="line['code']"/>
-                                    <td class="num" t-esc="line['debit']"/>
-                                    <td class="num" t-esc="line['credit']"/>
-                                </tr>
-                                <tr>
-                                    <td colspan="2" style="text-align: right;">รวม</td>
-                                    <td class="num"><strong t-esc="totals['debit']"/></td>
-                                    <td class="num"><strong t-esc="totals['credit']"/></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <div class="note">
-                            <strong>คำอธิบาย </strong>
-                            <t t-if="o._vpk_voucher_note()">
-                                <span t-esc="o._vpk_voucher_note()"/>
-                            </t>
-                            <t t-else="">
-                                <span class="cheque">(เช่น ขอเบิกเงิน เบิกเงินสด เบิกเงินฝากธนาคาร ฯลฯ)</span>
-                            </t>
-                        </div>
-                        <table class="signs">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 46%;">รายการ</th>
+                                                <th style="width: 24%;">รหัสบัญชี</th>
+                                                <th style="width: 15%;">เดบิต</th>
+                                                <th style="width: 15%;">เครดิต</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr class="line" t-foreach="o._vpk_voucher_lines()" t-as="line">
+                                                <td>
+                                                    <div t-esc="line['label']"/>
+                                                    <div t-if="line['cheque']" class="cheque" t-esc="line['cheque']"/>
+                                                </td>
+                                                <td class="code" t-esc="line['code']"/>
+                                                <td class="num" t-esc="line['debit']"/>
+                                                <td class="num" t-esc="line['credit']"/>
+                                            </tr>
+                                            <tr class="total">
+                                                <td class="amount-text" t-esc="totals['text']"/>
+                                                <td class="total-label">รวม</td>
+                                                <td class="num"><strong t-esc="totals['debit']"/></td>
+                                                <td class="num"><strong t-esc="totals['credit']"/></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                        <table class="bottom">
                             <tr>
-                                <td>
-                                    <div class="sign-name">................................</div>
-                                    <div class="sign-role">ผู้ลงบัญชี</div>
+                                <td class="explain" colspan="3">
+                                    <span class="label">คำอธิบาย</span>
+                                    <span t-esc="o._vpk_voucher_note()"/>
                                 </td>
-                                <td>
-                                    <div class="sign-name">................................</div>
-                                    <div class="sign-role">ผู้ตรวจสอบ</div>
+                            </tr>
+                            <tr>
+                                <td class="slot">
+                                    <table class="sign-inner">
+                                        <tr><td style="height: 28mm;">&#160;</td></tr>
+                                        <tr><td class="sign-role" style="text-align: left; vertical-align: bottom; padding-bottom: 1.5mm;">ผู้ลงบัญชี</td></tr>
+                                    </table>
                                 </td>
-                                <td>
-                                    <div class="sign-name">
-                                        <t t-if="approver[0]" t-esc="approver[0]"/>
-                                        <t t-else="">................................</t>
-                                    </div>
-                                    <div class="sign-role">ผู้อนุมัติ</div>
-                                    <div t-if="approver[1]" class="cheque" t-esc="approver[1]"/>
+                                <td class="slot">
+                                    <table class="sign-inner">
+                                        <tr><td style="height: 6mm;">&#160;</td></tr>
+                                        <tr><td class="sign-role">ผู้ตรวจสอบ</td></tr>
+                                        <tr><td class="sign-name">(................................)</td></tr>
+                                        <tr><td class="sign-pos">................................</td></tr>
+                                    </table>
+                                </td>
+                                <td class="slot">
+                                    <table class="sign-inner">
+                                        <tr><td class="sign-name" style="height: 7mm; vertical-align: bottom;">................................</td></tr>
+                                        <tr><td class="sign-role">ผู้อนุมัติ</td></tr>
+                                        <tr>
+                                            <td class="sign-name">
+                                                <t t-if="approver[0]" t-esc="approver[0]"/>
+                                                <t t-else="">&#160;</t>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="sign-pos">
+                                                <t t-if="approver[1]" t-esc="approver[1]"/>
+                                                <t t-else="">&#160;</t>
+                                            </td>
+                                        </tr>
+                                    </table>
                                 </td>
                             </tr>
                         </table>

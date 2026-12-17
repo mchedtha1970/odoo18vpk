@@ -24,6 +24,44 @@ _THAI_MONTHS = (
     "ธ.ค.",
 )
 _MIN_VOUCHER_ROWS = 12
+_THAI_DIGITS = ("", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า")
+_THAI_PLACES = ("", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน")
+
+
+def _thai_number_text(number):
+    if not number:
+        return ""
+    millions, rest = divmod(number, 1000000)
+    text = _thai_number_text(millions) + "ล้าน" if millions else ""
+    digits = str(rest)
+    size = len(digits)
+    for index, char in enumerate(digits):
+        digit = int(char)
+        place = size - index - 1
+        if not digit:
+            continue
+        if place == 0 and digit == 1 and (size > 1 or millions):
+            text += "เอ็ด"
+        elif place == 1 and digit == 1:
+            text += "สิบ"
+        elif place == 1 and digit == 2:
+            text += "ยี่สิบ"
+        else:
+            text += _THAI_DIGITS[digit] + _THAI_PLACES[place]
+    return text
+
+
+def thai_baht_text(amount):
+    satang_total = int(round(abs(amount) * 100))
+    baht, satang = divmod(satang_total, 100)
+    if not baht and not satang:
+        return "ศูนย์บาทถ้วน"
+    text = _thai_number_text(baht) + "บาท" if baht else ""
+    if satang:
+        text += _thai_number_text(satang) + "สตางค์"
+    else:
+        text += "ถ้วน"
+    return text
 
 
 class AccountMove(models.Model):
@@ -187,7 +225,9 @@ class AccountMove(models.Model):
     def _vpk_voucher_totals(self):
         self.ensure_one()
         lines = self._vpk_voucher_move_lines()
+        debit = sum(lines.mapped("debit"))
         return {
-            "debit": self._vpk_format_amount(sum(lines.mapped("debit"))),
+            "debit": self._vpk_format_amount(debit),
             "credit": self._vpk_format_amount(sum(lines.mapped("credit"))),
+            "text": "(%s)" % thai_baht_text(debit),
         }
