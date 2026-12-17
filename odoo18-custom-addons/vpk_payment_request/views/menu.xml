@@ -32,7 +32,15 @@
         parent="vpk_finance_flow.menu_vpk_finance_root"
         action="action_payment_request_finance_dashboard"
         sequence="1"
-        groups="account.group_account_invoice"/>
+        groups="account.group_account_invoice,vpk_gfmis.group_gfmis_user"/>
+
+    <menuitem
+        id="menu_payment_request_finance_dashboard_gfmis"
+        name="Dashboard รายการรอทำจ่าย"
+        parent="vpk_gfmis.menu_gfmis_root"
+        action="action_payment_request_finance_dashboard"
+        sequence="2"
+        groups="account.group_account_invoice,vpk_gfmis.group_gfmis_user"/>
 
     <record id="action_payment_request_bill_approval_dashboard" model="ir.actions.client">
         <field name="name">งานบัญชี: อนุมัติตั้งเจ้าหนี้ (Bill)</field>

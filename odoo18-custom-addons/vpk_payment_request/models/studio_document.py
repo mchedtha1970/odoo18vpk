@@ -192,6 +192,13 @@ class DocumentStudioDocument(models.Model):
         if not (self.env.su or self.env.user.has_group(AP_GROUP)):
             raise UserError(_("เฉพาะเจ้าหน้าที่เจ้าหนี้เท่านั้นที่ทำรายการนี้ได้"))
 
+    def _vpk_check_finance_access(self):
+        if self.env.su or self.env.user.has_group(AP_GROUP):
+            return
+        if self.env.user.has_group("vpk_gfmis.group_gfmis_user"):
+            return
+        raise UserError(_("เฉพาะเจ้าหน้าที่เจ้าหนี้หรือการเงินเท่านั้นที่ดูรายการนี้ได้"))
+
     def action_create_ap_bill(self):
         self.ensure_one()
         self._vpk_check_ap_access()
@@ -395,7 +402,7 @@ class DocumentStudioDocument(models.Model):
     # ------------------------------------------------------------------
     @api.model
     def get_payment_finance_dashboard(self):
-        self._vpk_check_ap_access()
+        self._vpk_check_finance_access()
         Doc = self.sudo()
         base = [("document_type_code", "=", PAYMENT_REQUEST_CODE)]
         since = fields.Datetime.now() - timedelta(days=30)
@@ -520,7 +527,7 @@ class DocumentStudioDocument(models.Model):
     def action_open_register_payment(self):
         """ยืนยันรายการจ่าย → สร้างรายการชำระเงินฉบับร่างทันที (ไม่เปิด wizard, ไม่ POST)."""
         self.ensure_one()
-        self._vpk_check_ap_access()
+        self._vpk_check_finance_access()
         rec = self.sudo()
         bill = rec.payment_bill_id
         if not rec.payment_finance_sent_on or not bill:
@@ -596,7 +603,7 @@ class DocumentStudioDocument(models.Model):
     def action_open_draft_payment_voucher(self):
         """เปิดใบสำคัญจ่ายฉบับร่างที่ดึงไว้แล้ว."""
         self.ensure_one()
-        self._vpk_check_ap_access()
+        self._vpk_check_finance_access()
         pay = self.env["account.payment"].sudo().search(
             [
                 ("vpk_payment_request_id", "=", self.id),

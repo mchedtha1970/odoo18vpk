@@ -313,3 +313,66 @@ class PurchaseOrder(models.Model):
                     ctx["default_%s" % key] = value
         result["context"] = ctx
         return result
+
+
+class PurchaseOrderLine(models.Model):
+    _inherit = "purchase.order.line"
+
+    def _prepare_account_move_line(self, move=False):
+        """สัญญาเป็นงวด: บิลใช้รายการและมูลค่างวดของใบตรวจรับที่กำลังตั้งหนี้."""
+        res = super()._prepare_account_move_line(move=move)
+        wa_id = self.env.context.get("wa_id")
+        if not wa_id or not res:
+            return res
+        contract = self.order_id.contract_id
+        if not contract or not contract.installment_ids.filtered(
+            lambda inst: not inst.auto_from_wa
+        ):
+            return res
+        wa = self.env["work.acceptance"].browse(wa_id).exists()
+        installment = wa.contract_installment_id
+        if (
+            not wa
+            or wa.purchase_id != self.order_id
+            or not installment
+            or installment.auto_from_wa
+            or installment.contract_id != contract
+        ):
+            return res
+        wa_lines = self.wa_line_ids.filtered(lambda line: line.wa_id == wa)
+        if not wa_lines:
+            return res
+        qty = sum(wa_lines.mapped("product_qty"))
+        if not qty:
+            return res
+        amount = self._vpk_installment_bill_amount(wa, installment, wa_lines)
+        res["quantity"] = qty
+        res["price_unit"] = amount / qty
+        name = (wa_lines[:1].name or res.get("name") or "").strip()
+        label = (installment.name or "").strip()
+        if label and not name.endswith(label):
+            name = "%s %s" % (name, label) if name else label
+        if name:
+            res["name"] = name
+        return res
+
+    def _vpk_installment_bill_amount(self, wa, installment, wa_lines):
+        target = installment.amount or 0.0
+        if installment.product_id:
+            if self.product_id == installment.product_id:
+                return target
+            return sum(
+                (line.product_qty or 0.0) * (line.price_unit or 0.0) for line in wa_lines
+            )
+        if wa.wa_line_ids == wa_lines:
+            return target
+        weights = [
+            (line.product_qty or 0.0) * (line.price_unit or 0.0) for line in wa.wa_line_ids
+        ]
+        total = sum(weights)
+        own = sum(
+            (line.product_qty or 0.0) * (line.price_unit or 0.0) for line in wa_lines
+        )
+        if total:
+            return target * own / total
+        return target / max(len(wa.wa_line_ids), 1)

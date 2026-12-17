@@ -183,7 +183,7 @@
                                     string="สร้างรายการงวดงาน"
                                     class="btn-secondary"
                                     icon="fa-magic"
-                                    groups="purchase.group_purchase_manager"
+                                    groups="purchase.group_purchase_manager,vpk_tier_validation.group_vpk_procurement_officer"
                                 />
                             </div>
                             <field name="payment_term_note" readonly="state != 'draft'" placeholder="สรุปเงื่อนไขการแบ่งงวดจ่ายเงิน..."/>

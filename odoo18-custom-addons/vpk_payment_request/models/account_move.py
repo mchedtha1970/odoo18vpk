@@ -17,6 +17,10 @@ class AccountMove(models.Model):
         index=True,
         ondelete="set null",
     )
+    vpk_payment_sent_to_finance = fields.Boolean(
+        string="ส่งการเงินแล้ว",
+        compute="_compute_vpk_payment_sent_to_finance",
+    )
     vpk_ref_purchase_id = fields.Many2one(
         comodel_name="purchase.order",
         string="ใบสั่งซื้ออ้างอิง",
@@ -32,6 +36,34 @@ class AccountMove(models.Model):
         string="ใบตรวจรับอ้างอิง",
         compute="_compute_vpk_ref_documents",
     )
+
+    @api.depends("payment_request_id.payment_finance_sent_on")
+    def _compute_vpk_payment_sent_to_finance(self):
+        for move in self:
+            request = move.payment_request_id
+            move.vpk_payment_sent_to_finance = bool(
+                request and request.payment_finance_sent_on
+            )
+
+    def action_vpk_send_bill_to_finance(self):
+        """ปุ่มบนใบตั้งเจ้าหนี้หลัง POST: ส่งรายการไป Dashboard การเงิน."""
+        self.ensure_one()
+        request = self.payment_request_id
+        if self.move_type not in ("in_invoice", "in_refund") or not request:
+            raise UserError(_("ส่งการเงินได้เฉพาะใบตั้งเจ้าหนี้ที่มาจากใบขออนุมัติเบิกจ่าย"))
+        if self.state != "posted":
+            raise UserError(_("ส่งการเงินได้หลัง POST ใบตั้งเจ้าหนี้แล้วเท่านั้น"))
+        request.action_send_to_finance()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("ส่งการเงินแล้ว"),
+                "message": _("รายการไปรอทำจ่ายที่ Dashboard การเงินแล้ว"),
+                "type": "success",
+                "next": {"type": "ir.actions.client", "tag": "reload"},
+            },
+        }
 
     @api.depends(
         "payment_request_id",
