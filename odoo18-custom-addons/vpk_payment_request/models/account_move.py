@@ -96,7 +96,7 @@ class AccountMove(models.Model):
             self.env["vpk.document.studio.document"]._vpk_check_ap_access()
             if self.vpk_finance_sent_on:
                 raise UserError(_("เอกสาร %s ส่งการเงินแล้ว", self.display_name))
-            self.write(
+            self.with_context(skip_validation_check=True).write(
                 {
                     "vpk_finance_sent_on": fields.Datetime.now(),
                     "vpk_finance_sent_by": self.env.user.id,

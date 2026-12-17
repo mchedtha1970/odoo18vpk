@@ -2,7 +2,11 @@
 from odoo import models
 
 # ฟิลด์ที่ Odoo อาจเขียนบนบิลอื่นในลำดับเดียวกันตอน reset เป็นร่าง
-_SEQUENCE_GAP_EXCEPTIONS = ["made_sequence_gap"]
+_SEQUENCE_GAP_EXCEPTIONS = [
+    "made_sequence_gap",
+    "vpk_finance_sent_on",
+    "vpk_finance_sent_by",
+]
 
 
 class AccountMove(models.Model):
