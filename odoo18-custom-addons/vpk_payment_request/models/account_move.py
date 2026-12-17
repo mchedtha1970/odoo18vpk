@@ -21,6 +21,21 @@ class AccountMove(models.Model):
         string="ส่งการเงินแล้ว",
         compute="_compute_vpk_payment_sent_to_finance",
     )
+    vpk_finance_sent_on = fields.Datetime(
+        string="ส่งการเงินเมื่อ",
+        copy=False,
+        readonly=True,
+    )
+    vpk_finance_sent_by = fields.Many2one(
+        comodel_name="res.users",
+        string="ส่งการเงินโดย",
+        copy=False,
+        readonly=True,
+    )
+    vpk_direct_vendor_bill = fields.Boolean(
+        string="ตั้งหนี้ตรง (ไม่ผ่านจัดซื้อ)",
+        compute="_compute_vpk_direct_vendor_bill",
+    )
     vpk_ref_purchase_id = fields.Many2one(
         comodel_name="purchase.order",
         string="ใบสั่งซื้ออ้างอิง",
@@ -37,23 +52,67 @@ class AccountMove(models.Model):
         compute="_compute_vpk_ref_documents",
     )
 
-    @api.depends("payment_request_id.payment_finance_sent_on")
+    @api.depends(
+        "payment_request_id.payment_finance_sent_on",
+        "vpk_finance_sent_on",
+    )
     def _compute_vpk_payment_sent_to_finance(self):
         for move in self:
             request = move.payment_request_id
             move.vpk_payment_sent_to_finance = bool(
-                request and request.payment_finance_sent_on
+                (request and request.payment_finance_sent_on) or move.vpk_finance_sent_on
+            )
+
+    @api.depends("move_type", "payment_request_id", "invoice_line_ids.purchase_line_id")
+    def _compute_vpk_direct_vendor_bill(self):
+        """ใบตั้งเจ้าหนี้ที่ไม่ได้มาจากใบสั่งซื้อหรือใบขออนุมัติเบิกจ่าย."""
+        for move in self:
+            has_po = bool(move.invoice_line_ids.purchase_line_id)
+            move.vpk_direct_vendor_bill = (
+                move.move_type in ("in_invoice", "in_refund")
+                and not move.payment_request_id
+                and not has_po
             )
 
     def action_vpk_send_bill_to_finance(self):
-        """ปุ่มบนใบตั้งเจ้าหนี้หลัง POST: ส่งรายการไป Dashboard การเงิน."""
+        """ปุ่มบนใบตั้งเจ้าหนี้หลัง POST: ส่งรายการไป Dashboard การเงิน.
+
+        รายการจากจัดซื้อส่งผ่านใบขออนุมัติเบิกจ่าย
+        รายการตั้งหนี้ตรง (ไม่ผ่านจัดซื้อ) บันทึกที่ใบเรียกเก็บเอง
+        """
         self.ensure_one()
-        request = self.payment_request_id
-        if self.move_type not in ("in_invoice", "in_refund") or not request:
-            raise UserError(_("ส่งการเงินได้เฉพาะใบตั้งเจ้าหนี้ที่มาจากใบขออนุมัติเบิกจ่าย"))
+        if self.move_type not in ("in_invoice", "in_refund"):
+            raise UserError(_("ส่งการเงินได้เฉพาะใบตั้งเจ้าหนี้"))
         if self.state != "posted":
             raise UserError(_("ส่งการเงินได้หลัง POST ใบตั้งเจ้าหนี้แล้วเท่านั้น"))
-        request.action_send_to_finance()
+        request = self.payment_request_id
+        if request:
+            request.action_send_to_finance()
+        elif not self.vpk_direct_vendor_bill:
+            raise UserError(
+                _("รายการที่ผ่านจัดซื้อให้ส่งการเงินจากใบขออนุมัติเบิกจ่าย")
+            )
+        else:
+            self.env["vpk.document.studio.document"]._vpk_check_ap_access()
+            if self.vpk_finance_sent_on:
+                raise UserError(_("เอกสาร %s ส่งการเงินแล้ว", self.display_name))
+            self.write(
+                {
+                    "vpk_finance_sent_on": fields.Datetime.now(),
+                    "vpk_finance_sent_by": self.env.user.id,
+                }
+            )
+            partners = self.env["vpk.document.studio.document"]._vpk_finance_partners()
+            self.message_post(
+                body=_(
+                    "เจ้าหนี้ (%(user)s) POST ใบตั้งเจ้าหนี้ %(bill)s "
+                    "(ไม่ได้ผ่านจัดซื้อ) แล้วส่งการเงินเพื่อทำรายการจ่าย",
+                    user=self.env.user.name,
+                    bill=self.name or self.display_name,
+                ),
+                partner_ids=partners.ids,
+                subtype_xmlid="mail.mt_comment",
+            )
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
@@ -62,6 +121,78 @@ class AccountMove(models.Model):
                 "message": _("รายการไปรอทำจ่ายที่ Dashboard การเงินแล้ว"),
                 "type": "success",
                 "next": {"type": "ir.actions.client", "tag": "reload"},
+            },
+        }
+
+    def action_vpk_finance_register_payment(self):
+        """ยืนยันรายการจ่ายจาก Dashboard การเงิน สำหรับใบตั้งหนี้ตรง."""
+        self.ensure_one()
+        self.env["vpk.document.studio.document"]._vpk_check_finance_access()
+        bill = self.sudo()
+        if not bill.vpk_finance_sent_on:
+            raise UserError(_("เจ้าหนี้ยังไม่ได้ส่งรายการนี้ให้การเงิน"))
+        if bill.state != "posted":
+            raise UserError(_("ใบเรียกเก็บยังไม่ได้อนุมัติ/POST"))
+        if bill.payment_state in ("paid", "in_payment"):
+            raise UserError(_("รายการนี้ทำจ่ายแล้ว"))
+
+        Payment = self.env["account.payment"].sudo()
+        existing = Payment.search(
+            [
+                ("vpk_source_bill_ids", "in", bill.ids),
+                ("state", "=", "draft"),
+                ("payment_type", "=", "outbound"),
+            ],
+            limit=1,
+        )
+        if existing:
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": _("มีรายการชำระเงินแล้ว"),
+                    "message": _(
+                        "รายการ %s อยู่ในสถานะร่าง — บัญชีบันทึกได้ที่ "
+                        "Dashboard รายการจ่ายชำระ รอบันทึกบัญชี"
+                    )
+                    % (existing.name or existing.display_name),
+                    "type": "warning",
+                    "sticky": False,
+                },
+            }
+
+        register_action = bill.action_register_payment()
+        ctx = dict(register_action.get("context") or {})
+        ctx.update(
+            {
+                "vpk_finance_draft_voucher": True,
+                "vpk_finance_silent_create": True,
+            }
+        )
+        wizard = self.env["account.payment.register"].with_context(**ctx).create({})
+        wizard.action_create_payments()
+        payment = Payment.search(
+            [
+                ("vpk_source_bill_ids", "in", bill.ids),
+                ("state", "=", "draft"),
+                ("payment_type", "=", "outbound"),
+            ],
+            order="id desc",
+            limit=1,
+        )
+        label = (payment.name or payment.display_name) if payment else ""
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("ยืนยันรายการจ่ายแล้ว"),
+                "message": _(
+                    "สร้างรายการชำระเงิน %s ฉบับร่างแล้ว — ส่งให้บัญชีบันทึกที่ "
+                    "Dashboard รายการจ่ายชำระ รอบันทึกบัญชี"
+                )
+                % label,
+                "type": "success",
+                "sticky": False,
             },
         }
 
@@ -206,6 +337,13 @@ class AccountMove(models.Model):
                     "po_name": po.name if po else (bill.invoice_origin or ""),
                     "wa_name": wa.name if wa else "",
                     "is_direct": not bool(req or po),
+                    "finance_sent": bool(
+                        bill.vpk_finance_sent_on
+                        or (req and req.payment_finance_sent_on)
+                    ),
+                    "can_send_finance": bool(
+                        stage == "posted" and not (req or po) and not bill.vpk_finance_sent_on
+                    ),
                     "approver_names": approver_names,
                     "can_approve": bool(
                         bill.state == "draft" and val_status in ("waiting", "pending")

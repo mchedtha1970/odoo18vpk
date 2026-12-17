@@ -38,8 +38,10 @@ class AccountPayment(models.Model):
         payments = self.sudo().search(
             [
                 ("payment_type", "=", "outbound"),
-                ("vpk_payment_request_id", "!=", False),
                 ("state", "=", "draft"),
+                "|",
+                ("vpk_payment_request_id", "!=", False),
+                ("vpk_source_bill_ids.vpk_finance_sent_on", "!=", False),
             ],
             order="date asc, id asc",
             limit=500,

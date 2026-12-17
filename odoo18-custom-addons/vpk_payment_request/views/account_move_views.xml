@@ -42,12 +42,19 @@
                     </div>
                 </button>
             </xpath>
+            <xpath expr="//button[@id='account_invoice_payment_btn']" position="attributes">
+                <attribute name="invisible">state != 'posted' or payment_state not in ('not_paid', 'partial', 'in_payment') or move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund', 'out_receipt', 'in_receipt') or invoice_has_outstanding or (vpk_direct_vendor_bill and move_type in ('in_invoice', 'in_refund'))</attribute>
+            </xpath>
+            <xpath expr="//button[@id='account_invoice_payment_secondary_btn']" position="attributes">
+                <attribute name="invisible">state != 'posted' or payment_state not in ('not_paid', 'partial', 'in_payment') or move_type not in ('out_invoice', 'out_refund', 'in_invoice', 'in_refund', 'out_receipt', 'in_receipt') or not invoice_has_outstanding or (vpk_direct_vendor_bill and move_type in ('in_invoice', 'in_refund'))</attribute>
+            </xpath>
             <xpath expr="//button[@name='action_post']" position="after">
                 <field name="vpk_payment_sent_to_finance" invisible="1"/>
+                <field name="vpk_direct_vendor_bill" invisible="1"/>
                 <button name="action_vpk_send_bill_to_finance" type="object"
                         string="ส่งการเงิน" class="btn-primary" icon="fa-share"
                         groups="account.group_account_invoice"
-                        invisible="state != 'posted' or move_type not in ('in_invoice', 'in_refund') or not payment_request_id or vpk_payment_sent_to_finance"/>
+                        invisible="state != 'posted' or move_type not in ('in_invoice', 'in_refund') or vpk_payment_sent_to_finance or (not payment_request_id and not vpk_direct_vendor_bill)"/>
             </xpath>
             <xpath expr="//group[@id='header_right_group']" position="inside">
                 <field name="payment_request_id" invisible="not payment_request_id"/>

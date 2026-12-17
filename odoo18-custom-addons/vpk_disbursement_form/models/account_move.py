@@ -31,12 +31,13 @@ class AccountMove(models.Model):
     @api.depends(
         "payment_request_id",
         "payment_request_id.payment_finance_sent_on",
+        "vpk_finance_sent_on",
     )
     def _compute_vpk_sent_to_finance(self):
         for move in self:
             request = move.sudo().payment_request_id
             move.vpk_sent_to_finance = bool(
-                request and request.payment_finance_sent_on
+                (request and request.payment_finance_sent_on) or move.vpk_finance_sent_on
             )
 
     def action_open_disbursement_forms(self):

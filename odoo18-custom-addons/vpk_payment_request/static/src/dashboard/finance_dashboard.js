@@ -116,6 +116,19 @@ export class PaymentRequestFinanceDashboard extends Component {
         if (!row.bill_id && !row.memo_voucher_id) {
             return;
         }
+        if (row.source === "direct") {
+            const result = await this.orm.call(
+                "account.move",
+                "action_create_payment_voucher",
+                [[row.bill_id]]
+            );
+            if (result && result.type) {
+                await this.actionService.doAction(result, {
+                    onClose: () => this.loadData(),
+                });
+            }
+            return;
+        }
         const result = await this.orm.call(
             MODEL,
             "action_create_or_open_payment_voucher",
@@ -134,7 +147,9 @@ export class PaymentRequestFinanceDashboard extends Component {
         }
         this.state.busyId = row.id;
         try {
-            const result = await this.orm.call(MODEL, "action_open_register_payment", [[row.id]]);
+            const result = row.source === "direct"
+                ? await this.orm.call("account.move", "action_vpk_finance_register_payment", [[row.bill_id]])
+                : await this.orm.call(MODEL, "action_open_register_payment", [[row.id]]);
             if (result && result.type === "ir.actions.client" && result.tag === "display_notification") {
                 const params = result.params || {};
                 this.notification.add(params.message || "ยืนยันรายการจ่ายแล้ว", {
@@ -154,6 +169,19 @@ export class PaymentRequestFinanceDashboard extends Component {
         if (!row.draft_payment_id) {
             return;
         }
+        if (row.source === "direct") {
+            await this.actionService.doAction({
+                type: "ir.actions.act_window",
+                name: row.draft_payment_name || "รายการชำระเงิน (รอบันทึกบัญชี)",
+                res_model: "account.payment",
+                res_id: row.draft_payment_id,
+                views: [[false, "form"]],
+                target: "current",
+            }, {
+                onClose: () => this.loadData(),
+            });
+            return;
+        }
         const result = await this.orm.call(MODEL, "action_open_draft_payment_voucher", [[row.id]]);
         if (result && result.type) {
             await this.actionService.doAction(result, {
@@ -162,7 +190,22 @@ export class PaymentRequestFinanceDashboard extends Component {
         }
     }
 
+    _openMove(resId, name) {
+        return this.actionService.doAction({
+            type: "ir.actions.act_window",
+            name: name || "ใบเรียกเก็บ",
+            res_model: "account.move",
+            res_id: resId,
+            views: [[false, "form"]],
+            target: "current",
+        });
+    }
+
     async openBill(row) {
+        if (row.source === "direct") {
+            await this._openMove(row.bill_id, row.bill_name || row.name);
+            return;
+        }
         const result = await this.orm.call(MODEL, "action_open_ap_bill", [[row.id]]);
         if (result && result.type) {
             await this.actionService.doAction(result);
@@ -170,6 +213,10 @@ export class PaymentRequestFinanceDashboard extends Component {
     }
 
     openDocument(row) {
+        if (row.source === "direct") {
+            this._openMove(row.bill_id, row.name);
+            return;
+        }
         this.actionService.doAction({
             type: "ir.actions.act_window",
             name: row.name,

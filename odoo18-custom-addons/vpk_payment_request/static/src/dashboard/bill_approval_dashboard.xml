@@ -117,6 +117,12 @@
                                                             t-on-click="() => this.postBill(row)">
                                                         <i class="fa fa-book"/> POST ตั้งเจ้าหนี้
                                                     </button>
+                                                    <button t-if="row.can_send_finance"
+                                                            class="btn btn-sm btn-primary"
+                                                            t-att-disabled="state.busyId === row.id"
+                                                            t-on-click="() => this.sendFinance(row)">
+                                                        <i class="fa fa-share"/> ส่งการเงิน
+                                                    </button>
                                                 </div>
                                             </td>
                                         </tr>

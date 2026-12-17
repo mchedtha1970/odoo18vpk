@@ -23,7 +23,7 @@
             </xpath>
             <!-- บิลที่ส่งการเงินแล้ว: ปุ่มขออนุมัติเบิกจ่าย → สร้างใบขอเบิกเงิน -->
             <xpath expr="//button[@name='action_create_gfmis_document']" position="attributes">
-                <attribute name="invisible">move_type not in ('in_invoice', 'in_refund') or (vpk_sent_to_finance and disbursement_form_count) or (not vpk_sent_to_finance and gfmis_document_count)</attribute>
+                <attribute name="invisible">move_type not in ('in_invoice', 'in_refund') or vpk_direct_vendor_bill or (vpk_sent_to_finance and disbursement_form_count) or (not vpk_sent_to_finance and gfmis_document_count)</attribute>
             </xpath>
         </field>
     </record>

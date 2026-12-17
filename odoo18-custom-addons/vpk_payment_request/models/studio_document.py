@@ -468,8 +468,10 @@ class DocumentStudioDocument(models.Model):
                     "draft_payment_id": False,
                     "draft_payment_name": "",
                     "draft_payment_validation": "",
+                    "source": "request",
                 }
             )
+        rows.extend(self._vpk_finance_dashboard_direct_rows(since, now))
         self._vpk_finance_dashboard_fill_draft_payments(rows)
         pending = [row for row in rows if row["state"] == "to_finance"]
         overdue = [row for row in rows if row["overdue"]]
@@ -494,12 +496,79 @@ class DocumentStudioDocument(models.Model):
         return {"kpis": kpis, "rows": rows}
 
     @api.model
+    def _vpk_finance_dashboard_direct_rows(self, since, now):
+        """ใบตั้งหนี้ตรงที่ POST แล้วกดส่งการเงิน — ไม่มีใบขออนุมัติเบิกจ่าย."""
+        Move = self.env["account.move"].sudo()
+        bills = Move.search(
+            [
+                ("move_type", "in", ("in_invoice", "in_refund")),
+                ("state", "=", "posted"),
+                ("payment_request_id", "=", False),
+                ("vpk_finance_sent_on", "!=", False),
+                "|",
+                ("payment_state", "not in", ("paid", "in_payment")),
+                ("vpk_finance_sent_on", ">=", since),
+            ],
+            order="vpk_finance_sent_on asc, id asc",
+            limit=200,
+        )
+        today = fields.Date.context_today(self)
+        rows = []
+        for bill in bills:
+            if not bill.vpk_direct_vendor_bill:
+                continue
+            paid = bill.payment_state in ("paid", "in_payment")
+            sent = bill.vpk_finance_sent_on
+            po = bill.invoice_line_ids.purchase_line_id.order_id[:1]
+            rows.append(
+                {
+                    "id": -bill.id,
+                    "source": "direct",
+                    "name": bill.name if bill.name and bill.name != "/" else bill.display_name,
+                    "state": "paid" if paid else "to_finance",
+                    "state_label": _("ทำจ่ายแล้ว") if paid else _("ส่งการเงินแล้ว (รอทำจ่าย)"),
+                    "po_id": po.id if po else False,
+                    "po_name": po.name if po else "",
+                    "po_disbursement_type": "direct",
+                    "po_disbursement_label": _("ไม่ผ่านจัดซื้อ"),
+                    "vendor": bill.partner_id.name or "",
+                    "wa": "",
+                    "bill_id": bill.id,
+                    "bill_name": bill.name if bill.name and bill.name != "/" else "",
+                    "amount": bill.amount_total or 0.0,
+                    "residual": bill.amount_residual or 0.0,
+                    "due_date": fields.Date.to_string(bill.invoice_date_due) if bill.invoice_date_due else "",
+                    "sent_on": fields.Datetime.to_string(sent) if sent else "",
+                    "waiting_days": (now - sent).days if sent else 0,
+                    "overdue": bool(
+                        not paid
+                        and bill.invoice_date_due
+                        and bill.invoice_date_due < today
+                    ),
+                    "kb_id": False,
+                    "kb_name": "",
+                    "kb_state": "",
+                    "kb_state_label": "ยังไม่มีใบขอเบิกเงิน",
+                    "can_register_payment": False,
+                    "draft_payment_id": False,
+                    "draft_payment_name": "",
+                    "draft_payment_validation": "",
+                }
+            )
+        return rows
+
+    @api.model
     def _vpk_finance_dashboard_fill_draft_payments(self, rows):
         """ผูกใบสำคัญจ่ายฉบับร่าง (รออนุมัติ/รอ POST) เข้าแถว Dashboard."""
         Payment = self.env["account.payment"].sudo()
         if "vpk_payment_request_id" not in Payment._fields:
             return rows
-        request_ids = [row["id"] for row in rows if row.get("state") == "to_finance"]
+        request_ids = [
+            row["id"]
+            for row in rows
+            if row.get("state") == "to_finance" and row.get("source") != "direct" and row.get("id")
+        ]
+        self._vpk_finance_dashboard_fill_direct_draft_payments(rows)
         if not request_ids:
             return rows
         drafts = Payment.search(
@@ -514,6 +583,8 @@ class DocumentStudioDocument(models.Model):
         for pay in drafts:
             by_request.setdefault(pay.vpk_payment_request_id.id, pay)
         for row in rows:
+            if row.get("source") == "direct":
+                continue
             pay = by_request.get(row["id"])
             if not pay:
                 continue
@@ -521,6 +592,43 @@ class DocumentStudioDocument(models.Model):
             row["draft_payment_name"] = pay.name or pay.display_name or ""
             row["draft_payment_validation"] = getattr(pay, "validation_status", "") or ""
             # มีใบสำคัญจ่ายร่างแล้ว — ไม่ให้ดึงซ้ำ (ปุ่ม UI เปิดใบเดิมแทน)
+            row["can_register_payment"] = False
+        return rows
+
+    @api.model
+    def _vpk_finance_dashboard_fill_direct_draft_payments(self, rows):
+        """ผูกใบจ่ายฉบับร่างของใบตั้งหนี้ตรง."""
+        Payment = self.env["account.payment"].sudo()
+        if "vpk_source_bill_ids" not in Payment._fields:
+            return rows
+        bill_ids = [
+            row["bill_id"]
+            for row in rows
+            if row.get("source") == "direct" and row.get("state") == "to_finance" and row.get("bill_id")
+        ]
+        if not bill_ids:
+            return rows
+        drafts = Payment.search(
+            [
+                ("vpk_source_bill_ids", "in", bill_ids),
+                ("state", "=", "draft"),
+                ("payment_type", "=", "outbound"),
+            ],
+            order="id desc",
+        )
+        by_bill = {}
+        for pay in drafts:
+            for bill in pay.vpk_source_bill_ids:
+                by_bill.setdefault(bill.id, pay)
+        for row in rows:
+            if row.get("source") != "direct":
+                continue
+            pay = by_bill.get(row.get("bill_id"))
+            if not pay:
+                continue
+            row["draft_payment_id"] = pay.id
+            row["draft_payment_name"] = pay.name or pay.display_name or ""
+            row["draft_payment_validation"] = getattr(pay, "validation_status", "") or ""
             row["can_register_payment"] = False
         return rows
 

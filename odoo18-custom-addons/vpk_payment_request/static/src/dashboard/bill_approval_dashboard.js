@@ -156,6 +156,21 @@ export class BillApprovalDashboard extends Component {
         });
     }
 
+    sendFinance(row) {
+        this.dialog.add(ConfirmationDialog, {
+            title: "ส่งการเงิน",
+            body: `ยืนยันส่งใบตั้งเจ้าหนี้ ${row.name} (${row.vendor}) ไป Dashboard การเงิน? รายการนี้ไม่ผ่านจัดซื้อ`,
+            confirmLabel: "ส่งการเงิน",
+            cancelLabel: "ยกเลิก",
+            confirm: () =>
+                this._runBillAction(
+                    row,
+                    "action_vpk_send_bill_to_finance",
+                    `${row.name}: ส่งการเงินแล้ว`
+                ),
+        });
+    }
+
     postBill(row) {
         this.dialog.add(ConfirmationDialog, {
             title: "POST ตั้งเจ้าหนี้",
