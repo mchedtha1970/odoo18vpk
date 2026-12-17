@@ -35,14 +35,17 @@ class AccountMove(models.Model):
         compute="_compute_credit_note_permissions",
     )
 
-    @api.depends_context("uid")
-    def _compute_credit_note_permissions(self):
-        can_edit = self.env.su or self.env.user.has_group(
-            "vpk_procurement_auto_pr.group_credit_note_editor"
-        )
-        can_create = self.env.su or self.env.user.has_group(
+    def _vpk_user_can_handle_credit_note(self):
+        """ผู้ใช้ใบแจ้งหนี้/ใบเรียกเก็บทำใบลดหนี้ได้เหมือนปุ่ม Credit Note มาตรฐาน."""
+        user = self.env.user
+        return self.env.su or user.has_group("account.group_account_invoice") or user.has_group(
             "vpk_procurement_auto_pr.group_credit_note_creator"
         )
+
+    @api.depends_context("uid")
+    def _compute_credit_note_permissions(self):
+        can_edit = self._vpk_user_can_handle_credit_note()
+        can_create = can_edit
         for move in self:
             move.can_edit_credit_note = can_edit
             move.can_create_credit_note = can_create
@@ -56,9 +59,7 @@ class AccountMove(models.Model):
             )
             in CREDIT_NOTE_TYPES
             for vals in vals_list
-        ) and not self.env.user.has_group(
-            "vpk_procurement_auto_pr.group_credit_note_creator"
-        ):
+        ) and not self._vpk_user_can_handle_credit_note():
             raise AccessError(
                 _(
                     "คุณไม่มีสิทธิ์สร้างเอกสารลดหนี้ "
@@ -77,10 +78,7 @@ class AccountMove(models.Model):
         if (
             protected_change
             and restricted_moves
-            and not self.env.su
-            and not self.env.user.has_group(
-                "vpk_procurement_auto_pr.group_credit_note_editor"
-            )
+            and not self._vpk_user_can_handle_credit_note()
         ):
             raise AccessError(
                 _(
@@ -96,9 +94,7 @@ class AccountMoveReversal(models.TransientModel):
     _inherit = "account.move.reversal"
 
     def reverse_moves(self, is_modify=False):
-        if not self.env.su and not self.env.user.has_group(
-            "vpk_procurement_auto_pr.group_credit_note_creator"
-        ):
+        if not self.env["account.move"]._vpk_user_can_handle_credit_note():
             raise AccessError(
                 _("คุณไม่มีสิทธิ์สร้างเอกสารลดหนี้")
             )
