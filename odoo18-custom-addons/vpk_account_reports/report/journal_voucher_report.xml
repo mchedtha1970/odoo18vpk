@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="paperformat_journal_voucher" model="report.paperformat">
+        <field name="name">ใบสำคัญการลงบัญชี A4</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">8</field>
+        <field name="margin_bottom">8</field>
+        <field name="margin_left">10</field>
+        <field name="margin_right">10</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">96</field>
+    </record>
+
+    <record id="action_report_journal_voucher" model="ir.actions.report">
+        <field name="name">ใบสำคัญการลงบัญชี</field>
+        <field name="model">account.move</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">vpk_account_reports.report_journal_voucher</field>
+        <field name="report_file">vpk_account_reports.report_journal_voucher</field>
+        <field name="print_report_name">'ใบสำคัญการลงบัญชี-%s' % (object.name or object.id)</field>
+        <field name="groups_id" eval="[(4, ref('account.group_account_readonly'))]"/>
+        <field name="paperformat_id" ref="paperformat_journal_voucher"/>
+    </record>
+
+    <template id="report_journal_voucher">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.basic_layout">
+                    <t t-set="side" t-value="o._vpk_voucher_side()"/>
+                    <t t-set="totals" t-value="o._vpk_voucher_totals()"/>
+                    <t t-set="approver" t-value="o._vpk_voucher_approver()"/>
+                    <style type="text/css">
+                        <t t-out="o._report_font_css()"/>
+                        .vpk-jv, .vpk-jv * {
+                            font-family: "THSarabunNew", sans-serif !important;
+                            font-size: 16pt;
+                            line-height: 1.15;
+                            color: #000;
+                        }
+                        .vpk-jv strong, .vpk-jv .title, .vpk-jv th {
+                            font-family: "THSarabunNew-Bold", "THSarabunNew", sans-serif !important;
+                            font-weight: normal !important;
+                        }
+                        .vpk-jv .title { text-align: center; font-size: 22pt !important; margin: 0; }
+                        .vpk-jv .sub { text-align: center; font-size: 16pt !important; margin: 0; }
+                        .vpk-jv .meta { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+                        .vpk-jv .meta td { border: 0; vertical-align: top; padding: 0; }
+                        .vpk-jv .box {
+                            display: inline-block;
+                            width: 12px;
+                            height: 12px;
+                            border: 1px solid #000;
+                            text-align: center;
+                            line-height: 11px;
+                            font-size: 11px;
+                            font-family: "DejaVu Sans", sans-serif !important;
+                            margin-right: 4px;
+                        }
+                        .vpk-jv .grid { width: 100%; border-collapse: collapse; }
+                        .vpk-jv .grid th, .vpk-jv .grid td {
+                            border: 1px solid #000;
+                            padding: 1px 6px;
+                            vertical-align: top;
+                        }
+                        .vpk-jv .grid th { text-align: center; height: 28px; }
+                        .vpk-jv .grid td { height: 22px; }
+                        .vpk-jv .num { text-align: right; white-space: nowrap; }
+                        .vpk-jv .code { text-align: center; white-space: nowrap; }
+                        .vpk-jv .cheque { font-size: 14pt !important; white-space: pre-line; }
+                        .vpk-jv .note { min-height: 36px; border: 1px solid #000; border-top: 0; padding: 4px 8px; }
+                        .vpk-jv .signs { width: 100%; border-collapse: collapse; margin-top: 0; }
+                        .vpk-jv .signs td {
+                            border: 1px solid #000;
+                            width: 33.33%;
+                            text-align: center;
+                            height: 110px;
+                            vertical-align: bottom;
+                            padding: 8px 6px 10px;
+                        }
+                        .vpk-jv .sign-role { font-size: 16pt !important; }
+                        .vpk-jv .sign-name { font-size: 14pt !important; margin-top: 28px; }
+                    </style>
+                    <div class="vpk-jv">
+                        <table class="meta">
+                            <tr>
+                                <td/>
+                                <td style="width: 42mm; text-align: right;">
+                                    <div>เลขที่ <span t-esc="o._vpk_voucher_number()"/></div>
+                                    <div style="text-align: left; margin-top: 4px;">
+                                        <div><span class="box"><t t-if="side == 'in'">✓</t></span>ด้านรับ</div>
+                                        <div><span class="box"><t t-if="side == 'out'">✓</t></span>ด้านจ่าย</div>
+                                        <div><span class="box"><t t-if="side == 'general'">✓</t></span>ทั่วไป</div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </table>
+                        <p class="title">ใบสำคัญการลงบัญชี</p>
+                        <p class="sub">ส่วนราชการ <span t-esc="o._vpk_voucher_agency()"/></p>
+                        <p class="sub">วันที่ <span t-esc="o._vpk_voucher_date_text()"/></p>
+                        <table class="grid">
+                            <thead>
+                                <tr>
+                                    <th style="width: 46%;">รายการ</th>
+                                    <th style="width: 24%;">รหัสบัญชี</th>
+                                    <th style="width: 15%;">เดบิต</th>
+                                    <th style="width: 15%;">เครดิต</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="o._vpk_voucher_lines()" t-as="line">
+                                    <td>
+                                        <div t-esc="line['label']"/>
+                                        <div t-if="line['cheque']" class="cheque" t-esc="line['cheque']"/>
+                                    </td>
+                                    <td class="code" t-esc="line['code']"/>
+                                    <td class="num" t-esc="line['debit']"/>
+                                    <td class="num" t-esc="line['credit']"/>
+                                </tr>
+                                <tr>
+                                    <td colspan="2" style="text-align: right;">รวม</td>
+                                    <td class="num"><strong t-esc="totals['debit']"/></td>
+                                    <td class="num"><strong t-esc="totals['credit']"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="note">
+                            <strong>คำอธิบาย </strong>
+                            <t t-if="o._vpk_voucher_note()">
+                                <span t-esc="o._vpk_voucher_note()"/>
+                            </t>
+                            <t t-else="">
+                                <span class="cheque">(เช่น ขอเบิกเงิน เบิกเงินสด เบิกเงินฝากธนาคาร ฯลฯ)</span>
+                            </t>
+                        </div>
+                        <table class="signs">
+                            <tr>
+                                <td>
+                                    <div class="sign-name">................................</div>
+                                    <div class="sign-role">ผู้ลงบัญชี</div>
+                                </td>
+                                <td>
+                                    <div class="sign-name">................................</div>
+                                    <div class="sign-role">ผู้ตรวจสอบ</div>
+                                </td>
+                                <td>
+                                    <div class="sign-name">
+                                        <t t-if="approver[0]" t-esc="approver[0]"/>
+                                        <t t-else="">................................</t>
+                                    </div>
+                                    <div class="sign-role">ผู้อนุมัติ</div>
+                                    <div t-if="approver[1]" class="cheque" t-esc="approver[1]"/>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>
