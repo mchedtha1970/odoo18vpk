@@ -59,7 +59,7 @@
                             font-family: "DejaVu Sans", sans-serif !important;
                             margin-right: 4px;
                         }
-                        .vpk-jv .grid { width: 100%; border-collapse: collapse; }
+                        .vpk-jv .grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
                         .vpk-jv .grid th, .vpk-jv .grid td {
                             border: 1px solid #000;
                             padding: 1px 6px;
@@ -73,18 +73,10 @@
                         .vpk-jv .cheque { font-size: 14pt !important; white-space: pre-line; }
                         .vpk-jv .grid tbody tr.line td { border-top: 0; border-bottom: 0; }
                         .vpk-jv .grid tbody tr.total td { border-top: 1px solid #000; }
-                        .vpk-jv .grid thead { display: table-header-group; }
-                        .vpk-jv .grid tfoot { display: table-footer-group; }
-                        .vpk-jv .grid tr { page-break-inside: avoid; }
-                        .vpk-jv .grid tfoot td {
-                            height: 0 !important;
-                            padding: 0 !important;
-                            border: 0 !important;
-                            border-top: 1px solid #000 !important;
-                            line-height: 0;
-                            font-size: 0 !important;
-                        }
-                        .vpk-jv .amount-text { vertical-align: middle; }
+                        .vpk-jv .grid tbody tr.line:last-child td { border-bottom: 1px solid #000; }
+                        .vpk-jv .pageno { text-align: right; font-size: 14pt !important; }
+                        .vpk-jv .page-break { page-break-after: always; height: 0; }
+                        .vpk-jv .amount-text { vertical-align: middle; word-break: break-all; word-wrap: break-word; }
                         .vpk-jv .total-label { text-align: center; vertical-align: middle; }
                         .vpk-jv .bottom { width: 100%; border-collapse: collapse; margin-top: -1px; }
                         .vpk-jv .bottom td.explain {
@@ -112,7 +104,10 @@
                         .vpk-jv .sign-name { font-size: 15pt !important; }
                         .vpk-jv .sign-pos { font-size: 14pt !important; vertical-align: bottom !important; padding-bottom: 1.5mm !important; }
                     </style>
+                    <t t-set="pages" t-value="o._vpk_voucher_pages()"/>
                     <div class="vpk-jv">
+                    <t t-foreach="pages" t-as="page_rows">
+                        <t t-set="is_last_page" t-value="page_rows_last"/>
                         <table class="meta">
                             <tr>
                                 <td>&#160;</td>
@@ -121,6 +116,7 @@
                                     <div><span class="box"><t t-if="side == 'in'">✓</t></span>ด้านรับ</div>
                                     <div><span class="box"><t t-if="side == 'out'">✓</t></span>ด้านจ่าย</div>
                                     <div><span class="box"><t t-if="side == 'general'">✓</t></span>ทั่วไป</div>
+                                    <div t-if="len(pages) &gt; 1" class="pageno">หน้า <t t-esc="page_rows_index + 1"/>/<t t-esc="len(pages)"/></div>
                                 </td>
                             </tr>
                         </table>
@@ -136,11 +132,8 @@
                                                 <th style="width: 15%;">เครดิต</th>
                                             </tr>
                                         </thead>
-                                        <tfoot>
-                                            <tr><td colspan="4"/></tr>
-                                        </tfoot>
                                         <tbody>
-                                            <tr class="line" t-foreach="o._vpk_voucher_lines()" t-as="line">
+                                            <tr class="line" t-foreach="page_rows" t-as="line">
                                                 <td>
                                                     <div t-esc="line['label']"/>
                                                     <div t-if="line['cheque']" class="cheque" t-esc="line['cheque']"/>
@@ -149,7 +142,7 @@
                                                 <td class="num" t-esc="line['debit']"/>
                                                 <td class="num" t-esc="line['credit']"/>
                                             </tr>
-                                            <tr class="total">
+                                            <tr t-if="is_last_page" class="total">
                                                 <td class="amount-text" t-esc="totals['text']"/>
                                                 <td class="total-label">รวม</td>
                                                 <td class="num"><strong t-esc="totals['debit']"/></td>
@@ -157,7 +150,8 @@
                                             </tr>
                                         </tbody>
                                     </table>
-                        <table class="bottom">
+                        <div t-if="not is_last_page" class="page-break"/>
+                        <table t-if="is_last_page" class="bottom">
                             <tr>
                                 <td class="explain" colspan="3">
                                     <span class="label">คำอธิบาย</span>
@@ -199,6 +193,7 @@
                                 </td>
                             </tr>
                         </table>
+                    </t>
                     </div>
                 </t>
             </t>

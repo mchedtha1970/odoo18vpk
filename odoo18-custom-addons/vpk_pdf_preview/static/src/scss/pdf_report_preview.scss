@@ -38,6 +38,21 @@
 .o_dialog .modal-dialog.modal-fullscreen .modal-content.o_vpk_pdf_preview_dialog {
     width: 96vw;
     max-width: 1200px;
+    margin: 5vh auto;
+}
+
+.o_dialog .modal-dialog.modal-fs:has(.o_vpk_pdf_preview_dialog),
+.o_dialog .modal-dialog.modal-fullscreen:has(.o_vpk_pdf_preview_dialog) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    margin: 0 auto;
+}
+
+.o_dialog .modal-dialog.modal-fs:has(.o_vpk_pdf_preview_dialog) .modal-content.o_vpk_pdf_preview_dialog,
+.o_dialog .modal-dialog.modal-fullscreen:has(.o_vpk_pdf_preview_dialog) .modal-content.o_vpk_pdf_preview_dialog {
+    margin: 0;
 }
 
 .o_vpk_pdf_preview_container {

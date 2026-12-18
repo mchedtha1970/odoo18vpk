@@ -24,6 +24,10 @@ _THAI_MONTHS = (
     "ธ.ค.",
 )
 _MIN_VOUCHER_ROWS = 12
+_PAGE_ROW_UNITS = 41
+_LAST_PAGE_ROW_UNITS = 24
+_LABEL_CHARS_PER_LINE = 52
+_THAI_ZERO_WIDTH = set("\u0e31\u0e34\u0e35\u0e36\u0e37\u0e38\u0e39\u0e3a\u0e47\u0e48\u0e49\u0e4a\u0e4b\u0e4c\u0e4d\u0e4e")
 _THAI_DIGITS = ("", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า")
 _THAI_PLACES = ("", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน")
 
@@ -49,6 +53,14 @@ def _thai_number_text(number):
         else:
             text += _THAI_DIGITS[digit] + _THAI_PLACES[place]
     return text
+
+
+def _vpk_row_units(row):
+    width = sum(1 for char in row["label"] if char not in _THAI_ZERO_WIDTH)
+    units = max(1, -(-width // _LABEL_CHARS_PER_LINE))
+    if row["cheque"]:
+        units += row["cheque"].count("\n") + 1
+    return units
 
 
 def thai_baht_text(amount):
@@ -216,11 +228,37 @@ class AccountMove(models.Model):
                     "cheque": cheque if line == cash_line else "",
                 }
             )
-        while len(rows) < _MIN_VOUCHER_ROWS:
-            rows.append(
-                {"label": "", "code": "", "debit": "", "credit": "", "cheque": ""}
-            )
         return rows
+
+    def _vpk_voucher_pages(self):
+        """แบ่งบรรทัดเป็นหน้าเอง ไม่ให้ wkhtmltopdf ตัดตารางกลางหน้าแล้วเว้นช่องว่าง."""
+        self.ensure_one()
+        empty = {"label": "", "code": "", "debit": "", "credit": "", "cheque": ""}
+        pages = []
+        current = []
+        used = 0
+        for row in self._vpk_voucher_lines():
+            units = _vpk_row_units(row)
+            if current and used + units > _PAGE_ROW_UNITS:
+                pages.append(current)
+                current = []
+                used = 0
+            current.append(row)
+            used += units
+        tail = []
+        while current and used > _LAST_PAGE_ROW_UNITS:
+            row = current.pop()
+            used -= _vpk_row_units(row)
+            tail.insert(0, row)
+        if tail:
+            pages.append(current)
+            current = tail
+            used = sum(_vpk_row_units(row) for row in current)
+        while used < _MIN_VOUCHER_ROWS:
+            current.append(dict(empty))
+            used += 1
+        pages.append(current)
+        return pages
 
     def _vpk_voucher_totals(self):
         self.ensure_one()

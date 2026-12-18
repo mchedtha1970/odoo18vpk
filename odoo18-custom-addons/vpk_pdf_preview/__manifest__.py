@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "VPK PDF Preview",
-    "version": "18.0.1.1.1",
+    "version": "18.0.1.1.2",
     "category": "Productivity",
     "summary": "ดูตัวอย่าง PDF ก่อนพิมพ์หรือดาวน์โหลด",
     "description": """
