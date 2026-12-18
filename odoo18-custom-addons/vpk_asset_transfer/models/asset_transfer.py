@@ -103,12 +103,8 @@ class VpkAssetTransfer(models.Model):
 
     @api.depends("state")
     def _compute_can_receive(self):
-        user = self.env.user
-        can_recv = user.has_group(
-            "vpk_asset_transfer.group_asset_transfer_receiver"
-        ) or user.has_group("vpk_asset_transfer.group_asset_transfer_manager")
         for rec in self:
-            rec.can_receive = bool(rec.state == "approved" and can_recv)
+            rec.can_receive = rec.state == "approved"
 
     @api.constrains("source_analytic_account_id", "dest_analytic_account_id")
     def _check_different_departments(self):
@@ -326,20 +322,20 @@ class VpkAssetTransfer(models.Model):
                 raise UserError(_("รับโอนได้เฉพาะเอกสารที่อนุมัติแล้ว"))
             if transfer.validation_status != "validated":
                 raise UserError(_("เอกสารยังอนุมัติตามลำดับไม่ครบ"))
-            if not transfer.can_receive:
-                raise UserError(_("คุณไม่มีสิทธิ์รับโอน"))
+            receiver = self.env.user
+            transfer = transfer.sudo()
             transfer._check_lines_ready(require_source_owning=False)
             # Ensure department is updated (in case approved before this change)
             transfer._apply_ownership_transfer()
             transfer.with_context(skip_validation_check=True).write(
                 {
                     "state": "received",
-                    "receiver_id": self.env.user.id,
+                    "receiver_id": receiver.id,
                     "received_date": fields.Datetime.now(),
                 }
             )
-            transfer.sudo().message_post(
-                body=_("%s ยืนยันรับโอนแล้ว") % self.env.user.display_name
+            transfer.message_post(
+                body=_("%s ยืนยันรับโอนแล้ว") % receiver.display_name
             )
         return True
 

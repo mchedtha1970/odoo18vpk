@@ -20,7 +20,6 @@
                         string="รับโอน"
                         class="oe_highlight"
                         invisible="not can_receive"
-                        groups="vpk_asset_transfer.group_asset_transfer_receiver"
                     />
                     <button
                         name="action_cancel"
