@@ -142,8 +142,15 @@ class AccountMove(models.Model):
         )
 
     def _vpk_voucher_side(self):
-        """ด้านรับ = เงินเข้าธนาคาร/เงินสด, ด้านจ่าย = เงินออก, นอกนั้นเป็นทั่วไป."""
+        """เลือกตามประเภทสมุดรายวัน; สมุดธนาคาร/เงินสดดูทิศทางเงิน."""
         self.ensure_one()
+        journal_type = self.journal_id.type
+        if journal_type == "sale":
+            return "in"
+        if journal_type == "purchase":
+            return "out"
+        if journal_type not in ("bank", "cash"):
+            return "general"
         cash = self._vpk_voucher_move_lines().filtered(
             lambda line: line.account_id.account_type == "asset_cash"
         )
