@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "VPK Asset Annual Inventory Count",
-    "version": "18.0.1.0.5",
+    "version": "18.0.1.0.6",
     "category": "Accounting",
     "summary": "ตรวจนับทรัพย์สินประจำปี — gen sheet, portal/QR นับจำนวน, ดูผลออนไลน์",
     "author": "VPK",

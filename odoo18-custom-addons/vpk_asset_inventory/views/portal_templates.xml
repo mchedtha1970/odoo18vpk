@@ -149,12 +149,60 @@
         </t>
     </template>
 
+    <template id="portal_asset_inventory_asset_info" name="Asset Inventory: Asset Information">
+        <div class="card mb-3 border-primary">
+            <div class="card-header bg-primary text-white">
+                <i class="fa fa-info-circle"/> ข้อมูลทรัพย์สิน
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <th class="text-nowrap" style="width: 40%;">ชื่อทรัพย์สิน</th>
+                            <td><t t-esc="asset_info['name'] or '-'"/></td>
+                        </tr>
+                        <tr>
+                            <th class="text-nowrap">เลขทรัพย์สิน</th>
+                            <td><t t-esc="asset_info['number'] or '-'"/></td>
+                        </tr>
+                        <tr t-if="asset_info['profile']">
+                            <th class="text-nowrap">ประเภท</th>
+                            <td><t t-esc="asset_info['profile']"/></td>
+                        </tr>
+                        <tr>
+                            <th class="text-nowrap">แผนก / หน่วยงาน</th>
+                            <td><t t-esc="asset_info['department'] or '-'"/></td>
+                        </tr>
+                        <tr>
+                            <th class="text-nowrap">เริ่มใช้งาน</th>
+                            <td><t t-esc="asset_info['start'] or '-'"/></td>
+                        </tr>
+                        <tr>
+                            <th class="text-nowrap">อายุ</th>
+                            <td><strong><t t-esc="asset_info['age'] or '-'"/></strong></td>
+                        </tr>
+                        <tr t-if="asset_info['life']">
+                            <th class="text-nowrap">อายุการใช้งาน (บัญชี)</th>
+                            <td><t t-esc="asset_info['life']"/></td>
+                        </tr>
+                        <tr t-if="asset_info['state']">
+                            <th class="text-nowrap">สถานะ</th>
+                            <td><t t-esc="asset_info['state']"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </template>
+
     <!-- Single line / QR landing -->
     <template id="portal_asset_inventory_line" name="Asset Inventory Line Count">
         <t t-call="portal.portal_layout">
             <div class="container mt-3" style="max-width: 560px;">
                 <div class="alert alert-danger" t-if="error"><t t-esc="error"/></div>
                 <div class="alert alert-success" t-if="success or request.params.get('success')">บันทึกเรียบร้อย</div>
+
+                <t t-if="asset_info" t-call="vpk_asset_inventory.portal_asset_inventory_asset_info"/>
 
                 <div class="card shadow-sm">
                     <div class="card-body">
@@ -217,6 +265,7 @@
                     <code>/ai/เลขทรัพย์สิน</code>
                 </p>
                 <div class="alert alert-danger" t-if="error"><t t-esc="error"/></div>
+                <t t-if="asset_info" t-call="vpk_asset_inventory.portal_asset_inventory_asset_info"/>
 
                 <div class="mb-3">
                     <button type="button" id="ai_start_camera" class="btn btn-outline-primary w-100 mb-2">
@@ -333,10 +382,14 @@
     <template id="portal_asset_inventory_qr_not_found" name="Asset Inventory QR Not Found">
         <t t-call="portal.portal_layout">
             <div class="container mt-4" style="max-width: 480px;">
+                <t t-if="asset_info" t-call="vpk_asset_inventory.portal_asset_inventory_asset_info"/>
                 <div class="alert alert-warning">
-                    ไม่พบเลขทรัพย์สิน
-                    <strong t-esc="number"/>
-                    ในรอบตรวจนับที่เปิดอยู่
+                    <t t-if="asset_info">ทรัพย์สินนี้ไม่อยู่ในรอบตรวจนับที่เปิดอยู่</t>
+                    <t t-else="">
+                        ไม่พบเลขทรัพย์สิน
+                        <strong t-esc="number"/>
+                        ในระบบ
+                    </t>
                 </div>
                 <a href="/my/asset-inventory/scan" class="btn btn-primary">ไปหน้าสแกน</a>
                 <a href="/my/asset-inventory" class="btn btn-link">รายการ Sheet</a>

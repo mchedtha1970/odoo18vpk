@@ -88,14 +88,25 @@ class AssetInventoryPortal(CustomerPortal):
                 number = number[len(prefix) :]
         line = self._find_open_line_by_number(number, count_id=count_id)
         if not line:
+            asset = self._find_asset_by_number(number)
             return request.render(
                 "vpk_asset_inventory.portal_asset_inventory_qr_not_found",
                 {
                     "number": number,
                     "page_name": "asset_inventory_scan",
+                    "asset_info": asset._vpk_inventory_info() if asset else False,
                 },
             )
         return self._redirect_to_line_count(line)
+
+    def _find_asset_by_number(self, number):
+        number = (number or "").strip()
+        Asset = request.env["account.asset"].sudo()
+        if not number:
+            return Asset
+        return Asset.search(
+            ["|", ("number", "=", number), ("code", "=", number)], limit=1
+        )
 
     @http.route(
         ["/my/asset-inventory", "/my/asset-inventory/page/<int:page>"],
@@ -173,6 +184,7 @@ class AssetInventoryPortal(CustomerPortal):
         values.update(
             {
                 "line": line_sudo,
+                "asset_info": line_sudo.asset_id.sudo()._vpk_inventory_info() if line_sudo.asset_id else False,
                 "page_name": "asset_inventory_line",
                 "access_token": access_token or line_sudo.access_token,
                 "qr_url": qr_url,
@@ -257,6 +269,10 @@ class AssetInventoryPortal(CustomerPortal):
                     raw.split("/asset-inventory/qr/", 1)[-1].split("?", 1)[0]
                 )
 
+        asset_info = False
+        if number:
+            asset = self._find_asset_by_number(number)
+            asset_info = asset._vpk_inventory_info() if asset else False
         if number and open_counts:
             # Prefer lines in sheets allowed for this user; fallback any open line
             Line = request.env["vpk.asset.inventory.line"]
@@ -293,6 +309,7 @@ class AssetInventoryPortal(CustomerPortal):
                 "count_id": count_id,
                 "error": error,
                 "number": number,
+                "asset_info": asset_info,
                 "base_url": (base or "").rstrip("/"),
             }
         )
