@@ -52,7 +52,7 @@ export class PaymentRequestApDashboard extends Component {
             if (!query) {
                 return true;
             }
-            return [row.name, row.po_name, row.po_disbursement_label, row.vendor, row.wa, row.bill_name, row.state_label]
+            return [row.name, row.po_name, row.po_disbursement_label, row.vendor, row.wa, row.ref, row.bill_name, row.state_label]
                 .join(" ")
                 .toLowerCase()
                 .includes(query);
@@ -90,27 +90,39 @@ export class PaymentRequestApDashboard extends Component {
     }
 
     async openBill(row) {
+        if (row.source === "direct") {
+            this._openMove(row.bill_id, row.bill_name);
+            return;
+        }
         await this.runRowAction(row, "action_open_ap_bill", true);
     }
 
     sendToFinance(row) {
+        const direct = row.source === "direct";
         this.dialog.add(ConfirmationDialog, {
             title: "ส่งการเงิน",
             body: `ส่ง ${row.name} (${row.vendor}) ให้การเงินทำรายการจ่าย?\nรายการจะไปรอที่ Dashboard การเงิน`,
             confirmLabel: "ส่งการเงิน",
             cancelLabel: "ยกเลิก",
             confirm: () =>
-                this.runRowAction(row, "action_send_to_finance", false, "ส่งการเงินแล้ว รอทำจ่ายที่ Dashboard การเงิน"),
+                this.runRowAction(
+                    row,
+                    direct ? "action_vpk_send_bill_to_finance" : "action_send_to_finance",
+                    false,
+                    "ส่งการเงินแล้ว รอทำจ่ายที่ Dashboard การเงิน",
+                    direct ? "account.move" : MODEL,
+                    direct ? row.bill_id : row.id
+                ),
         });
     }
 
-    async runRowAction(row, method, openResult, successMessage) {
+    async runRowAction(row, method, openResult, successMessage, model = MODEL, resId = row.id) {
         if (this.state.busyId) {
             return;
         }
         this.state.busyId = row.id;
         try {
-            const result = await this.orm.call(MODEL, method, [[row.id]]);
+            const result = await this.orm.call(model, method, [[resId]]);
             if (successMessage) {
                 this.notification.add(`${row.name}: ${successMessage}`, { type: "success" });
             }
@@ -124,7 +136,22 @@ export class PaymentRequestApDashboard extends Component {
         }
     }
 
+    _openMove(moveId, name) {
+        this.actionService.doAction({
+            type: "ir.actions.act_window",
+            name,
+            res_model: "account.move",
+            res_id: moveId,
+            views: [[false, "form"]],
+            target: "current",
+        });
+    }
+
     openDocument(row) {
+        if (row.source === "direct") {
+            this._openMove(row.bill_id, row.name);
+            return;
+        }
         this.actionService.doAction({
             type: "ir.actions.act_window",
             name: row.name,

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <record id="action_payment_request_ap_dashboard" model="ir.actions.client">
-        <field name="name">งานเจ้าหนี้: ขอเบิกจ่ายจากจัดซื้อ</field>
+        <field name="name">งานเจ้าหนี้: ขอเบิกจ่ายจากจัดซื้อ และ ตั้งหนี้ตรง</field>
         <field name="tag">vpk_payment_request_ap_dashboard</field>
     </record>
 

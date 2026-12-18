@@ -374,8 +374,10 @@ class DocumentStudioDocument(models.Model):
                         if doc.payment_finance_sent_on
                         else ""
                     ),
+                    "source": "request",
                 }
             )
+        rows += self._vpk_ap_dashboard_direct_rows(labels, since, now)
         kpis = []
         for key, label, hint, tone in stage_defs:
             items = [row for row in rows if row["state"] == key]
@@ -396,6 +398,75 @@ class DocumentStudioDocument(models.Model):
             "waiting_purchase_send": waiting_po,
             "currency_symbol": self.env.company.currency_id.symbol or "฿",
         }
+
+    def _vpk_ap_dashboard_direct_rows(self, labels, since, now):
+        """ใบตั้งหนี้ตรง (ไม่ผ่านจัดซื้อ) ในงานเจ้าหนี้: Draft → POST → ส่งการเงิน."""
+        bills = self.env["account.move"].sudo().search(
+            [
+                ("move_type", "in", ("in_invoice", "in_refund")),
+                ("payment_request_id", "=", False),
+                "|",
+                ("state", "=", "draft"),
+                "&",
+                ("state", "=", "posted"),
+                "|",
+                ("vpk_finance_sent_on", "=", False),
+                ("vpk_finance_sent_on", ">=", since),
+            ],
+            order="create_date asc, id asc",
+            limit=500,
+        )
+        rows = []
+        for bill in bills:
+            if not bill.vpk_direct_vendor_bill:
+                continue
+            if bill.state == "draft":
+                state = "billed"
+            elif bill.vpk_finance_sent_on:
+                state = "to_finance"
+            else:
+                state = "posted"
+            status_key = state
+            state_label = labels.get(state, "")
+            validation = getattr(bill, "validation_status", "") or ""
+            if state == "billed":
+                if validation in ("waiting", "pending"):
+                    status_key, state_label = "wait_acc", _("รอบัญชีอนุมัติ")
+                elif validation == "validated":
+                    status_key, state_label = "acc_approved", _("บัญชีอนุมัติ")
+                elif validation == "rejected":
+                    status_key, state_label = "rejected", _("ไม่อนุมัติ")
+            created = bill.create_date
+            bill_name = bill.name if bill.name and bill.name != "/" else _("ฉบับร่าง")
+            rows.append(
+                {
+                    "id": -bill.id,
+                    "source": "direct",
+                    "name": bill_name,
+                    "state": state,
+                    "status_key": status_key,
+                    "state_label": state_label,
+                    "bill_validation_status": validation,
+                    "po_id": False,
+                    "po_name": "",
+                    "po_disbursement_type": "direct",
+                    "po_disbursement_label": _("ตั้งหนี้ตรง"),
+                    "vendor": bill.partner_id.name or "",
+                    "wa": "",
+                    "ref": bill.ref or "",
+                    "amount": bill.amount_total or 0.0,
+                    "forwarded_on": fields.Datetime.to_string(created) if created else "",
+                    "waiting_days": (now - created).days if created else 0,
+                    "bill_id": bill.id,
+                    "bill_name": bill_name,
+                    "finance_sent_on": (
+                        fields.Datetime.to_string(bill.vpk_finance_sent_on)
+                        if bill.vpk_finance_sent_on
+                        else ""
+                    ),
+                }
+            )
+        return rows
 
     # ------------------------------------------------------------------
     # Dashboard การเงิน: ดึงรายการที่เจ้าหนี้ส่งมา → ทำจ่าย
