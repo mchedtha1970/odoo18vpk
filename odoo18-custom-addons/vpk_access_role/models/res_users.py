@@ -1,4 +1,5 @@
-from odoo import api, fields, models
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 from odoo.tools import str2bool
 
 from .constants import BOOTSTRAP_PARAM
@@ -192,6 +193,43 @@ class ResUsers(models.Model):
             if group:
                 groups |= group
         return groups
+
+    @api.model
+    def _vpk_function_role_groups(self):
+        """กลุ่มบทบาทตามหน้าที่ 12 กลุ่มบนหน้ากำหนดสิทธิ์ รวมหัวหน้าคลัง หัวหน้าการเงิน หัวหน้าบัญชี"""
+        return self._vpk_all_role_groups()
+
+    def _vpk_held_function_role_groups(self):
+        self.ensure_one()
+        return self.groups_id & self._vpk_function_role_groups()
+
+    def _vpk_rbac_role_groups(self):
+        self.ensure_one()
+        return self.groups_id.filtered("vpk_role_code")
+
+    def _vpk_clone_rights_wizard_action(self):
+        self.ensure_one()
+        wizard_model = self.env["vpk.clone.rights.wizard"]
+        wizard_model._vpk_check_clone_access()
+        if self.share:
+            raise UserError(_("clone ได้เฉพาะผู้ใช้ภายใน"))
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("clone สิทธิและเมนู"),
+            "res_model": "vpk.clone.rights.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_source_user_id": self.id},
+        }
+
+    def action_open_vpk_clone_rights_wizard(self):
+        self.ensure_one()
+        return self._vpk_clone_rights_wizard_action()
+
+    def action_vpk_clone_rights_from_list(self):
+        if len(self) != 1:
+            raise UserError(_("ต้องเลือกต้นทาง 1 คน"))
+        return self._vpk_clone_rights_wizard_action()
 
     @api.model
     def _vpk_internal_users_domain(self, exclude_privileged=True):

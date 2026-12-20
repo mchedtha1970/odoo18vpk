@@ -150,6 +150,27 @@ class ResUsers(models.Model):
             self.env.registry.clear_cache()
         return res
 
+    def _vpk_align_menus_to_source(self, source_menu_ids):
+        """ปรับเมนูที่ปิดและเมนูที่ให้เพิ่ม ให้ชุดเมนูที่เห็นตรงกับชุดเทียบของต้นทาง"""
+        self.ensure_one()
+        source_menu_ids = set(source_menu_ids)
+        role_ids = set(self._vpk_role_menus().ids)
+        grant_ids = [menu_id for menu_id in source_menu_ids if menu_id not in role_ids]
+        self.write({
+            "vpk_grant_menu_ids": [(6, 0, grant_ids)],
+            "vpk_hidden_menu_ids": [(5, 0, 0)],
+        })
+        visible_ids = set(self._vpk_current_menu_ids())
+        extra_ids = visible_ids - source_menu_ids
+        extra_menus = self.env["ir.ui.menu"].sudo().browse(list(extra_ids))
+        parent = {menu.id: menu.parent_id.id for menu in extra_menus}
+        hide_tops = [
+            menu_id
+            for menu_id in extra_ids
+            if not parent.get(menu_id) or parent[menu_id] not in extra_ids
+        ]
+        self.write({"vpk_hidden_menu_ids": [(6, 0, hide_tops)]})
+
     def action_vpk_clear_allowed_menus(self):
         self.ensure_one()
         self._vpk_check_menu_visibility_write()

@@ -5,6 +5,13 @@
         <field name="model">res.users</field>
         <field name="arch" type="xml">
             <list string="กำหนดสิทธิ์">
+                <header>
+                    <button
+                        name="action_vpk_clone_rights_from_list"
+                        type="object"
+                        string="clone สิทธิและเมนู"
+                    />
+                </header>
                 <field name="name"/>
                 <field name="login"/>
                 <field name="vpk_department_analytic_ids" widget="many2many_tags"/>
@@ -20,6 +27,14 @@
         <field name="model">res.users</field>
         <field name="arch" type="xml">
             <form string="กำหนดสิทธิ์">
+                <header>
+                    <button
+                        name="action_open_vpk_clone_rights_wizard"
+                        type="object"
+                        string="clone สิทธิและเมนู"
+                        class="btn-primary"
+                    />
+                </header>
                 <sheet>
                     <div class="oe_title">
                         <label for="name"/>
@@ -204,6 +219,56 @@
                 <footer>
                     <button name="action_confirm" type="object" string="ตกลง" class="btn-primary"/>
                     <button special="cancel" string="ยกเลิก"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_vpk_clone_rights_wizard_form" model="ir.ui.view">
+        <field name="name">vpk.clone.rights.wizard.form</field>
+        <field name="model">vpk.clone.rights.wizard</field>
+        <field name="arch" type="xml">
+            <form string="clone สิทธิและเมนู">
+                <field name="state" invisible="1"/>
+                <field name="all_success" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="state != 'draft'">
+                    จะเพิ่มบทบาทของต้นทางให้ปลายทาง คงบทบาทเดิมของปลายทางไว้ และปรับเมนูรายบุคคลของปลายทางให้ชุดเมนูที่เห็นตรงกับต้นทาง
+                </div>
+                <group>
+                    <field name="source_user_id" readonly="1" options="{'no_create': True, 'no_open': True}"/>
+                    <field
+                        name="target_user_ids"
+                        widget="many2many_tags"
+                        readonly="state != 'draft'"
+                        options="{'no_create': True}"
+                    />
+                </group>
+                <div invisible="state != 'done'">
+                    <div class="alert alert-success" role="alert" invisible="not all_success">
+                        สำเร็จครบ <field name="success_count" class="d-inline"/> คน
+                    </div>
+                    <div class="alert alert-info" role="alert" invisible="all_success">
+                        สำเร็จ <field name="success_count" class="d-inline"/> คน
+                        ไม่สำเร็จ <field name="fail_count" class="d-inline"/> คน
+                    </div>
+                    <field name="result_line_ids" readonly="1">
+                        <list create="0" delete="0">
+                            <field name="user_id"/>
+                            <field name="success"/>
+                            <field name="message"/>
+                        </list>
+                    </field>
+                </div>
+                <footer>
+                    <button
+                        name="action_confirm"
+                        type="object"
+                        string="ยืนยัน"
+                        class="btn-primary"
+                        invisible="state != 'draft'"
+                    />
+                    <button special="cancel" string="ยกเลิก" invisible="state != 'draft'"/>
+                    <button special="cancel" string="ปิด" invisible="state != 'done'" class="btn-primary"/>
                 </footer>
             </form>
         </field>

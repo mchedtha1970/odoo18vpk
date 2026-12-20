@@ -46,3 +46,5 @@ access_ir_ui_menu_role_sys_sec,ir.ui.menu SYS-SEC,base.model_ir_ui_menu,group_ro
 access_vpk_user_menu_line_erp_manager,vpk.user.menu.line ERP manager,model_vpk_user_menu_line,base.group_erp_manager,1,1,1,1
 access_vpk_user_menu_wizard_erp_manager,vpk.user.menu.wizard ERP manager,model_vpk_user_menu_wizard,base.group_erp_manager,1,1,1,1
 access_vpk_user_menu_wizard_line_erp_manager,vpk.user.menu.wizard.line ERP manager,model_vpk_user_menu_wizard_line,base.group_erp_manager,1,1,1,1
+access_vpk_clone_rights_wizard_erp_manager,vpk.clone.rights.wizard ERP manager,model_vpk_clone_rights_wizard,base.group_erp_manager,1,1,1,1
+access_vpk_clone_rights_wizard_line_erp_manager,vpk.clone.rights.wizard.line ERP manager,model_vpk_clone_rights_wizard_line,base.group_erp_manager,1,1,1,1
