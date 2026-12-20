@@ -160,6 +160,32 @@
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
     </record>
+    <record id="rule_rbac_equipment_mnt_req" model="ir.rule">
+        <field name="name">RBAC Equipment: MNT-REQ อ่านทั้งโรงพยาบาล</field>
+        <field name="model_id" ref="maintenance.model_maintenance_equipment"/>
+        <field name="groups" eval="[(4, ref('group_role_mnt_req'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_rbac_maintenance_request_mnt_req" model="ir.rule">
+        <field name="name">RBAC ใบแจ้งซ่อม: MNT-REQ เฉพาะใบของตน</field>
+        <field name="model_id" ref="maintenance.model_maintenance_request"/>
+        <field name="groups" eval="[(4, ref('group_role_mnt_req'))]"/>
+        <field name="domain_force">[
+            '|', '|', '|',
+            ('create_uid', '=', user.id),
+            ('owner_user_id', '=', user.id),
+            ('employee_id.user_id', '=', user.id),
+            ('message_partner_ids', 'in', [user.partner_id.id])
+        ]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
 
     <!-- ตรวจรับมอบงาน: PUR-INSP สร้าง/แก้ใบของตน หรือใบที่ตนเป็นกรรมการ
          (employee_id บน committee = res.users) -->

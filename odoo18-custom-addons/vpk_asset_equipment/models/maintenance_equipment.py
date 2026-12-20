@@ -33,8 +33,9 @@ class MaintenanceEquipment(models.Model):
         """แสดงเลขที่ asset และชื่อ เมื่อ equipment ลิงก์กับทรัพย์สิน (ใช้ตอนเลือกในคำขอซ่อม)"""
         linked = self.filtered("asset_id")
         for record in linked:
-            number = (record.asset_number or record.asset_id.number or "").strip()
-            name = (record.name or record.asset_id.name or "").strip()
+            asset = record.asset_id.sudo()
+            number = (record.asset_number or asset.number or "").strip()
+            name = (record.name or asset.name or "").strip()
             if number and name:
                 record.display_name = f"{number} - {name}"
             elif number:

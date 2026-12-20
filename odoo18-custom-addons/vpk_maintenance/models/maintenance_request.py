@@ -269,6 +269,20 @@ class MaintenanceRequest(models.Model):
         compute="_compute_parts_total_value",
         currency_field="company_currency_id",
     )
+    equipment_id = fields.Many2one(
+        comodel_name="maintenance.equipment",
+        domain=[],
+    )
+
+    @api.depends("employee_id", "equipment_id")
+    def _compute_owner(self):
+        for request in self:
+            owner = request.employee_id.user_id
+            if not owner:
+                owner = request.create_uid
+            if not owner:
+                owner = self.env.user
+            request.owner_user_id = owner
 
     @api.depends("parts_picking_ids")
     def _compute_parts_picking_count(self):
@@ -327,6 +341,10 @@ class MaintenanceRequest(models.Model):
                     vals["stage_id"] = stage.id
         records = super().create(vals_list)
         records._assign_receipt_values()
+        for record in records:
+            partner = record.create_uid.partner_id
+            if partner and partner not in record.message_partner_ids:
+                record.message_subscribe(partner_ids=[partner.id])
         return records
 
     def _assign_receipt_values(self):
