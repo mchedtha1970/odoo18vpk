@@ -606,6 +606,17 @@ body.o_web_client.o_vpk_sidebar_menu {
         background: rgba(15, 23, 42, 0.3);
         z-index: 1000;
     }
+
+    body.o_web_client.o_vpk_sidebar_menu .o_navbar.o_vpk_sidebar_header {
+        pointer-events: none;
+    }
+
+    .o_vpk_mobile_toggle,
+    .o_vpk_sidebar_primary,
+    .o_vpk_sidebar_backdrop,
+    .o_vpk_theme_overlay {
+        pointer-events: auto;
+    }
 }
 
 
