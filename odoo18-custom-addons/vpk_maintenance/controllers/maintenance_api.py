@@ -104,12 +104,7 @@ class MaintenanceMobileApi(http.Controller):
             return self._error("เกิดข้อผิดพลาดภายในระบบ", 500)
 
     def _user_payload(self):
-        user = request.env.user
-        return {
-            "id": user.id,
-            "login": user.login,
-            "name": user.name,
-        }
+        return request.env["maintenance.request"].mobile_user_payload()
 
     @http.route(BASE + "/health", type="http", auth="none", methods=["GET"], csrf=False, cors=CORS, save_session=False)
     def health(self, **kwargs):
@@ -212,9 +207,7 @@ class MaintenanceMobileApi(http.Controller):
     @http.route(BASE + "/requests/<int:request_id>", type="http", auth="none", methods=["GET"], csrf=False, cors=CORS)
     def request_detail(self, request_id, **kwargs):
         def _run():
-            record = request.env["maintenance.request"].browse(request_id).exists()
-            if not record:
-                raise UserError("ไม่พบใบงาน")
+            record = request.env["maintenance.request"]._mobile_browse_visible(request_id)
             return self._json({"ok": True, "request": record.mobile_detail()})
 
         return self._handle(_run)
@@ -229,9 +222,7 @@ class MaintenanceMobileApi(http.Controller):
     )
     def request_add_photos(self, request_id, **kwargs):
         def _run():
-            record = request.env["maintenance.request"].browse(request_id).exists()
-            if not record:
-                raise UserError("ไม่พบใบงาน")
+            record = request.env["maintenance.request"]._mobile_browse_visible(request_id)
             payload = self._body()
             photos = payload.get("photos") if isinstance(payload, dict) else None
             detail = record.mobile_add_photos(photos)
@@ -249,9 +240,7 @@ class MaintenanceMobileApi(http.Controller):
     )
     def request_update(self, request_id, **kwargs):
         def _run():
-            record = request.env["maintenance.request"].browse(request_id).exists()
-            if not record:
-                raise UserError("ไม่พบใบงาน")
+            record = request.env["maintenance.request"]._mobile_browse_visible(request_id)
             payload = self._body()
             detail = record.mobile_update(
                 sub_state=payload.get("sub_state") or None,
@@ -259,6 +248,8 @@ class MaintenanceMobileApi(http.Controller):
                 accept_notice=bool(payload.get("accept_notice")),
                 preliminary=payload.get("preliminary") if "preliminary" in payload else None,
                 work_result=payload.get("work_result") if "work_result" in payload else None,
+                return_to_technician=bool(payload.get("return_to_technician")),
+                return_reason=payload.get("return_reason") if "return_reason" in payload else None,
             )
             return self._json({"ok": True, "request": detail})
 

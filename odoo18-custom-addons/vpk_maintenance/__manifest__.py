@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 {
     "name": "VPK Maintenance Sub State",
-    "version": "18.0.1.28.12",
+    "version": "18.0.1.29.1",
     "category": "Manufacturing/Maintenance",
     "summary": "สถานะย่อย เบิกอะไหล่ เปิด PR และแทงจำหน่ายจากคำขอซ่อมบำรุง",
     "author": "VPK",
     "depends": [
         "maintenance",
+        "analytic",
         "stock",
         "purchase_request",
         "vpk_asset_equipment",
@@ -20,6 +21,7 @@
         "data/maintenance_team_data.xml",
         "data/maintenance_department_data.xml",
         "data/maintenance_receipt_sequence.xml",
+        "data/maintenance_analytic_backfill.xml",
         "data/maintenance_stage_simplify.xml",
         "data/maintenance_vendor_send_sequence.xml",
         "security/maintenance_vendor_send_security.xml",

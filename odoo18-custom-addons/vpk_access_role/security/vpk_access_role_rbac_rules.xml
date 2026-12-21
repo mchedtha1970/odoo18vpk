@@ -175,11 +175,12 @@
         <field name="model_id" ref="maintenance.model_maintenance_request"/>
         <field name="groups" eval="[(4, ref('group_role_mnt_req'))]"/>
         <field name="domain_force">[
-            '|', '|', '|',
+            '|', '|', '|', '|',
             ('create_uid', '=', user.id),
             ('owner_user_id', '=', user.id),
             ('employee_id.user_id', '=', user.id),
-            ('message_partner_ids', 'in', [user.partner_id.id])
+            ('message_partner_ids', 'in', [user.partner_id.id]),
+            ('analytic_account_id', 'in', user.vpk_department_analytic_ids.ids)
         ]</field>
         <field name="perm_read" eval="True"/>
         <field name="perm_write" eval="True"/>

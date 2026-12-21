@@ -76,9 +76,23 @@ class MaintenanceRequest(models.Model):
             return
         user = self.env.user
         state = vals.get("sub_state")
-        if state in TECH_STATES or ("stage_id" in vals and not state):
+        returning = (
+            state == "repairing"
+            and self
+            and all(req.sub_state == "repaired" and not req.handover_accepted for req in self)
+        )
+        if returning:
+            pass
+        elif state in TECH_STATES or ("stage_id" in vals and not state):
             codes = ("MNT-TEC", "MNT-DSP", "MNT-MGR", "MNT-PLN")
-            if not has_role(user, *codes):
+            allowed = has_role(user, *codes)
+            if (
+                not allowed
+                and self.env.context.get("vpk_maintenance_app")
+                and user.has_group("maintenance.group_equipment_manager")
+            ):
+                allowed = True
+            if not allowed:
                 raise role_error(codes, _("เปลี่ยนสถานะงานซ่อม"))
         elif state in DISPATCH_STATES and any(
             req.create_uid != user and req.sub_state != state for req in self

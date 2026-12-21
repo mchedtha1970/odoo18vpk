@@ -6,7 +6,7 @@ from urllib.parse import unquote
 
 from markupsafe import Markup
 
-from odoo import _, api, fields, models
+from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import UserError
 
 _REPORT_FONT_CSS = None
@@ -53,6 +53,28 @@ class MaintenanceRequest(models.Model):
         string="ฝ่าย / งาน / ตึก",
         tracking=True,
         ondelete="restrict",
+    )
+    analytic_account_id = fields.Many2one(
+        comodel_name="account.analytic.account",
+        string="บัญชีวิเคราะห์หน่วยงานผู้แจ้ง",
+        tracking=True,
+        index=True,
+        ondelete="restrict",
+    )
+    handover_accepted = fields.Boolean(
+        string="รับมอบแล้ว",
+        default=False,
+        copy=False,
+        tracking=True,
+    )
+    handover_accepted_on = fields.Datetime(
+        string="วันเวลารับมอบ",
+        copy=False,
+        readonly=True,
+    )
+    handover_return_reason = fields.Text(
+        string="เหตุผลที่ส่งกลับให้ช่าง",
+        copy=False,
     )
     name = fields.Char(
         string="เลขที่รับซ่อม",
@@ -339,6 +361,12 @@ class MaintenanceRequest(models.Model):
                 stage = self._vpk_stage_for_sub_state(vals["sub_state"])
                 if stage:
                     vals["stage_id"] = stage.id
+            if not vals.get("analytic_account_id"):
+                creator = self._vpk_analytic_creator_user()
+                if creator:
+                    accounts = self._vpk_user_analytic_accounts(creator)
+                    if len(accounts) == 1:
+                        vals["analytic_account_id"] = accounts.id
         records = super().create(vals_list)
         records._assign_receipt_values()
         for record in records:
@@ -365,6 +393,223 @@ class MaintenanceRequest(models.Model):
                     vals["machine_number"] = serial
             if vals:
                 request.with_context(mail_notrack=True).write(vals)
+
+    @api.model
+    def _vpk_user_has_group_xmlid(self, xmlid, user=None):
+        user = user or self.env.user
+        group = self.env.ref(xmlid, raise_if_not_found=False)
+        return bool(group and group in user.sudo().groups_id)
+
+    @api.model
+    def _vpk_is_requester(self, user=None):
+        return self._vpk_user_has_group_xmlid("vpk_access_role.group_role_mnt_req", user)
+
+    @api.model
+    def _vpk_is_technician(self, user=None):
+        user = user or self.env.user
+        return (
+            self._vpk_user_has_group_xmlid("vpk_access_role.group_role_mnt_tec", user)
+            or self._vpk_user_has_group_xmlid("vpk_access_role.group_role_mnt_dsp", user)
+            or self._vpk_user_has_group_xmlid("maintenance.group_equipment_manager", user)
+        )
+
+    @api.model
+    def _vpk_is_superuser_user(self, user):
+        if not user:
+            return True
+        root = self.env.ref("base.user_root", raise_if_not_found=False)
+        return bool(user.id == SUPERUSER_ID or (root and user == root))
+
+    @api.model
+    def _vpk_analytic_creator_user(self):
+        creator_id = self.env.context.get("vpk_analytic_creator_id")
+        if creator_id:
+            creator = self.env["res.users"].browse(int(creator_id)).exists()
+            if creator and not self._vpk_is_superuser_user(creator):
+                return creator
+            return self.env["res.users"]
+        if self.env.su or self._vpk_is_superuser_user(self.env.user):
+            return self.env["res.users"]
+        return self.env.user
+
+    def _vpk_request_creator_user(self):
+        self.ensure_one()
+        if self.create_uid and not self._vpk_is_superuser_user(self.create_uid):
+            return self.create_uid
+        employee_user = self.employee_id.user_id
+        if employee_user and not self._vpk_is_superuser_user(employee_user):
+            return employee_user
+        if self.owner_user_id and not self._vpk_is_superuser_user(self.owner_user_id):
+            return self.owner_user_id
+        followers = self.env["res.users"].sudo().search(
+            [
+                ("partner_id", "in", self.message_partner_ids.ids),
+                ("id", "!=", SUPERUSER_ID),
+            ]
+        )
+        if len(followers) == 1:
+            return followers
+        return self.env["res.users"]
+
+    @api.model
+    def _vpk_user_analytic_accounts(self, user=None):
+        user = user or self.env.user
+        Analytic = self.env["account.analytic.account"]
+        if "vpk_department_analytic_ids" in user._fields:
+            return user.sudo().vpk_department_analytic_ids
+        if not user:
+            return Analytic
+        self.env.cr.execute(
+            """
+            SELECT 1
+              FROM information_schema.tables
+             WHERE table_name = 'vpk_budget_analytic_user_rel'
+            """
+        )
+        if not self.env.cr.fetchone():
+            return Analytic
+        self.env.cr.execute(
+            """
+            SELECT analytic_account_id
+              FROM vpk_budget_analytic_user_rel
+             WHERE user_id = %s
+            """,
+            (user.id,),
+        )
+        return Analytic.browse([row[0] for row in self.env.cr.fetchall()])
+
+    @api.model
+    def _vpk_analytic_payload(self, user=None):
+        return [
+            {"id": account.id, "name": account.name or ""}
+            for account in self._vpk_user_analytic_accounts(user)
+        ]
+
+    @api.model
+    def mobile_user_payload(self):
+        user = self.env.user
+        return {
+            "id": user.id,
+            "login": user.login,
+            "name": user.name,
+            "is_requester": self._vpk_is_requester(user),
+            "is_technician": self._vpk_is_technician(user),
+            "analytic_accounts": self._vpk_analytic_payload(user),
+        }
+
+    @api.model
+    def _vpk_app_visibility_domain(self):
+        user = self.env.user
+        domains = []
+        if self._vpk_is_requester(user):
+            requester_domain = [
+                "|",
+                "|",
+                "|",
+                ("create_uid", "=", user.id),
+                ("owner_user_id", "=", user.id),
+                ("employee_id.user_id", "=", user.id),
+                ("message_partner_ids", "in", [user.partner_id.id]),
+            ]
+            accounts = self._vpk_user_analytic_accounts(user)
+            if accounts:
+                requester_domain = ["|"] + requester_domain + [
+                    ("analytic_account_id", "in", accounts.ids)
+                ]
+            domains.append(requester_domain)
+        if self._vpk_is_technician(user):
+            domains.append(
+                [
+                    "|",
+                    ("user_id", "=", user.id),
+                    ("maintenance_team_id.member_ids", "in", [user.id]),
+                ]
+            )
+        if not domains:
+            return [("id", "=", 0)]
+        if len(domains) == 1:
+            return domains[0]
+        return ["|"] + domains[0] + domains[1]
+
+    def _vpk_user_can_see_app_request(self):
+        self.ensure_one()
+        return bool(self.search([("id", "=", self.id)] + self._vpk_app_visibility_domain(), limit=1))
+
+    @api.model
+    def _mobile_browse_visible(self, request_id):
+        record = self.search(
+            [("id", "=", request_id)] + self._vpk_app_visibility_domain(),
+            limit=1,
+        )
+        if not record:
+            raise UserError(_("ไม่พบใบงาน"))
+        return record
+
+    @api.model
+    def _vpk_resolve_create_analytic(self, requested_id):
+        accounts = self._vpk_user_analytic_accounts()
+        if "vpk_department_analytic_ids" not in self.env.user._fields:
+            return False
+        if requested_id:
+            try:
+                analytic_id = int(requested_id)
+            except (TypeError, ValueError) as err:
+                raise UserError(_("บัญชีวิเคราะห์ไม่ถูกต้อง")) from err
+            if analytic_id not in accounts.ids:
+                raise UserError(_("บัญชีวิเคราะห์ที่เลือกไม่อยู่ในหน่วยงานที่ท่านรับผิดชอบ"))
+            return analytic_id
+        if len(accounts) == 1:
+            return accounts.id
+        if len(accounts) > 1:
+            raise UserError(_("กรุณาเลือกบัญชีวิเคราะห์หน่วยงาน"))
+        return False
+
+    @api.model
+    def _vpk_backfill_analytic_accounts(self):
+        pending = self.sudo().with_context(active_test=False).search(
+            [("analytic_account_id", "=", False)]
+        )
+        for request in pending:
+            creator = request._vpk_request_creator_user()
+            if not creator:
+                continue
+            accounts = request._vpk_user_analytic_accounts(creator)
+            if len(accounts) == 1:
+                request.with_context(mail_notrack=True).write({"analytic_account_id": accounts.id})
+
+    def _vpk_app_capabilities(self):
+        self.ensure_one()
+        is_technician = self._vpk_is_technician()
+        is_requester = self._vpk_is_requester()
+        archived = bool(self.archive)
+        repaired = self.sub_state == "repaired"
+        accepted = bool(self.handover_accepted)
+        awaiting = repaired and not accepted
+        return {
+            "can_accept": bool(
+                is_technician
+                and not archived
+                and self.sub_state in ("new_request", "waiting_assessment")
+                and not self.receiver_id
+            ),
+            "can_start_repair": bool(
+                is_technician and not archived and self.sub_state in ("waiting_assessment", "assessed")
+            ),
+            "can_mark_repaired": bool(
+                is_technician and not archived and self.sub_state in ("repairing", "waiting_parts")
+            ),
+            "can_edit_preliminary": bool(is_technician and not archived),
+            "can_edit_repair_detail": bool(is_technician and not archived),
+            "can_add_notice_photos": bool((is_requester or is_technician) and not archived),
+            "can_add_repair_photos": bool(is_technician and not archived),
+            "can_handover": bool(not archived and awaiting),
+            "can_return": bool(not archived and awaiting),
+            "handover_accepted": accepted,
+            "awaiting_handover": awaiting,
+            "handover_return_reason": self.handover_return_reason or "",
+            "analytic_account": self.analytic_account_id.name or "",
+            "analytic_account_id": self.analytic_account_id.id or False,
+        }
 
     @api.model
     def _backfill_receipt_numbers(self):
@@ -976,8 +1221,15 @@ class MaintenanceRequest(models.Model):
             raise UserError(_("ไม่สามารถเพิ่มรูปในคำขอที่ถูกยกเลิกได้"))
         if not photos or not isinstance(photos, list):
             raise UserError(_("ไม่มีรูปภาพ"))
+        caps = self._vpk_app_capabilities()
         Photo = self.env["maintenance.request.photo"].sudo()
-        allowed_phases = {"notice", "repair_done"}
+        allowed_phases = set()
+        if caps["can_add_notice_photos"]:
+            allowed_phases.add("notice")
+        if caps["can_add_repair_photos"]:
+            allowed_phases.add("repair_done")
+        if not allowed_phases:
+            raise UserError(_("ไม่มีสิทธิ์เพิ่มรูปในใบงานนี้"))
         seq_base = max(self.photo_ids.mapped("sequence") or [0])
         created = 0
         for index, item in enumerate(photos):
@@ -988,7 +1240,7 @@ class MaintenanceRequest(models.Model):
                 continue
             phase = (item.get("phase") or "notice").strip()
             if phase not in allowed_phases:
-                phase = "notice"
+                raise UserError(_("ไม่มีสิทธิ์เพิ่มรูปในช่วงนี้"))
             Photo.create({
                 "request_id": self.id,
                 "image": image,
@@ -1116,10 +1368,43 @@ class MaintenanceRequest(models.Model):
                     "sequence": seq + (index + 1) * 10,
                 })
         if data.get("accept_handover"):
-            if not self.dept_head_signature and not signature:
-                raise UserError(_("กรุณาลงนามหัวหน้าหน่วยงานก่อนรับงานส่งมอบ"))
-            if self.sub_state not in ("repaired",):
-                self.write({"sub_state": "repaired"})
+            self._mobile_accept_handover(signature)
+
+    def _mobile_accept_handover(self, new_signature=False):
+        self.ensure_one()
+        if self.sub_state != "repaired":
+            raise UserError(_("รับมอบได้เมื่อสถานะเป็นซ่อมเสร็จเท่านั้น"))
+        if self.handover_accepted:
+            raise UserError(_("ใบงานนี้รับมอบแล้ว"))
+        repair_photos = self.photo_ids.filtered(lambda photo: photo.phase == "repair_done" and photo.image)
+        if not repair_photos:
+            raise UserError(_("กรุณาแนบรูปหลังซ่อมอย่างน้อย 1 รูป"))
+        if not self.dept_head_signature and not new_signature:
+            raise UserError(_("กรุณาลงนามหัวหน้าหน่วยงานก่อนรับงานส่งมอบ"))
+        if not self.satisfaction:
+            raise UserError(_("กรุณาให้คะแนนความพึงพอใจก่อนรับมอบ"))
+        if not self.service_speed:
+            raise UserError(_("กรุณาให้คะแนนความรวดเร็วก่อนรับมอบ"))
+        self.write({
+            "handover_accepted": True,
+            "handover_accepted_on": fields.Datetime.now(),
+        })
+
+    def _mobile_return_to_technician(self, reason):
+        self.ensure_one()
+        if self.archive:
+            raise UserError(_("ไม่สามารถแก้ไขคำขอที่ถูกยกเลิกได้"))
+        if self.sub_state != "repaired" or self.handover_accepted:
+            raise UserError(_("ส่งกลับให้ช่างได้เมื่อสถานะเป็นซ่อมเสร็จและยังไม่รับมอบ"))
+        reason = (reason or "").strip()
+        if not reason:
+            raise UserError(_("กรุณาระบุเหตุผลที่ส่งกลับให้ช่าง"))
+        self.write({
+            "handover_return_reason": reason,
+            "handover_accepted": False,
+            "handover_accepted_on": False,
+            "sub_state": "repairing",
+        })
 
     def _mobile_card(self):
         self.ensure_one()
@@ -1136,7 +1421,9 @@ class MaintenanceRequest(models.Model):
             "request_date": self._mobile_date(self.request_date),
             "phone": self.requester_phone or "",
             "receiver": self.receiver_id.name or "",
-            "can_accept": self.sub_state in ("new_request", "waiting_assessment") and not self.receiver_id,
+            "can_accept": self._vpk_app_capabilities()["can_accept"],
+            "handover_accepted": bool(self.handover_accepted),
+            "awaiting_handover": self.sub_state == "repaired" and not self.handover_accepted,
         }
 
     @api.model
@@ -1161,10 +1448,21 @@ class MaintenanceRequest(models.Model):
             domain.append(("sub_state", "in", open_states))
         elif state_filter == "pending_notice":
             domain.append(("sub_state", "in", pending_states))
+        elif state_filter == "department":
+            domain.append(("sub_state", "in", open_states + ["repaired"]))
+        elif state_filter == "technician":
+            domain += [
+                "|",
+                ("sub_state", "in", open_states),
+                "&",
+                ("sub_state", "=", "repaired"),
+                ("handover_accepted", "=", False),
+            ]
         elif state_filter == "with_parts":
             domain.append(("parts_move_ids.state", "=", "done"))
         elif state_filter and state_filter != "all":
             domain.append(("sub_state", "=", state_filter))
+        domain += self._vpk_app_visibility_domain()
         query = (query or "").strip()
         if query:
             domain += [
@@ -1217,11 +1515,14 @@ class MaintenanceRequest(models.Model):
                 for key, label in self._fields["sub_state"]._description_selection(self.env)
             ],
         })
+        card.update(self._vpk_app_capabilities())
         return card
 
     def mobile_accept_notice(self):
         """ทีมช่างบันทึกรับแจ้งซ่อมจากมือถือ"""
         self.ensure_one()
+        if not self._vpk_is_technician():
+            raise UserError(_("ไม่มีสิทธิ์รับแจ้งซ่อม"))
         if self.archive:
             raise UserError(_("ไม่สามารถบันทึกรับคำขอที่ถูกยกเลิกได้"))
         vals = {
@@ -1241,17 +1542,39 @@ class MaintenanceRequest(models.Model):
         accept_notice=False,
         preliminary=None,
         work_result=None,
+        return_to_technician=False,
+        return_reason=None,
     ):
         self.ensure_one()
+        self = self.with_context(vpk_maintenance_app=True)
         if accept_notice:
             return self.mobile_accept_notice()
         if self.archive:
             raise UserError(_("ไม่สามารถแก้ไขคำขอที่ถูกยกเลิกได้"))
-        vals = {}
+        is_technician = self._vpk_is_technician()
+        if return_to_technician:
+            self._mobile_return_to_technician(return_reason)
+            return self.mobile_detail()
+        if preliminary is not None and not is_technician:
+            raise UserError(_("ไม่มีสิทธิ์บันทึกตรวจเบื้องต้น"))
         if sub_state:
+            if not is_technician:
+                raise UserError(_("ไม่มีสิทธิ์เปลี่ยนสถานะงานซ่อม"))
             allowed = {key for key, _label in self._fields["sub_state"]._description_selection(self.env)}
             if sub_state not in allowed:
                 raise UserError(_("สถานะไม่ถูกต้อง"))
+            if sub_state == "repairing" and self.sub_state not in ("waiting_assessment", "assessed"):
+                raise UserError(_("เริ่มซ่อมได้เมื่อสถานะเป็นรอประเมินหรือประเมินแล้ว"))
+            if sub_state == "repaired" and self.sub_state not in ("repairing", "waiting_parts"):
+                raise UserError(_("ตั้งเป็นซ่อมเสร็จได้เมื่อสถานะเป็นกำลังซ่อมหรือรออะไหล่"))
+        if repair_detail is not None and not is_technician:
+            raise UserError(_("ไม่มีสิทธิ์บันทึกรายละเอียดการซ่อม"))
+        if isinstance(work_result, dict):
+            technician_keys = {"repair_detail", "issue_volume", "issue_number", "materials_add"}
+            if not is_technician and technician_keys.intersection(work_result):
+                raise UserError(_("ไม่มีสิทธิ์บันทึกรายละเอียดการซ่อม"))
+        vals = {}
+        if sub_state:
             vals["sub_state"] = sub_state
         if repair_detail is not None:
             vals["repair_detail"] = repair_detail
@@ -1385,12 +1708,15 @@ class MaintenanceRequest(models.Model):
             "departments": [{"id": department.id, "name": department.name} for department in departments],
             "phone": phone or "",
             "requester": employee.name or self.env.user.name,
+            "analytic_accounts": self._vpk_analytic_payload(),
         }
 
     @api.model
     def mobile_create(self, payload):
         name = (payload.get("name") or "").strip()
         symptom = (payload.get("symptom") or "").strip()
+        if not self._vpk_is_requester():
+            raise UserError(_("ไม่มีสิทธิ์แจ้งซ่อม"))
         if not name:
             raise UserError(_("กรุณาระบุเรื่องที่แจ้งซ่อม"))
         try:
@@ -1412,6 +1738,8 @@ class MaintenanceRequest(models.Model):
             # ผู้รับแจ้ง = ทีมช่างที่รับเรื่อง ไม่ใช่ผู้แจ้งจากมือถือ
             "receiver_id": False,
         }
+        analytic_id = self._vpk_resolve_create_analytic(payload.get("analytic_account_id"))
+        vals["analytic_account_id"] = analytic_id or False
         department_id = payload.get("department_id")
         if department_id:
             department = self.env["maintenance.department"].browse(int(department_id)).exists()
@@ -1429,7 +1757,7 @@ class MaintenanceRequest(models.Model):
         # assigned to this employee, so the standard "own requests" rule blocks
         # a normal user at create time. Create as superuser, then follow the
         # requester so they can read the request they just opened.
-        record = self.sudo().create(vals)
+        record = self.sudo().with_context(vpk_analytic_creator_id=user.id).create(vals)
         photos = payload.get("photos") or []
         if photos and not isinstance(photos, list):
             raise UserError(_("รูปภาพไม่ถูกต้อง"))
