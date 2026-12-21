@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_his_inventory_balance_list" model="ir.ui.view">
+        <field name="name">vpk.his.inventory.balance.list</field>
+        <field name="model">vpk.his.inventory.balance</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="as_of"/>
+                <field name="store_code"/>
+                <field name="item_code"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_his_inventory_balance_form" model="ir.ui.view">
+        <field name="name">vpk.his.inventory.balance.form</field>
+        <field name="model">vpk.his.inventory.balance</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_fetch" type="object" string="ดึงยอดจาก HIS"
+                            class="btn-primary"
+                            groups="vpk_his_api.group_his_pharmacist"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="as_of" placeholder="2026-12-16T23:59:59+07:00"/>
+                            <field name="store_code" placeholder="PHARM01"/>
+                        </group>
+                        <group>
+                            <field name="item_code"/>
+                            <field name="batch_no"/>
+                            <field name="message"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <list>
+                            <field name="store_code"/>
+                            <field name="item_code"/>
+                            <field name="batch_no"/>
+                            <field name="base_uom"/>
+                            <field name="on_hand_qty"/>
+                            <field name="available_qty"/>
+                            <field name="erp_qty"/>
+                            <field name="difference_qty"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_his_inventory_balance" model="ir.actions.act_window">
+        <field name="name">HIS Stock Balance</field>
+        <field name="res_model">vpk.his.inventory.balance</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

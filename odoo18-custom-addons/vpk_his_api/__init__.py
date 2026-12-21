@@ -10,3 +10,4 @@ def post_init_hook(env):
     env["vpk.his.payment.method.map"]._auto_bind()
     env["vpk.his.entitlement.map"]._tag_entitlement_payers()
     env["vpk.his.entitlement.map"]._ensure_remittance_labels()
+    env["vpk.his.oauth.client"].ensure_inbound_credentials()

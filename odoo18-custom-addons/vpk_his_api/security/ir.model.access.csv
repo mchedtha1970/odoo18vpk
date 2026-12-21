@@ -26,5 +26,25 @@ access_his_unit_pharmacist,vpk.his.unit.map pharmacist,model_vpk_his_unit_map,gr
 access_his_unit_manager,vpk.his.unit.map manager,model_vpk_his_unit_map,group_his_manager,1,1,1,1
 access_his_api_log_user,vpk.his.api.log user,model_vpk_his_api_log,group_his_user,1,0,0,0
 access_his_api_log_manager,vpk.his.api.log manager,model_vpk_his_api_log,group_his_manager,1,1,1,1
+access_his_oauth_token_manager,vpk.his.oauth.token manager,model_vpk_his_oauth_token,group_his_manager,1,1,1,1
+access_his_oauth_session_manager,vpk.his.oauth.session manager,model_vpk_his_oauth_session,group_his_manager,1,1,1,1
+access_res_config_settings_his_manager,res.config.settings his manager,base.model_res_config_settings,group_his_manager,1,1,1,1
 access_his_remittance_wizard_user,vpk.his.remittance.wizard user,model_vpk_his_remittance_wizard,group_his_user,1,1,1,1
 access_his_remittance_wizard_accountant,vpk.his.remittance.wizard accountant,model_vpk_his_remittance_wizard,group_his_accountant,1,1,1,1
+access_his_store_map_user,vpk.his.store.map user,model_vpk_his_store_map,group_his_user,1,0,0,0
+access_his_store_map_pharmacist,vpk.his.store.map pharmacist,model_vpk_his_store_map,group_his_pharmacist,1,0,0,0
+access_his_store_map_manager,vpk.his.store.map manager,model_vpk_his_store_map,group_his_manager,1,1,1,1
+access_his_inventory_queue_user,vpk.his.inventory.queue user,model_vpk_his_inventory_queue,group_his_user,1,0,0,0
+access_his_inventory_queue_pharmacist,vpk.his.inventory.queue pharmacist,model_vpk_his_inventory_queue,group_his_pharmacist,1,1,1,0
+access_his_inventory_queue_manager,vpk.his.inventory.queue manager,model_vpk_his_inventory_queue,group_his_manager,1,1,1,1
+access_his_inventory_queue_line_user,vpk.his.inventory.queue.line user,model_vpk_his_inventory_queue_line,group_his_user,1,0,0,0
+access_his_inventory_queue_line_pharmacist,vpk.his.inventory.queue.line pharmacist,model_vpk_his_inventory_queue_line,group_his_pharmacist,1,1,1,1
+access_his_inventory_queue_line_manager,vpk.his.inventory.queue.line manager,model_vpk_his_inventory_queue_line,group_his_manager,1,1,1,1
+access_his_inventory_txn_user,vpk.his.inventory.txn user,model_vpk_his_inventory_txn,group_his_user,1,0,0,0
+access_his_inventory_txn_manager,vpk.his.inventory.txn manager,model_vpk_his_inventory_txn,group_his_manager,1,1,1,1
+access_his_inventory_balance_user,vpk.his.inventory.balance user,model_vpk_his_inventory_balance,group_his_user,1,0,0,0
+access_his_inventory_balance_pharmacist,vpk.his.inventory.balance pharmacist,model_vpk_his_inventory_balance,group_his_pharmacist,1,1,1,1
+access_his_inventory_balance_manager,vpk.his.inventory.balance manager,model_vpk_his_inventory_balance,group_his_manager,1,1,1,1
+access_his_inventory_balance_line_user,vpk.his.inventory.balance.line user,model_vpk_his_inventory_balance_line,group_his_user,1,0,0,0
+access_his_inventory_balance_line_pharmacist,vpk.his.inventory.balance.line pharmacist,model_vpk_his_inventory_balance_line,group_his_pharmacist,1,1,1,1
+access_his_inventory_balance_line_manager,vpk.his.inventory.balance.line manager,model_vpk_his_inventory_balance_line,group_his_manager,1,1,1,1

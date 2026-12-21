@@ -15,7 +15,7 @@ class HisApiController(http.Controller):
     """Inbound HIS daily summary API.
 
     Auth: Header ``X-Api-Key: <key>`` or ``Authorization: Bearer <key>``
-    Config: Settings → Invoicing → HIS API Key
+    Config: HIS Interface → การตั้งค่า → ตั้งค่า
     """
 
     def _api_enabled(self):

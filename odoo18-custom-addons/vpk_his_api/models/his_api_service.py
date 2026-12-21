@@ -56,6 +56,19 @@ class HisApiService(models.AbstractModel):
 
     @api.model
     def ingest_stock_issues(self, payload, request_meta=None):
+        issues = payload.get("issues") if isinstance(payload, dict) else None
+        if isinstance(issues, list):
+            for item in issues:
+                if not isinstance(item, dict):
+                    continue
+                reason = self._clean_str(item.get("reason")) or "patient_use"
+                if reason in ("ward_use", "adjust"):
+                    raise UserError(
+                        _(
+                            "reason %s ถูกปิดใช้แล้ว งานจ่ายผู้ป่วยชุดใหม่ใช้ INV-008"
+                        )
+                        % reason
+                    )
         return self._ingest(payload, "stock_issue", request_meta=request_meta)
 
     @api.model

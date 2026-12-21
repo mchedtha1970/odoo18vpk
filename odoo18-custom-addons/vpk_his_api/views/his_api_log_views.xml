@@ -10,6 +10,8 @@
                 <field name="action"/>
                 <field name="source_system"/>
                 <field name="external_id"/>
+                <field name="transaction_id"/>
+                <field name="inventory_direction"/>
                 <field name="batch_id"/>
                 <field name="http_status"/>
                 <field name="remote_addr"/>
@@ -39,6 +41,8 @@
                             <field name="action"/>
                             <field name="source_system"/>
                             <field name="external_id"/>
+                            <field name="transaction_id"/>
+                            <field name="inventory_direction"/>
                             <field name="batch_id"/>
                         </group>
                     </group>

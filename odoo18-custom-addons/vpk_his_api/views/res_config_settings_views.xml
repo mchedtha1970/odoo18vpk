@@ -3,79 +3,139 @@
     <record id="res_config_settings_view_form_his_api" model="ir.ui.view">
         <field name="name">res.config.settings.view.form.his.api</field>
         <field name="model">res.config.settings</field>
-        <field name="inherit_id" ref="account.res_config_settings_view_form"/>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//app[@name='account']" position="inside">
-                <block title="HIS Interface API" name="vpk_his_api_setting">
-                    <setting
-                        string="Enable HIS API"
-                        help="เปิดรับสรุปรายวันจากระบบ HIS ผ่าน HTTP API"
-                    >
-                        <field name="vpk_his_api_enabled"/>
-                    </setting>
-                    <setting
-                        string="API Key"
-                        help="ส่งใน Header X-Api-Key หรือ Authorization: Bearer"
-                        invisible="not vpk_his_api_enabled"
-                    >
-                        <field name="vpk_his_api_key" password="True"/>
-                        <div class="text-muted">
-                            POST /vpk/api/v1/his/revenue ·
-                            POST /vpk/api/v1/his/deposits ·
-                            POST /vpk/api/v1/his/stock-issues ·
-                            GET /vpk/api/v1/his/lookups/products ·
-                            POST /vpk/api/v1/his/masters/products/push ·
-                            POST /vpk/api/v1/his/masters/warehouses/push ·
-                            GET /vpk/api/v1/his/masters/products (ดู payload เดียวกัน) ·
-                            GET /vpk/api/v1/his/batches/&lt;external_id&gt;
-                        </div>
-                    </setting>
-                    <setting
-                        string="วิธียืนยันรายการ"
-                        help="ค่าเดิมให้คนกด Post ที่ Queue หรือ POS เอง หรือให้ระบบทำให้ตามเวลา"
-                        invisible="not vpk_his_api_enabled"
-                    >
-                        <field name="vpk_his_post_mode"/>
-                    </setting>
-                    <setting
-                        string="ตารางเวลายืนยันอัตโนมัติ"
-                        help="เวลาประเทศไทย ทำวันละครั้ง เฉพาะรายการสถานะ Ready"
-                        invisible="not vpk_his_api_enabled or vpk_his_post_mode != 'scheduled'"
-                    >
-                        <div class="mt8">
-                            <field name="vpk_his_auto_post_pos"/>
-                            <label for="vpk_his_auto_post_pos"/>
-                        </div>
-                        <div>
-                            <field name="vpk_his_auto_post_queue"/>
-                            <label for="vpk_his_auto_post_queue"/>
-                        </div>
-                        <div class="mt8">
-                            <span>เวลา </span>
-                            <field name="vpk_his_auto_post_hour" class="oe_inline"/>
-                            <span> :</span>
-                            <field name="vpk_his_auto_post_minute" class="oe_inline"/>
-                            <span class="text-muted"> นาฬิกา (เวลาประเทศไทย)</span>
-                        </div>
-                        <div class="text-muted">
-                            รายการ Error ไม่ถูกยืนยันอัตโนมัติ ·
-                            เบิกเติมจะได้ใบโอน แต่คลังยังต้องหยิบและส่งของให้เสร็จ
-                        </div>
-                    </setting>
-                    <setting
-                        string="ส่ง Master ไป HIS (POST)"
-                        help="ERP สร้าง payload จากข้อมูลในระบบ แล้ว POST ไป URL ฝั่ง HIS เมื่อตกลงแล้ว · ว่าง = สร้างอย่างเดียว"
-                        invisible="not vpk_his_api_enabled"
-                    >
-                        <field name="vpk_his_master_push_url_products" placeholder="https://his.example/api/master/products"/>
-                        <field name="vpk_his_master_push_url_warehouses" placeholder="https://his.example/api/master/warehouses"/>
-                        <div class="text-muted">
-                            เรียก POST /vpk/api/v1/his/masters/products/push หรือ …/warehouses/push
-                            (ใส่ deliver: true ใน body เมื่อมี URL แล้ว)
-                        </div>
-                    </setting>
-                </block>
+            <xpath expr="//form" position="inside">
+                <app data-string="HIS Interface" string="HIS Interface" name="vpk_his_api"
+                     groups="vpk_his_api.group_his_manager">
+                    <block title="ทั่วไป" name="vpk_his_api_general">
+                        <setting
+                            string="Enable HIS API"
+                            help="เปิดรับสรุปรายวันจากระบบ HIS ผ่าน HTTP API"
+                        >
+                            <field name="vpk_his_api_enabled"/>
+                        </setting>
+                    </block>
+
+                    <block title="การยืนยันตัวตน (Authentication)" name="vpk_his_api_authentication">
+                        <setting
+                            string="API Key สำหรับ API เดิม"
+                            help="ใช้กับ /vpk/api/v1/his ส่งใน Header X-Api-Key หรือ Authorization: Bearer"
+                            invisible="not vpk_his_api_enabled"
+                        >
+                            <field name="vpk_his_api_key" password="True"/>
+                            <div class="text-muted">
+                                POST /vpk/api/v1/his/revenue ·
+                                POST /vpk/api/v1/his/deposits ·
+                                POST /vpk/api/v1/his/stock-issues ·
+                                GET /vpk/api/v1/his/lookups/products ·
+                                POST /vpk/api/v1/his/masters/products/push ·
+                                POST /vpk/api/v1/his/masters/warehouses/push ·
+                                GET /vpk/api/v1/his/masters/products (ดู payload เดียวกัน) ·
+                                GET /vpk/api/v1/his/batches/&lt;external_id&gt;
+                            </div>
+                        </setting>
+                        <setting
+                            string="OAuth — HIS เรียก ERP"
+                            help="HIS ขอ Access Token จาก ERP แล้วส่ง Authorization: Bearer"
+                            invisible="not vpk_his_api_enabled"
+                        >
+                            <field name="vpk_his_oauth_inbound_client_id" placeholder="his-client"/>
+                            <field name="vpk_his_oauth_inbound_client_secret" password="True"/>
+                            <label for="vpk_his_oauth_token_ttl"/>
+                            <field name="vpk_his_oauth_token_ttl" class="oe_inline"/>
+                            <div class="text-muted">
+                                POST /vpk/api/v2/his/oauth/token ·
+                                GET /vpk/api/v2/his/inventory/auth-check
+                            </div>
+                            <div class="mt8">
+                                <button name="action_rotate_his_inbound_secret" type="object"
+                                        string="สร้าง Client Secret ใหม่" class="btn-secondary"/>
+                                <button name="action_revoke_his_inbound_tokens" type="object"
+                                        string="เพิกถอน Token ทั้งหมด" class="btn-secondary"/>
+                            </div>
+                        </setting>
+                        <setting
+                            string="OAuth — ERP เรียก HIS"
+                            help="ERP ขอ Token จาก HIS ด้วย Client Credentials แล้วแนบ x-api-key กับ Bearer Token"
+                            invisible="not vpk_his_api_enabled"
+                        >
+                            <field name="vpk_his_oauth_his_base_url" placeholder="http://host.docker.internal:8090"/>
+                            <field name="vpk_his_oauth_his_api_key" password="True"/>
+                            <field name="vpk_his_oauth_his_client_id"/>
+                            <field name="vpk_his_oauth_his_client_secret" password="True"/>
+                            <div class="text-muted">
+                                Token ที่ {HIS Base URL}/v2/integration/auth/oauth/token ·
+                                ขอใหม่ก่อนหมดอายุ 60 วินาที · ได้ HTTP 401 แล้วขอ Token ใหม่หนึ่งครั้ง
+                            </div>
+                            <div class="mt8">
+                                <button name="action_test_his_oauth_token" type="object"
+                                        string="ทดสอบขอ Token จาก HIS" class="btn-secondary"/>
+                                <button name="action_test_his_oauth_call" type="object"
+                                        string="ทดสอบเรียก HIS" class="btn-secondary"/>
+                            </div>
+                        </setting>
+                    </block>
+
+                    <block title="การยืนยันรายการ" name="vpk_his_api_posting">
+                        <setting
+                            string="วิธียืนยันรายการ"
+                            help="ค่าเดิมให้คนกด Post ที่ Queue หรือ POS เอง หรือให้ระบบทำให้ตามเวลา"
+                            invisible="not vpk_his_api_enabled"
+                        >
+                            <field name="vpk_his_post_mode"/>
+                        </setting>
+                        <setting
+                            string="ตารางเวลายืนยันอัตโนมัติ"
+                            help="เวลาประเทศไทย ทำวันละครั้ง เฉพาะรายการสถานะ Ready"
+                            invisible="not vpk_his_api_enabled or vpk_his_post_mode != 'scheduled'"
+                        >
+                            <div class="mt8">
+                                <field name="vpk_his_auto_post_pos"/>
+                                <label for="vpk_his_auto_post_pos"/>
+                            </div>
+                            <div>
+                                <field name="vpk_his_auto_post_queue"/>
+                                <label for="vpk_his_auto_post_queue"/>
+                            </div>
+                            <div class="mt8">
+                                <span>เวลา </span>
+                                <field name="vpk_his_auto_post_hour" class="oe_inline"/>
+                                <span> :</span>
+                                <field name="vpk_his_auto_post_minute" class="oe_inline"/>
+                                <span class="text-muted"> นาฬิกา (เวลาประเทศไทย)</span>
+                            </div>
+                            <div class="text-muted">
+                                รายการ Error ไม่ถูกยืนยันอัตโนมัติ ·
+                                เบิกเติมจะได้ใบโอน แต่คลังยังต้องหยิบและส่งของให้เสร็จ
+                            </div>
+                        </setting>
+                    </block>
+
+                    <block title="ส่งข้อมูลหลักไป HIS" name="vpk_his_api_master">
+                        <setting
+                            string="ส่ง Master ไป HIS (POST)"
+                            help="ERP สร้าง payload จากข้อมูลในระบบ แล้ว POST ไป URL ฝั่ง HIS เมื่อตกลงแล้ว · ว่าง = สร้างอย่างเดียว"
+                            invisible="not vpk_his_api_enabled"
+                        >
+                            <field name="vpk_his_master_push_url_products" placeholder="https://his.example/api/master/products"/>
+                            <field name="vpk_his_master_push_url_warehouses" placeholder="https://his.example/api/master/warehouses"/>
+                            <div class="text-muted">
+                                เรียก POST /vpk/api/v1/his/masters/products/push หรือ …/warehouses/push
+                                (ใส่ deliver: true ใน body เมื่อมี URL แล้ว)
+                            </div>
+                        </setting>
+                    </block>
+                </app>
             </xpath>
         </field>
+    </record>
+
+    <record id="action_his_config_settings" model="ir.actions.act_window">
+        <field name="name">ตั้งค่า</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">inline</field>
+        <field name="context">{'module': 'vpk_his_api', 'bin_size': False}</field>
     </record>
 </odoo>

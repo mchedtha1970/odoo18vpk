@@ -33,6 +33,7 @@ class HisApiLog(models.Model):
             ("lookup", "Lookup"),
             ("master_push_draft", "Master Push (Draft)"),
             ("master_push_sent", "Master Push (Sent)"),
+            ("oauth", "OAuth"),
             ("error", "Error"),
         ],
         string="Result Action",
@@ -42,3 +43,8 @@ class HisApiLog(models.Model):
     source_system = fields.Char(index=True)
     batch_id = fields.Many2one("vpk.his.batch", index=True, ondelete="set null")
     error_message = fields.Text()
+    transaction_id = fields.Char(index=True)
+    inventory_direction = fields.Selection(
+        [("inbound", "Inbound"), ("outbound", "Outbound")],
+        string="Inventory Direction",
+    )

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_his_inventory_queue_list" model="ir.ui.view">
+        <field name="name">vpk.his.inventory.queue.list</field>
+        <field name="model">vpk.his.inventory.queue</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="transaction_id"/>
+                <field name="interface"/>
+                <field name="event_type"/>
+                <field name="document_no"/>
+                <field name="state"/>
+                <field name="his_status"/>
+                <field name="reference_no"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_his_inventory_queue_form" model="ir.ui.view">
+        <field name="name">vpk.his.inventory.queue.form</field>
+        <field name="model">vpk.his.inventory.queue</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_create_picking" type="object"
+                            string="สร้าง Stock Picking" class="btn-primary"
+                            invisible="state not in ('queued', 'failed')"
+                            groups="vpk_his_api.group_his_pharmacist"/>
+                    <button name="action_confirm_batch_mismatch" type="object"
+                            string="ยืนยันเมื่อยอด batch ไม่ตรง"
+                            invisible="state != 'waiting_confirm'"
+                            groups="vpk_his_api.group_his_pharmacist"/>
+                    <button name="action_apply_vendor_result" type="object"
+                            string="บันทึกผลประสาน vendor"
+                            invisible="interface != 'EXCHANGE'"
+                            groups="vpk_his_api.group_his_pharmacist"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="transaction_id"/>
+                            <field name="interface"/>
+                            <field name="event_type"/>
+                            <field name="document_no"/>
+                            <field name="request_no"/>
+                        </group>
+                        <group>
+                            <field name="his_status"/>
+                            <field name="reference_no"/>
+                            <field name="source_store_code"/>
+                            <field name="dest_store_code"/>
+                            <field name="employee_ref"/>
+                            <field name="error_code"/>
+                        </group>
+                    </group>
+                    <field name="error_message"/>
+                    <field name="exchange_vendor_note" invisible="interface != 'EXCHANGE'"/>
+                    <notebook>
+                        <page string="รายการ">
+                            <field name="line_ids">
+                                <list editable="bottom">
+                                    <field name="line_no"/>
+                                    <field name="item_code"/>
+                                    <field name="product_id"/>
+                                    <field name="batch_no"/>
+                                    <field name="lot_id"/>
+                                    <field name="qty"/>
+                                    <field name="uom"/>
+                                    <field name="patient_hn" optional="hide"/>
+                                    <field name="visit_no" optional="hide"/>
+                                    <field name="exchangeable" invisible="parent.interface != 'EXCHANGE'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Picking">
+                            <field name="picking_ids"/>
+                        </page>
+                        <page string="Payload">
+                            <field name="payload_json" widget="text"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="view_his_inventory_queue_vendor_form" model="ir.ui.view">
+        <field name="name">vpk.his.inventory.queue.vendor.form</field>
+        <field name="model">vpk.his.inventory.queue</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <field name="exchange_vendor_note"/>
+                    <field name="line_ids">
+                        <list editable="bottom">
+                            <field name="item_code"/>
+                            <field name="batch_no"/>
+                            <field name="qty"/>
+                            <field name="exchangeable"/>
+                        </list>
+                    </field>
+                </sheet>
+                <footer>
+                    <button name="action_apply_vendor_result" type="object"
+                            string="ตัดของที่เปลี่ยนได้" class="btn-primary"/>
+                    <button string="ปิด" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_his_inventory_queue" model="ir.actions.act_window">
+        <field name="name">HIS Inventory Queue</field>
+        <field name="res_model">vpk.his.inventory.queue</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

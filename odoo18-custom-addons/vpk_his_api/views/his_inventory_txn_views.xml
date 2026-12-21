@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_his_inventory_txn_list" model="ir.ui.view">
+        <field name="name">vpk.his.inventory.txn.list</field>
+        <field name="model">vpk.his.inventory.txn</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0">
+                <field name="transaction_id"/>
+                <field name="direction"/>
+                <field name="interface"/>
+                <field name="document_no"/>
+                <field name="his_status"/>
+                <field name="reference_no"/>
+                <field name="error_code"/>
+                <field name="received_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_his_inventory_txn_form" model="ir.ui.view">
+        <field name="name">vpk.his.inventory.txn.form</field>
+        <field name="model">vpk.his.inventory.txn</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="transaction_id"/>
+                            <field name="direction"/>
+                            <field name="interface"/>
+                            <field name="document_no"/>
+                            <field name="his_status"/>
+                        </group>
+                        <group>
+                            <field name="reference_no"/>
+                            <field name="error_code"/>
+                            <field name="retry_count"/>
+                            <field name="received_at"/>
+                            <field name="processed_at"/>
+                            <field name="queue_id"/>
+                        </group>
+                    </group>
+                    <field name="message"/>
+                    <notebook>
+                        <page string="Payload">
+                            <field name="last_payload_json" widget="text"/>
+                        </page>
+                        <page string="Response">
+                            <field name="last_response_json" widget="text"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_his_inventory_txn" model="ir.actions.act_window">
+        <field name="name">HIS Inventory Transactions</field>
+        <field name="res_model">vpk.his.inventory.txn</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

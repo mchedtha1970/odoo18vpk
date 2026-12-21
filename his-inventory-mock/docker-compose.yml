@@ -1,0 +1,26 @@
+# ระบบจำลอง HIS สำหรับทดสอบ Inventory API แยกจาก Odoo
+#   docker compose -f his-inventory-mock/docker-compose.yml up -d --build
+#
+# หน้าจอทดสอบ: http://127.0.0.1:8090/
+# Base URL:     http://127.0.0.1:8090/v2/integration/erp
+
+services:
+  his-inventory-mock:
+    build: .
+    container_name: his-inventory-mock
+    restart: unless-stopped
+    ports:
+      - "${HIS_MOCK_PORT:-8090}:8080"
+    environment:
+      HIS_MOCK_API_KEY: ${HIS_MOCK_API_KEY:-his-mock-gateway-key}
+      HIS_MOCK_CLIENT_ID: ${HIS_MOCK_CLIENT_ID:-erp-client}
+      HIS_MOCK_CLIENT_SECRET: ${HIS_MOCK_CLIENT_SECRET:-erp-secret}
+      HIS_MOCK_TOKEN_TTL: ${HIS_MOCK_TOKEN_TTL:-600}
+      HIS_MOCK_DB: /data/his-mock.sqlite3
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - his-inventory-mock-data:/data
+
+volumes:
+  his-inventory-mock-data:

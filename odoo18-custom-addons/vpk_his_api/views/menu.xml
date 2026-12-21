@@ -1,68 +1,162 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <menuitem
+        id="menu_his_app_root"
+        name="HIS Interface"
+        web_icon="vpk_his_api,static/description/icon.png"
+        sequence="55"
+        groups="vpk_his_api.group_his_user"
+    />
+
+    <menuitem
+        id="menu_his_revenue_root"
+        name="รายได้"
+        parent="menu_his_app_root"
+        sequence="10"
+        groups="vpk_his_api.group_his_user"
+    />
+    <menuitem
         id="menu_his_revenue_queue"
         name="HIS Revenue Queue"
-        parent="account.menu_finance_receivables"
+        parent="menu_his_revenue_root"
         action="action_his_batch_revenue"
-        sequence="25"
+        sequence="10"
         groups="vpk_his_api.group_his_user"
     />
     <menuitem
         id="menu_his_deposit_queue"
         name="HIS รับมัดจำค่ารักษา"
-        parent="account.menu_finance_receivables"
+        parent="menu_his_revenue_root"
         action="action_his_batch_deposit"
-        sequence="25"
+        sequence="20"
         groups="vpk_his_api.group_his_user"
     />
     <menuitem
         id="menu_his_remittance"
         name="ใบนำส่งเงิน"
-        parent="account.menu_finance_receivables"
+        parent="menu_his_revenue_root"
         action="action_his_remittance_wizard"
-        sequence="24"
+        sequence="30"
         groups="vpk_his_api.group_his_user"
     />
     <menuitem
         id="menu_his_entitlement_ar"
         name="ลูกหนี้คงค้าง"
-        parent="account.menu_finance_receivables"
+        parent="menu_his_revenue_root"
         action="action_his_entitlement_ar"
-        sequence="23"
+        sequence="40"
         groups="vpk_his_api.group_his_accountant"
     />
     <menuitem
         id="menu_his_entitlement_aging"
         name="Aged Receivable (สิทธิ์)"
-        parent="account.menu_finance_receivables"
+        parent="menu_his_revenue_root"
         action="action_his_entitlement_aging"
-        sequence="23"
+        sequence="50"
         groups="vpk_his_api.group_his_accountant"
     />
 
     <menuitem
+        id="menu_his_stock_root"
+        name="คลังสินค้า"
+        parent="menu_his_app_root"
+        sequence="20"
+        groups="vpk_his_api.group_his_user"
+    />
+    <menuitem
+        id="menu_his_stock_queue"
+        name="HIS ตัดจ่ายสินค้า"
+        parent="menu_his_stock_root"
+        action="action_his_batch_stock"
+        sequence="10"
+        groups="vpk_his_api.group_his_user"
+    />
+    <menuitem
+        id="menu_his_requisition_queue"
+        name="HIS เบิกเติมคลัง"
+        parent="menu_his_stock_root"
+        action="action_his_batch_requisition"
+        sequence="20"
+        groups="vpk_his_api.group_his_user"
+    />
+    <menuitem
+        id="menu_his_inventory_queue"
+        name="HIS Inventory Queue"
+        parent="menu_his_stock_root"
+        action="action_his_inventory_queue"
+        sequence="30"
+        groups="vpk_his_api.group_his_user"
+    />
+    <menuitem
+        id="menu_his_inventory_balance"
+        name="HIS Stock Balance"
+        parent="menu_his_stock_root"
+        action="action_his_inventory_balance"
+        sequence="40"
+        groups="vpk_his_api.group_his_pharmacist"
+    />
+
+    <menuitem
+        id="menu_his_master_root"
+        name="ข้อมูลเชื่อมต่อ"
+        parent="menu_his_app_root"
+        sequence="30"
+        groups="vpk_his_api.group_his_user"
+    />
+    <menuitem
         id="menu_his_entitlement_map"
         name="HIS Entitlements"
-        parent="account.menu_finance_receivables"
+        parent="menu_his_master_root"
         action="action_his_entitlement_map"
-        sequence="26"
+        sequence="10"
         groups="vpk_his_api.group_his_accountant"
     />
     <menuitem
         id="menu_his_payment_method_map"
         name="HIS Payment Methods"
-        parent="account.menu_finance_receivables"
+        parent="menu_his_master_root"
         action="action_his_payment_method_map"
-        sequence="27"
+        sequence="20"
         groups="vpk_his_api.group_his_accountant"
+    />
+    <menuitem
+        id="menu_his_unit_map"
+        name="HIS Service Units"
+        parent="menu_his_master_root"
+        action="action_his_unit_map"
+        sequence="30"
+        groups="vpk_his_api.group_his_pharmacist"
+    />
+    <menuitem
+        id="menu_his_store_map"
+        name="HIS Store Maps"
+        parent="menu_his_master_root"
+        action="action_his_store_map"
+        sequence="40"
+        groups="vpk_his_api.group_his_pharmacist"
+    />
+    <menuitem
+        id="menu_his_inventory_txn"
+        name="HIS Inventory Transactions"
+        parent="menu_his_master_root"
+        action="action_his_inventory_txn"
+        sequence="50"
+        groups="vpk_his_api.group_his_manager"
     />
 
     <menuitem
         id="menu_his_config_root"
-        name="HIS Interface"
-        parent="account.menu_finance_configuration"
-        sequence="80"
+        name="การตั้งค่า"
+        parent="menu_his_app_root"
+        sequence="90"
+        groups="vpk_his_api.group_his_manager"
+    />
+    <menuitem
+        id="menu_his_settings"
+        name="ตั้งค่า"
+        parent="menu_his_config_root"
+        action="action_his_config_settings"
+        sequence="10"
         groups="vpk_his_api.group_his_manager"
     />
     <menuitem
@@ -70,32 +164,15 @@
         name="API Logs"
         parent="menu_his_config_root"
         action="action_his_api_log"
-        sequence="90"
+        sequence="20"
         groups="vpk_his_api.group_his_manager"
     />
-
     <menuitem
-        id="menu_his_stock_queue"
-        name="HIS ตัดจ่ายสินค้า"
-        parent="stock.menu_stock_warehouse_mgmt"
-        action="action_his_batch_stock"
-        sequence="25"
-        groups="vpk_his_api.group_his_user"
-    />
-    <menuitem
-        id="menu_his_requisition_queue"
-        name="HIS เบิกเติมคลัง"
-        parent="stock.menu_stock_warehouse_mgmt"
-        action="action_his_batch_requisition"
-        sequence="26"
-        groups="vpk_his_api.group_his_user"
-    />
-    <menuitem
-        id="menu_his_unit_map"
-        name="HIS Service Units"
-        parent="stock.menu_stock_config_settings"
-        action="action_his_unit_map"
-        sequence="80"
-        groups="vpk_his_api.group_his_pharmacist"
+        id="menu_his_oauth_token"
+        name="OAuth Tokens"
+        parent="menu_his_config_root"
+        action="action_his_oauth_token"
+        sequence="30"
+        groups="vpk_his_api.group_his_manager"
     />
 </odoo>

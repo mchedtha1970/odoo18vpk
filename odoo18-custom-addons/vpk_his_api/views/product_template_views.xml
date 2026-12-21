@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="product_template_form_view_his_inventory" model="ir.ui.view">
+        <field name="name">product.template.form.his.inventory</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="HIS Inventory" name="vpk_his_inventory">
+                    <group>
+                        <group>
+                            <field name="vpk_his_item_kind"/>
+                            <field name="vpk_his_connect"/>
+                            <field name="vpk_his_is_consignment"/>
+                        </group>
+                        <group>
+                            <field name="vpk_his_analytic_id"/>
+                            <field name="vpk_his_sync_message"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

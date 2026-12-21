@@ -36,4 +36,12 @@
         <field name="key">vpk_his_api.master_push_url_warehouses</field>
         <field name="value"></field>
     </record>
+    <record id="ir_config_vpk_his_oauth_inbound_client_id" model="ir.config_parameter">
+        <field name="key">vpk_his_api.oauth_inbound_client_id</field>
+        <field name="value">his-client</field>
+    </record>
+    <record id="ir_config_vpk_his_oauth_token_ttl" model="ir.config_parameter">
+        <field name="key">vpk_his_api.oauth_token_ttl</field>
+        <field name="value">600</field>
+    </record>
 </odoo>

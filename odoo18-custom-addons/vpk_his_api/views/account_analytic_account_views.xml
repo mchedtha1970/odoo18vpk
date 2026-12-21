@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_account_analytic_account_form_his" model="ir.ui.view">
+        <field name="name">account.analytic.account.form.his</field>
+        <field name="model">account.analytic.account</field>
+        <field name="inherit_id" ref="analytic.view_account_analytic_account_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='main']" position="inside">
+                <group string="HIS">
+                    <field name="vpk_his_hospital_code"/>
+                    <field name="vpk_his_specific_stock"/>
+                    <field name="vpk_his_department_code"/>
+                    <field name="vpk_his_station_code"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

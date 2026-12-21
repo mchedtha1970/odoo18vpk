@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HIS Inventory Mock</title>
+  <style>
+    :root { --navy:#0b3d5c; --teal:#0e6b6b; --bg:#f4f7f8; --line:#d5dee6; --text:#1f2937; --fail:#b42318; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Prompt", "Thonburi", sans-serif; background: var(--bg); color: var(--text); }
+    header { background: var(--navy); color: white; padding: 18px 24px; }
+    header h1 { margin: 0 0 4px; font-size: 22px; }
+    header p { margin: 0; opacity: .85; font-size: 13px; }
+    main { padding: 18px 24px 40px; display: grid; gap: 16px; }
+    section { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+    h2 { margin: 0 0 10px; font-size: 16px; color: var(--navy); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); }
+    button { background: var(--teal); color: white; border: 0; cursor: pointer; }
+    button.secondary { background: #e8eef2; color: var(--navy); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 6px 4px; vertical-align: top; }
+    th { color: var(--navy); }
+    code { font-size: 12px; }
+    .muted { color: #64748b; font-size: 12px; }
+    pre { background: #f8fafc; padding: 8px; overflow: auto; max-height: 180px; }
+    .pass { color: var(--teal); font-weight: 600; }
+    .fail { color: var(--fail); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ระบบจำลอง HIS — Inventory API</h1>
+    <p>ใช้ทดสอบ ERP ตามสเปก ERP-Inventory-API v1.0.0-draft.1 · Base URL <code>/v2/integration/erp</code></p>
+  </header>
+  <main>
+    <section>
+      <h2>ค่าเชื่อมต่อสำหรับ ERP</h2>
+      <p class="muted">ขอ token ที่ <code>POST /v2/integration/auth/oauth/token</code> แล้วเรียก API ด้วย <code>x-api-key</code> และ <code>Authorization: Bearer</code></p>
+      <div>x-api-key: <code>his-mock-gateway-key</code> · client_id: <code>erp-client</code> · client_secret: <code>erp-secret</code></div>
+    </section>
+    <section>
+      <h2>ทดสอบการยืนยันตัวตนกับ ERP</h2>
+      <p class="muted">HIS ขอ Token จาก ERP แล้วเรียก <code>GET /vpk/api/v2/his/inventory/auth-check</code> · บนเครื่อง local ใช้ ERP Base URL <code>http://host.docker.internal:8069</code></p>
+      <div class="row">
+        <label>ERP Base URL <input id="erp" placeholder="เช่น http://host.docker.internal:8069" style="width:280px"></label>
+        <label>ERP Token URL <input id="erpToken" placeholder="ว่าง = {ERP Base URL}/vpk/api/v2/his/oauth/token" style="width:360px"></label>
+        <label>ERP Client ID <input id="erpClient" placeholder="his-client" style="width:140px"></label>
+        <label>ERP Client Secret <input id="erpSecret" type="password" style="width:180px"></label>
+        <button onclick="saveErp()">บันทึกค่าเชื่อมต่อ</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button onclick="runAuthTest('all')">รันชุดทดสอบ Auth ทั้งหมด</button>
+        <button class="secondary" onclick="runAuthTest('token_ok')">ขอ Token</button>
+        <button class="secondary" onclick="runAuthTest('token_invalid_client')">Client ผิด</button>
+        <button class="secondary" onclick="runAuthTest('token_bad_grant')">grant_type ผิด</button>
+        <button class="secondary" onclick="runAuthTest('auth_check_ok')">ตรวจ Token</button>
+        <button class="secondary" onclick="runAuthTest('auth_check_missing')">ไม่มี Token</button>
+        <button class="secondary" onclick="runAuthTest('auth_check_invalid')">Token ผิด</button>
+      </div>
+      <p class="muted" id="authSummary">ยังไม่ได้ทดสอบ Auth กับ ERP</p>
+      <table id="authResults"></table>
+    </section>
+    <section>
+      <h2>จำลองเหตุขัดข้อง</h2>
+      <div class="row">
+        <label>โหมด <select id="fault">
+          <option value="none">ปกติ</option>
+          <option value="1999">ตอบ status.code 1999</option>
+          <option value="503">ตอบ HTTP 503</option>
+        </select></label>
+        <label>หน่วง (วินาที) <input id="delay" type="number" min="0" max="35" value="0" style="width:80px"></label>
+        <button onclick="saveFault()">บันทึก</button>
+        <button class="secondary" onclick="resetAll()">รีเซ็ตข้อมูลตัวอย่าง</button>
+      </div>
+      <p class="muted">ถ้ายังไม่ใส่ ERP Base URL ในส่วนทดสอบ Auth ระบบจะสร้าง payload ของ HIS แล้วเก็บไว้ในคิว โดยยังไม่ส่งออก ถ้าใส่ Client ID และ Secret ระบบจะขอ Token จาก ERP แล้วส่ง Authorization: Bearer</p>
+    </section>
+    <section>
+      <h2>จำลองเหตุการณ์ HIS → ERP</h2>
+      <div class="row">
+        <button onclick="outbound('request')">คลังย่อยขอสินค้า</button>
+        <button onclick="outbound('sub-transfer')">โอนคลังย่อย → คลังย่อย</button>
+        <button onclick="outbound('exchange')">ส่งไปแลกเปลี่ยน</button>
+        <button onclick="outbound('disposal')">ส่งไปทำลาย</button>
+        <button onclick="outbound('patient-issue')">จ่ายผู้ป่วยสิ้นวัน</button>
+      </div>
+      <pre id="outboundResult">ยังไม่ได้ส่ง</pre>
+    </section>
+    <section>
+      <h2>ยอดคลังย่อยที่ HIS ถือ</h2>
+      <table id="stock"></table>
+    </section>
+    <section>
+      <h2>ยอดคลังหลักสำหรับแสดงผล</h2>
+      <table id="main"></table>
+    </section>
+    <section>
+      <h2>รายการที่ ERP ส่งเข้ามา</h2>
+      <table id="txns"></table>
+    </section>
+    <section>
+      <h2>บันทึกการเรียก API</h2>
+      <table id="logs"></table>
+    </section>
+  </main>
+  <script>
+    function table(el, headers, rows) {
+      el.innerHTML = "<tr>" + headers.map(h => "<th>" + h + "</th>").join("") + "</tr>" +
+        rows.map(r => "<tr>" + r.map(c => "<td>" + (c ?? "") + "</td>").join("") + "</tr>").join("");
+    }
+    async function load() {
+      const s = await fetch("/admin/api/state").then(r => r.json());
+      document.getElementById("fault").value = s.fault_mode || "none";
+      document.getElementById("delay").value = s.fault_delay_sec || 0;
+      document.getElementById("erp").value = s.erp_base_url || "";
+      document.getElementById("erpToken").value = s.erp_token_url || "";
+      document.getElementById("erpClient").value = s.erp_client_id || "";
+      table(document.getElementById("stock"), ["คลัง", "สินค้า", "Batch", "หมดอายุ", "คงเหลือ", "จอง"],
+        s.stock.map(r => [r.store_code, r.item_code, r.batch_no, r.expiry_date, r.on_hand_qty, r.reserved_qty]));
+      table(document.getElementById("main"), ["คลัง", "สินค้า", "Batch", "จำนวนแสดงผล"],
+        s.main_display.map(r => [r.store_code, r.item_code, r.batch_no, r.qty]));
+      table(document.getElementById("txns"), ["transaction_id", "interface", "เอกสาร", "สถานะ", "อ้างอิง HIS"],
+        s.transactions.map(r => [r.transaction_id, r.interface, r.document_no, r.status, r.reference_no]));
+      table(document.getElementById("logs"), ["เวลา", "ทิศทาง", "method", "path", "HTTP", "status.code", "สรุป"],
+        s.logs.map(r => [r.at, r.direction, r.method, r.path, r.http_status, r.status_code, r.summary]));
+    }
+    async function saveErp() {
+      await fetch("/admin/api/fault", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          fault_mode: document.getElementById("fault").value,
+          fault_delay_sec: Number(document.getElementById("delay").value || 0),
+          erp_base_url: document.getElementById("erp").value,
+          erp_token_url: document.getElementById("erpToken").value,
+          erp_client_id: document.getElementById("erpClient").value,
+          erp_client_secret: document.getElementById("erpSecret").value || undefined
+        })
+      });
+      await load();
+    }
+    async function saveFault() {
+      await fetch("/admin/api/fault", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          fault_mode: document.getElementById("fault").value,
+          fault_delay_sec: Number(document.getElementById("delay").value || 0)
+        })
+      });
+      await load();
+    }
+    async function resetAll() {
+      await fetch("/admin/api/reset", {method: "POST"});
+      await load();
+    }
+    function showAuthResults(payload) {
+      const summary = document.getElementById("authSummary");
+      const tableEl = document.getElementById("authResults");
+      if (!payload.ok && payload.error) {
+        summary.textContent = payload.error;
+        summary.className = "fail";
+        tableEl.innerHTML = "";
+        return;
+      }
+      summary.className = payload.ok ? "pass" : "fail";
+      summary.textContent = "ผลทดสอบ " + payload.passed + "/" + payload.total +
+        " · Token " + (payload.token_url || "-") +
+        " · auth-check " + (payload.auth_check_url || "-");
+      tableEl.innerHTML = "<tr><th>รายการ</th><th>คาดหวัง</th><th>ได้จริง</th><th>ผล</th></tr>" +
+        (payload.results || []).map(r =>
+          "<tr><td>" + r.title + "</td><td>" + r.expected + "</td><td>" + r.actual +
+          "</td><td class='" + (r.passed ? "pass" : "fail") + "'>" + (r.passed ? "ผ่าน" : "ไม่ผ่าน") + "</td></tr>"
+        ).join("");
+    }
+    async function runAuthTest(kind) {
+      await saveErp();
+      const res = await fetch("/admin/api/erp-auth-test", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({case: kind})
+      });
+      showAuthResults(await res.json());
+      await load();
+    }
+    async function outbound(kind) {
+      const res = await fetch("/admin/api/outbound/" + kind, {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+      document.getElementById("outboundResult").textContent = JSON.stringify(await res.json(), null, 2);
+      await load();
+    }
+    load();
+  </script>
+</body>
+</html>

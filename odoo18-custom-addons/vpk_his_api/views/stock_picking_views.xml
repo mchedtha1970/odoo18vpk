@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_picking_form_his_inventory" model="ir.ui.view">
+        <field name="name">stock.picking.form.his.inventory</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock.view_picking_form"/>
+        <field name="arch" type="xml">
+            <group name="other_infos" position="inside">
+                <field name="vpk_his_inventory_queue_id"/>
+                <field name="vpk_his_transaction_id"/>
+                <field name="vpk_his_request_no"/>
+                <field name="vpk_his_exchange_no"/>
+                <field name="vpk_his_skip_outbound"/>
+            </group>
+        </field>
+    </record>
+</odoo>
